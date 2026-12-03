@@ -44,6 +44,34 @@ describe("parseStatsFilter", () => {
     expect(parseStatsFilter(params("pos=forward")).mainPositionOnly).toBe(true);
   });
 
+  it("reads one picked position, which keeps main position only on (CLUBS-104)", () => {
+    expect(parseStatsFilter(params("positions=forward"))).toMatchObject({
+      mainPositionOnly: true,
+      position: "Forward",
+    });
+    expect(parseStatsFilter(params("positions=all")).position).toBeUndefined();
+    expect(parseStatsFilter(params("positions=wingback")).position).toBe(
+      undefined,
+    );
+  });
+
+  it("writes a picked position, and drops it when every position counts", () => {
+    const picked: StatsFilter = {
+      ...DEFAULT_STATS_FILTER,
+      position: "Forward",
+    };
+    expect(writeStatsFilter(params(""), picked).toString()).toBe(
+      "positions=forward",
+    );
+    expect(
+      writeStatsFilter(params(""), {
+        ...picked,
+        mainPositionOnly: false,
+      }).toString(),
+    ).toBe("positions=all");
+    expect(isDefaultStatsFilter(picked)).toBe(false);
+  });
+
   it("ignores Friendlies, which are never shown", () => {
     expect(
       parseStatsFilter(params("types=league,friendly")).matchTypes,

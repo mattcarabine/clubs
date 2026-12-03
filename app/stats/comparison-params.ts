@@ -101,7 +101,12 @@ export function comparePath(
 ): string {
   const next = writeComparisonPlayers(
     writeStatsSource(
-      writeStatsFilter(new URLSearchParams(), parseStatsFilter(from)),
+      // A position picked on a profile stays there: each side of Compare
+      // counts its own Main Position.
+      writeStatsFilter(new URLSearchParams(), {
+        ...parseStatsFilter(from),
+        position: undefined,
+      }),
       parseStatsSource(from),
     ),
     players,

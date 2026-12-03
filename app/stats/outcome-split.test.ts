@@ -856,15 +856,12 @@ describe("playerOutcomeSplit", () => {
     }) as SquadAppearance;
 
   it("splits a Squad Member's per-90s and Win % by Position Group", () => {
-    const split = playerOutcomeSplit(
-      [
-        app("W", "Forward", 2),
-        app("W", "Forward", 1, FULL / 2),
-        app("D", "Forward", 0),
-        app("L", "Midfielder", 0),
-      ],
-      false,
-    );
+    const split = playerOutcomeSplit([
+      app("W", "Forward", 2),
+      app("W", "Forward", 1, FULL / 2),
+      app("D", "Forward", 0),
+      app("L", "Midfielder", 0),
+    ]);
     expect(split.wins.goalsPer90).toBe(2);
     expect(split.dropped.appearances).toBe(2);
     expect(split.byPositionGroup).toEqual([
@@ -878,15 +875,13 @@ describe("playerOutcomeSplit", () => {
     ]);
   });
 
-  it("counts only the Main Position when asked, but lists every Position Group", () => {
-    const split = playerOutcomeSplit(
-      [
-        app("W", "Forward", 2),
-        app("L", "Midfielder", 0),
-        app("D", "Midfielder", 1),
-      ],
-      true,
-    );
+  it("counts only the Appearances selected, but lists every Position Group", () => {
+    const all = [
+      app("W", "Forward", 2),
+      app("L", "Midfielder", 0),
+      app("D", "Midfielder", 1),
+    ];
+    const split = playerOutcomeSplit(all, all.slice(1));
     expect(split.wins.appearances).toBe(0);
     expect(split.dropped.appearances).toBe(2);
     expect(split.byPositionGroup.map((r) => r.positionGroup)).toEqual([

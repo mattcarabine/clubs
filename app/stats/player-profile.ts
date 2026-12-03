@@ -29,7 +29,7 @@ import {
   type PositionGroupSplit,
   positionGroupSplit,
 } from "./player";
-import { inMainPosition, mainPosition } from "./positions";
+import { countedPosition, inPosition, mainPosition } from "./positions";
 import type { Consistency } from "./rating-context";
 import {
   type FormIndicator,
@@ -58,8 +58,13 @@ export interface PlayerProfile {
    * "Main position only" says: the overview the Main Position comes from.
    */
   positionGroups: PositionGroupSplit[];
-  /** The Position Group they played most in the filtered Matches (CLUBS-82), or null. */
+  /** Where they play now among the filtered Matches (CLUBS-82, CLUBS-104), or null. */
   mainPosition: PositionGroup | null;
+  /**
+   * The one Position Group the stats below count: their Main Position, or the
+   * one picked on the page. Null when every Appearance counts.
+   */
+  countedPosition: PositionGroup | null;
   /** The 5 highest-rated counted Appearances, best first. */
   bestMatches: SquadAppearance[];
   /** Wins against Dropped Points over the counted Appearances. */
@@ -91,6 +96,11 @@ export interface PlayerProfileOptions {
    * Appearance). Pass `filter.mainPositionOnly`.
    */
   mainPositionOnly?: boolean;
+  /**
+   * Count this Position Group in place of their Main Position, when they
+   * have an Appearance there (CLUBS-104). Pass `filter.position`.
+   */
+  position?: PositionGroup;
 }
 
 /** A Squad Member's profile, or null when the ID has never appeared for Our Club. */
@@ -98,7 +108,7 @@ export async function getPlayerProfile(
   db: Db,
   playerId: string,
   filter: StatsFilter,
-  { mainPositionOnly = false }: PlayerProfileOptions = {},
+  { mainPositionOnly = false, position }: PlayerProfileOptions = {},
 ): Promise<PlayerProfile | null> {
   const [member, team, opponents, seasonSnapshots, careerSnapshots] =
     await Promise.all([
@@ -111,7 +121,8 @@ export async function getPlayerProfile(
     ]);
   if (!member) return null;
   const own = team.filter((a) => a.playerId === playerId);
-  const ownSelected = inMainPosition(own, mainPositionOnly);
+  const counted = countedPosition(own, mainPositionOnly, position);
+  const ownSelected = inPosition(own, counted);
   // Match Events never leave the loader: everything else reads plain rows.
   const plain = (rows: readonly SquadAppearance[]) =>
     rows.map(({ events: _, ...rest }) => rest);
@@ -125,8 +136,9 @@ export async function getPlayerProfile(
     form: formSeries(selected),
     positionGroups: positionGroupSplit(appearances),
     mainPosition: mainPosition(appearances),
+    countedPosition: counted,
     bestMatches: bestAppearances(selected),
-    outcomeSplit: playerOutcomeSplit(appearances, mainPositionOnly),
+    outcomeSplit: playerOutcomeSplit(appearances, selected),
     ...playerRatingProfile(selected),
     events: playerEventProfile(ownSelected, team, positionTotals(opponents)),
     recentChanges: recentChanges(selected, member.name),

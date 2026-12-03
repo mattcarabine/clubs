@@ -99,6 +99,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const [profile, coachingNotes, written, milestones] = await Promise.all([
     getPlayerProfile(db, params.playerId, filter, {
       mainPositionOnly: filter.mainPositionOnly,
+      position: filter.position,
     }),
     writeupHistory(db, "coaching", params.playerId, COACHING_WEEKS_SHOWN),
     latestWriteups(
@@ -112,12 +113,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     }),
   ]);
   if (!profile) throw data("Not Found", { status: 404 });
-  // One per Position Group written about, their Main Position first.
+  // One per Position Group written about: the one the page counts first,
+  // then their Main Position.
+  const leads = (group: PositionGroup) =>
+    2 * Number(group === profile.countedPosition) +
+    Number(group === profile.mainPosition);
   const summaries = [...POSITION_GROUPS]
-    .sort(
-      (a, b) =>
-        Number(b === profile.mainPosition) - Number(a === profile.mainPosition),
-    )
+    .sort((a, b) => leads(b) - leads(a))
     .flatMap((positionGroup) => {
       const summary = written.get(
         playerSummaryKey(params.playerId, positionGroup),
@@ -153,8 +155,16 @@ export default function PlayerProfile({ loaderData }: Route.ComponentProps) {
   const { member, totals, form, build, career, season } = profile;
   const labels = form.map((p) => formatLondonShortDate(p.playedAt));
   const latestBuild = build.at(-1) ?? null;
-  // The Position Group the stats below count, when only the main one does.
-  const counted = filter.mainPositionOnly ? profile.mainPosition : null;
+  // The Position Group the stats below count; null for every position.
+  const counted = profile.countedPosition;
+  // The positions to pick from, where they play now first (the table's rows
+  // are most Appearances first, and `sort` is stable).
+  const playedPositions = profile.positionGroups
+    .flatMap((row) => row.positionGroup ?? [])
+    .sort(
+      (a, b) =>
+        Number(b === profile.mainPosition) - Number(a === profile.mainPosition),
+    );
   // Who the yardstick is: opponents in the one position counted, or in each they played.
   const against = counted
     ? `typical opposing ${counted.toLowerCase()}`
@@ -198,7 +208,7 @@ export default function PlayerProfile({ loaderData }: Route.ComponentProps) {
           <div className="flex flex-wrap items-center gap-3">
             <BuildPlate
               build={latestBuild}
-              // The usual Position Group, whatever the toggle says.
+              // Where they play now, whichever position the page counts.
               positionGroup={profile.mainPosition}
             />
             <CompareLink playerId={member.playerId} />
@@ -206,7 +216,18 @@ export default function PlayerProfile({ loaderData }: Route.ComponentProps) {
         }
       />
 
-      <FilterBar filter={filter} positions />
+      <FilterBar
+        filter={filter}
+        // One position leaves nothing to pick.
+        playedPositions={showPositionGroups ? playedPositions : undefined}
+      />
+      {showPositionGroups && (
+        <PositionNote
+          counted={counted}
+          main={profile.mainPosition}
+          appearances={totals.appearances}
+        />
+      )}
 
       <section aria-label="Tracked totals" className="mb-8">
         <StatGrid>
@@ -442,7 +463,7 @@ export default function PlayerProfile({ loaderData }: Route.ComponentProps) {
             <PositionGroupTable
               rows={profile.positionGroups}
               main={profile.mainPosition}
-              counted={filter.mainPositionOnly}
+              counted={counted}
             />
           </section>
         )}
@@ -471,7 +492,35 @@ function CompareLink({ playerId }: { playerId: string }) {
   );
 }
 
-/** The Matches the charts cover: "12 Matches", or "2 Matches as Forward" in their main position only. */
+/**
+ * Which Matches a profile is showing, for a Squad Member who has played
+ * more than one position (CLUBS-104): their Main Position's by default, so
+ * it says that is where they play now.
+ */
+function PositionNote({
+  counted,
+  main,
+  appearances,
+}: {
+  counted: PositionGroup | null;
+  main: PositionGroup | null;
+  appearances: number;
+}) {
+  if (counted === null || main === null) return null;
+  const matches = formatCount(appearances, "match", "matches");
+  return (
+    <p
+      data-testid="position-note"
+      className="-mt-3 mb-6 text-ink-muted text-sm"
+    >
+      {counted === main
+        ? `Their ${matches} as a ${counted.toLowerCase()}, where they play now.`
+        : `Their ${matches} as a ${counted.toLowerCase()}. They play as a ${main.toLowerCase()} now.`}
+    </p>
+  );
+}
+
+/** The Matches the charts cover: "12 Matches", or "2 Matches as Forward" when one position counts. */
 function chartCoverage(
   matchCount: number,
   counted: PositionGroup | null,

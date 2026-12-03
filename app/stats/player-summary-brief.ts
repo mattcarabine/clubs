@@ -23,6 +23,7 @@ import {
   positionTotals,
 } from "./event-stats";
 import { DEFAULT_STATS_FILTER } from "./filter";
+import type { Positioned } from "./positions";
 import { isCountedAppearanceSql, isOurAppearance, matchScope } from "./scope";
 import { opponentEventAppearances, squadAppearances } from "./squad";
 import { groupBy, type PlayerTotals, summariseAppearances } from "./summaries";
@@ -80,11 +81,9 @@ export async function playerSummarySubjects(
   return summarySubjects(rows);
 }
 
-type Positioned = { positionGroup: PositionGroup | null };
-
 /**
  * The Position Groups with `MIN_SUMMARY_APPEARANCES` among one Squad
- * Member's Appearances, most played first (the Main Position leads).
+ * Member's Appearances, most played first.
  */
 export function summaryPositions(own: readonly Positioned[]): PositionGroup[] {
   return [...groupBy(own, (a) => a.positionGroup)]

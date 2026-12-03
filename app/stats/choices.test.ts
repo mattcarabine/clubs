@@ -5,7 +5,6 @@ import {
   choiceBreakdown,
   choiceMix,
   MIN_CHOICES,
-  mainChoicePosition,
   type PositionChoices,
   playerChoiceProfile,
   rankChoices,
@@ -124,53 +123,19 @@ describe("rankChoices", () => {
   });
 });
 
-describe("mainChoicePosition", () => {
-  const position = (
-    positionGroup: PositionChoices["positionGroup"],
-    appearances: number,
-    latestAt = 0,
-  ): PositionChoices => ({
-    positionGroup,
-    appearances,
-    latestAt,
-    counts: counts(0, 0, 0, 0),
-  });
-
-  it("is the Position Group with the most Appearances", () => {
-    expect(
-      mainChoicePosition([position("Midfielder", 3), position("Forward", 9)]),
-    ).toBe("Forward");
-  });
-
-  it("gives a tie to the one played in most recently", () => {
-    expect(
-      mainChoicePosition([
-        position("Midfielder", 4, 200),
-        position("Forward", 4, 100),
-      ]),
-    ).toBe("Midfielder");
-  });
-
-  it("never counts Appearances with no position, and is null with nothing else", () => {
-    expect(
-      mainChoicePosition([position(null, 9), position("Defender", 1)]),
-    ).toBe("Defender");
-    expect(mainChoicePosition([position(null, 9)])).toBeNull();
-    expect(mainChoicePosition([])).toBeNull();
-  });
-});
-
 describe("choiceBreakdown", () => {
   const position = (
     positionGroup: PositionChoices["positionGroup"],
     c: ChoiceCounts,
-    appearances = 10,
-  ): PositionChoices => ({
-    positionGroup,
-    appearances,
-    latestAt: 0,
-    counts: c,
-  });
+  ): PositionChoices => ({ positionGroup, counts: c });
+
+  // Where each plays now: Ada up front, though she has filled in at midfield.
+  const main = new Map<string, PositionChoices["positionGroup"]>([
+    ["a", "Forward"],
+    ["b", "Midfielder"],
+    ["c", "Defender"],
+    ["e", "Forward"],
+  ]);
 
   const players = [
     {
@@ -179,7 +144,7 @@ describe("choiceBreakdown", () => {
       // A forward who has filled in at midfield twice.
       positions: [
         position("Forward", counts(40, 80, 200, 80)),
-        position("Midfielder", counts(0, 10, 20, 10), 2),
+        position("Midfielder", counts(0, 10, 20, 10)),
       ],
     },
     {
@@ -190,7 +155,7 @@ describe("choiceBreakdown", () => {
     {
       playerId: "c",
       name: "Cy",
-      positions: [position("Defender", counts(1, 1, 1, 1), 1)],
+      positions: [position("Defender", counts(1, 1, 1, 1))],
     },
   ];
   // Opposing forwards take a good or best option 25% of the time, midfielders 35%.
@@ -200,13 +165,13 @@ describe("choiceBreakdown", () => {
   ];
 
   it("adds every Squad Member in every position into Our Club's mix", () => {
-    const breakdown = choiceBreakdown(players, opponents);
+    const breakdown = choiceBreakdown(players, opponents, main);
     expect(breakdown?.club.total).toBe(844);
     expect(breakdown?.opponents).toMatchObject({ total: 800, goodOrBest: 30 });
   });
 
   it("sets each Squad Member's Main Position against the opposing humans in it", () => {
-    const breakdown = choiceBreakdown(players, opponents);
+    const breakdown = choiceBreakdown(players, opponents, main);
     // Ada's 30% is 5 points up on opposing forwards; Bo's 30% is 5 down on
     // opposing midfielders. Cy has too few choices to list.
     expect(breakdown?.players).toMatchObject([
@@ -227,11 +192,38 @@ describe("choiceBreakdown", () => {
     ]);
   });
 
-  it("compares with nothing when the opponents in that position are a small sample", () => {
-    const breakdown = choiceBreakdown(players, [
-      position("Forward", counts(10, 15, 55, 20)),
-      opponents[1],
+  it("counts the position they play now, however little they have played there (CLUBS-104)", () => {
+    const breakdown = choiceBreakdown(
+      [
+        {
+          playerId: "f",
+          name: "Flo",
+          positions: [
+            position("Forward", counts(400, 800, 2000, 800)),
+            position("Midfielder", counts(40, 100, 180, 80)),
+          ],
+        },
+      ],
+      opponents,
+      new Map([["f", "Midfielder"]]),
+    );
+    expect(breakdown?.players).toMatchObject([
+      {
+        name: "Flo",
+        position: "Midfielder",
+        mix: { total: 400, goodOrBest: 35 },
+        yardstick: { goodOrBest: 35 },
+        edge: 0,
+      },
     ]);
+  });
+
+  it("compares with nothing when the opponents in that position are a small sample", () => {
+    const breakdown = choiceBreakdown(
+      players,
+      [position("Forward", counts(10, 15, 55, 20)), opponents[1]],
+      main,
+    );
     // Bo is compared and so comes first; Ada's share stands alone.
     expect(breakdown?.players).toMatchObject([
       { name: "Bo", edge: -5 },
@@ -250,6 +242,7 @@ describe("choiceBreakdown", () => {
         },
       ],
       [position("Forward", counts(96, 200, 500, 204))],
+      main,
     );
     expect(breakdown?.players[0].edge).toBe(0);
   });
@@ -264,6 +257,7 @@ describe("choiceBreakdown", () => {
         },
       ],
       opponents,
+      main,
     );
     expect(breakdown?.players).toMatchObject([
       { name: "Di", position: null, mix: { total: 400 }, edge: null },
@@ -271,16 +265,16 @@ describe("choiceBreakdown", () => {
   });
 
   it("has no opponents' mix when they have too few choices", () => {
-    expect(choiceBreakdown(players, [])?.opponents).toBeNull();
+    expect(choiceBreakdown(players, [], main)?.opponents).toBeNull();
     expect(
-      choiceBreakdown(players, [position("Forward", counts(1, 0, 0, 0))])
+      choiceBreakdown(players, [position("Forward", counts(1, 0, 0, 0))], main)
         ?.opponents,
     ).toBeNull();
   });
 
   it("is null when Our Club has too few choices", () => {
-    expect(choiceBreakdown([], opponents)).toBeNull();
-    expect(choiceBreakdown([players[2]], opponents)).toBeNull();
+    expect(choiceBreakdown([], opponents, main)).toBeNull();
+    expect(choiceBreakdown([players[2]], opponents, main)).toBeNull();
   });
 });
 

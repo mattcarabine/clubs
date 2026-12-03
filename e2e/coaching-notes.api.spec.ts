@@ -88,7 +88,17 @@ test("the request carries the week's Appearances, Recent changes, form, per-posi
   triggerPoll,
 }) => {
   const week = pastWeek(2);
-  // Fifteen ordinary Matches in midfield, then five big ones up front.
+  // Three Matches up front long ago, fifteen ordinary ones in midfield, then
+  // five big ones there.
+  await playSession(
+    fakeEa,
+    triggerPoll,
+    pastWeek(5),
+    "9354490000",
+    Array.from({ length: 3 }, () => [
+      { player: KAB, rating: 6, pos: "forward" },
+    ]),
+  );
   await playSession(
     fakeEa,
     triggerPoll,
@@ -104,7 +114,7 @@ test("the request carries the week's Appearances, Recent changes, form, per-posi
     week,
     "9354510000",
     Array.from({ length: 5 }, () => [
-      { player: KAB, rating: 9, goals: 2, pos: "forward" },
+      { player: KAB, rating: 9, goals: 2, pos: "midfielder" },
     ]),
   );
   await drainSessions(fakeAnthropic, triggerPoll);
@@ -114,24 +124,70 @@ test("the request carries the week's Appearances, Recent changes, form, per-posi
   const prompt = promptText(request.body);
   for (const text of [
     `"name":"${KAB.name}"`,
+    // Where they play now (CLUBS-104): what Recent changes and form count.
+    '"playsNow":"Midfielder"',
     // Recent changes (CLUBS-37), in the profile's own words.
     '"recentChanges":{"improving":[{"change":',
     `{"change":"${KAB.name}'s average rating is up 1.5 over the last 10 Appearances (7.5 vs 6.0)"`,
     // Hot form (CLUBS-40), in football words (CLUBS-48).
     '"form":"Well above their usual ratings: Last 5: 9.0 avg vs',
     // Stats by Position Group.
-    '"byPositionGroup":[{"positionGroup":"Midfielder","appearances":15',
-    '{"positionGroup":"Forward","appearances":5',
+    '"byPositionGroup":[{"positionGroup":"Midfielder","appearances":20',
+    '{"positionGroup":"Forward","appearances":3',
     '"inWinsAgainstTheRest":{"inWins":',
-    '"allTime":{"appearances":20',
+    '"allTime":{"appearances":23',
     '"thisWeek":{"totals":{"appearances":5,',
-    '"positionGroup":"Forward","minutes":',
+    '"positionGroup":"Midfielder","minutes":',
   ]) {
     expect(prompt).toContain(text);
   }
   for (const eaField of ["vproattr", "passattempts", "match_event_aggregate"]) {
     expect(request.raw).not.toContain(eaField);
   }
+});
+
+test("a Squad Member who changed position is judged where they play now (CLUBS-104)", async ({
+  fakeEa,
+  fakeAnthropic,
+  triggerPoll,
+}) => {
+  const week = pastWeek(2);
+  // Fifteen ordinary Matches in midfield, then a week of five big ones up front.
+  await playSession(
+    fakeEa,
+    triggerPoll,
+    pastWeek(4),
+    "9354520000",
+    Array.from({ length: 15 }, () => [
+      { player: KAB, rating: 6, pos: "midfielder" },
+    ]),
+  );
+  await playSession(
+    fakeEa,
+    triggerPoll,
+    week,
+    "9354530000",
+    Array.from({ length: 5 }, () => [
+      { player: KAB, rating: 9, goals: 2, pos: "forward" },
+    ]),
+  );
+  await drainSessions(fakeAnthropic, triggerPoll);
+
+  await triggerPoll(afterRelease(week));
+  const [request] = await coachingRequests(fakeAnthropic);
+  const prompt = promptText(request.body);
+  for (const text of [
+    '"playsNow":"Forward"',
+    // Five Matches up front are not set against fifteen in midfield.
+    '"recentChanges":"Not enough Appearances yet to compare"',
+    '"form":"Too few Matches in this position yet to say"',
+    // The whole record is still there to read.
+    '"byPositionGroup":[{"positionGroup":"Midfielder","appearances":15',
+    '{"positionGroup":"Forward","appearances":5',
+  ]) {
+    expect(prompt).toContain(text);
+  }
+  expect(prompt).not.toContain("average rating is up");
 });
 
 test("on release, only the latest completed week is backfilled", async ({

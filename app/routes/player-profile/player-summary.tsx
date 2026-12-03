@@ -12,8 +12,8 @@ export interface PositionSummary extends Writeup {
 /**
  * "Player summary" (CLUBS-94): how a Squad Member plays, in words, from
  * every recorded Match, one per Position Group they have played enough in.
- * `summaries` lead with their Main Position, which shows first; chips pick
- * another. Rewritten after a week they played in; hidden before the first.
+ * `summaries` lead with the position the page counts, then their Main
+ * Position; the first shows, and chips pick another. Rewritten after a week they played in; hidden before the first.
  */
 export function PlayerSummary({
   name,

@@ -29,6 +29,7 @@ import {
   type UsualComparisonRow,
   usualComparison,
 } from "./outcome-split";
+import { mainPositions } from "./positions";
 import { type ResultDrivers, resultDrivers } from "./result-drivers";
 import { isPlayedAppearanceSql, matchScope, type ScopeOptions } from "./scope";
 import { type SessionStandouts, sessionStandouts } from "./session-standouts";
@@ -77,7 +78,11 @@ export async function getOutcomeSplit(
     drivers: split.ready
       ? resultDrivers(splitMatches, withEvents)
       : { win: [], lose: [] },
-    choices: choiceBreakdown(choices.players, choices.opponents),
+    choices: choiceBreakdown(
+      choices.players,
+      choices.opponents,
+      mainPositions(squad),
+    ),
     players: playerSplits(squad, mainPositionOnly, split.withWithout),
     lineups: lineupRecords(squad),
     playedAt: summaries.map((m) => m.playedAt),

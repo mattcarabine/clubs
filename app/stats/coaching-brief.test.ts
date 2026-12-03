@@ -97,4 +97,34 @@ describe("coachingBriefs", () => {
     ]);
     expect(brief.outcomeSplit.wins.appearances).toBe(3);
   });
+
+  it("sets now against before only in the position they play now (CLUBS-104)", () => {
+    // 20 Matches up front with 2 goals each, then a week in midfield with none.
+    const forward = Array.from({ length: 20 }, (_, i) =>
+      appearance(`2026-09-${String(i + 1).padStart(2, "0")}T19:00:00Z`, {
+        positionGroup: "Forward",
+        goals: 2,
+        rating: 9,
+      }),
+    );
+    const midfield = Array.from({ length: 6 }, (_, i) =>
+      appearance(`2026-10-13T${19 + (i % 4)}:${10 + i}:00Z`, {
+        positionGroup: "Midfielder",
+        rating: 6,
+      }),
+    );
+    const [brief] = coachingBriefs([...forward, ...midfield], WEEK);
+    expect(brief.mainPosition).toBe("Midfielder");
+    // Six Matches in midfield are too few to compare, and none is "cold":
+    // the goals and ratings they had as a forward are not the yardstick.
+    expect(brief.recentChanges.ready).toBe(false);
+    expect(brief.formIndicator).toBeNull();
+    expect(brief.formReady).toBe(false);
+    // The whole record is still there for the coach to read.
+    expect(brief.allTime.appearances).toBe(26);
+    expect(brief.byPositionGroup.map((p) => p.positionGroup)).toEqual([
+      "Forward",
+      "Midfielder",
+    ]);
+  });
 });

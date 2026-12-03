@@ -86,6 +86,7 @@ export {
   popoverTriggerProps,
   usePopover,
 } from "./popover";
+export { PositionPicker } from "./position-picker";
 export { RageQuitBadge } from "./rage-quit-badge";
 export { BackLink, isNotFound, RouteError } from "./route-error";
 export {

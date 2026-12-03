@@ -96,7 +96,7 @@ _Avoid_: Passing quality, pass rating, decision score
 The coarse position EA reports for an Appearance: Goalkeeper, Defender, Midfielder or Forward. These exact names are used in the app too.
 
 **Main Position**:
-The Position Group a Squad Member made most of their Appearances in, among the Matches the filters select; a tie goes to the one they played most recently, and Appearances with no position never decide it. With "Main position only" on (the default, CLUBS-82), their stats count only those Appearances, so a midfielder and a forward are each judged where they play.
+The Position Group a Squad Member plays now: the one most of their latest 10 Appearances with a position were in, among the Matches the filters select; a tie goes to the one they played most recently. It follows a change of position within a Session or two (CLUBS-104); until then it was the group played most of all, which left a Squad Member who moved judged in their old position. With "Main position only" on (the default, CLUBS-82), their stats count only their Appearances in it, so a midfielder and a forward are each judged where they play. A profile can show one of their other positions instead.
 _Avoid_: Position, role, attack, midfield, defence, GK/DEF/MID/FWD
 
 **Rage Quit**:
