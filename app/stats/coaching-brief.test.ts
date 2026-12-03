@@ -119,6 +119,7 @@ describe("coachingBriefs", () => {
     // the goals and ratings they had as a forward are not the yardstick.
     expect(brief.recentChanges.ready).toBe(false);
     expect(brief.formIndicator).toBeNull();
+    expect(brief.formReady).toBe(false);
     // The whole record is still there for the coach to read.
     expect(brief.allTime.appearances).toBe(26);
     expect(brief.byPositionGroup.map((p) => p.positionGroup)).toEqual([

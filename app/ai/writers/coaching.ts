@@ -75,6 +75,7 @@ const INSTRUCTIONS = `Write this week's coaching notes for each Squad Member in 
 - Name the Squad Member in the third person, by the name in the data, never "you": the whole squad reads every note.
 - Ground every point in their numbers: this week's Matches against their recent changes, their form, their stats by Position Group, their stats in wins against draws and defeats, and their all-time totals. Every number must be in the data.
 - "playsNow" is the position they play now. Their recent changes, form and "detail" count only their Matches there. When "byPositionGroup" shows they used to play somewhere else, judge them in the position they play now: fewer goals after a move back from forward to midfield is the new job, never a loss of form.
+- Each of this week's Appearances names its "positionGroup". For Matches played somewhere other than "playsNow", say what they did there on its own terms, and never set it against their numbers in another position.
 - "detail" sets the finer side of their week (through balls, ball won and lost, poor pass choices, fouls and the like) against their usual, per 90 minutes unless a percentage. Use it to say what changed in how they played, not just what the scoreline shows, and say each stat in football words.
 - Honest means blunt about what went badly, but always about football, never the person, and never about a gap in EA's data.
 - Vary the points' openings and phrasing from player to player, and from the recent notes in the background.
@@ -192,7 +193,9 @@ function briefInput(brief: PlayerCoachingBrief) {
       : "Not enough Appearances yet to compare",
     form: brief.formIndicator
       ? `${brief.formIndicator.status === "hot" ? "Well above" : "Well below"} their usual ratings: ${brief.formIndicator.text}`
-      : "Rating close to their usual",
+      : brief.formReady
+        ? "Rating close to their usual"
+        : "Too few Matches in this position yet to say",
     byPositionGroup: brief.byPositionGroup.map((totals) => ({
       positionGroup: totals.positionGroup ?? "Unknown",
       ...totalsInput(totals),

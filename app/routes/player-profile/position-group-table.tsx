@@ -3,9 +3,17 @@ import type { PositionGroup } from "~/lib/domain";
 import { formatDecimal } from "~/lib/number-format";
 import type { PositionGroupSplit } from "~/stats";
 
-/** The row header, with a "Main" badge on the Main Position, so the highlight is not colour alone. */
+const TAG =
+  "clip-slant ml-2 px-1.5 py-0.5 font-display font-bold text-xs uppercase tracking-wide [--slant:0.2rem]";
+
+/**
+ * The row header, with a "Main" badge on the Main Position. The highlight is
+ * never colour alone: the highlighted row is the Main Position's, or, when
+ * the page shows another position, the one tagged "Showing".
+ */
 function groupColumn(
   main: PositionGroup | null,
+  counted: PositionGroup | null,
 ): DataTableColumn<PositionGroupSplit> {
   return {
     id: "group",
@@ -14,10 +22,13 @@ function groupColumn(
       <>
         {r.positionGroup ?? "Unknown"}
         {main !== null && r.positionGroup === main && (
-          <span className="clip-slant ml-2 bg-rave px-1.5 py-0.5 font-display font-bold text-shale-950 text-xs uppercase tracking-wide [--slant:0.2rem]">
-            Main
-          </span>
+          <span className={`${TAG} bg-rave text-shale-950`}>Main</span>
         )}
+        {counted !== null &&
+          counted !== main &&
+          r.positionGroup === counted && (
+            <span className={`${TAG} bg-sound-700 text-ink`}>Showing</span>
+          )}
       </>
     ),
   };
@@ -68,7 +79,7 @@ export function PositionGroupTable({
   return (
     <DataTable
       caption="By Position Group"
-      columns={[groupColumn(main), ...STAT_COLUMNS]}
+      columns={[groupColumn(main, counted), ...STAT_COLUMNS]}
       rows={rows}
       rowKey={(r) => r.positionGroup ?? "unknown"}
       highlight={(r) => counted !== null && r.positionGroup === counted}

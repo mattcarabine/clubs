@@ -8,7 +8,7 @@ import { expect, test } from "./support/test.ts";
 
 // CLUBS-82: "Main position only", on by default, counts each Squad Member's
 // Appearances in their main position: over a few Matches, the Position Group
-// they played most (CLUBS-23's Position Group picker is gone). A profile has
+// with the most of them (CLUBS-23's Position Group picker is gone). A profile has
 // position chips instead (CLUBS-104; position-change.spec.ts has the rest).
 
 /** Squad Members that exist only in these specs. */

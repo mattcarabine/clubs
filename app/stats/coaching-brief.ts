@@ -25,6 +25,7 @@ import { inPosition, mainPosition } from "./positions";
 import {
   type FormIndicator,
   formIndicator,
+  hasFormBaseline,
   type RecentChanges,
   recentChanges,
 } from "./recent-change";
@@ -46,6 +47,8 @@ export interface PlayerCoachingBrief {
   recentChanges: RecentChanges;
   /** Over their Appearances in their Main Position up to the week's end. */
   formIndicator: FormIndicator | null;
+  /** Whether they have played there long enough for form to mean anything. */
+  formReady: boolean;
   /**
    * Every Appearance up to the week's end, per Position Group (each
    * total's `positionGroup`), most Appearances first.
@@ -142,6 +145,7 @@ export function coachingBriefs(
       mainPosition: main,
       recentChanges: recentChanges(inMain, name),
       formIndicator: formIndicator(inMain),
+      formReady: hasFormBaseline(inMain),
       byPositionGroup: [
         ...groupBy(upToWeekEnd, (a) => a.positionGroup).values(),
       ]

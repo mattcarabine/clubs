@@ -28,7 +28,7 @@ import {
   eventStatsOf,
 } from "./event-stats";
 import type { StatsFilter } from "./filter";
-import { inMainPosition, mainPosition } from "./positions";
+import { inPosition, mainPosition } from "./positions";
 import { aboveTeam, matchRatings } from "./rating-context";
 import {
   type FormIndicator,
@@ -340,14 +340,15 @@ export function leaderboardRows(
   return [...byPlayer.entries()]
     .map(([playerId, apps]) => {
       const name = apps[apps.length - 1].name;
-      const selected = inMainPosition(apps, mainPositionOnly);
+      // Where they play now, whichever Appearances the totals count.
+      const main = mainPosition(apps);
+      const selected = mainPositionOnly ? inPosition(apps, main) : apps;
       return {
         playerId,
         name,
         former: isFormerSquadMember(playerId),
         ...summariseAppearances(selected),
-        // Where they play now, whichever Appearances the totals count.
-        positionGroup: mainPosition(apps),
+        positionGroup: main,
         recentChange: recentChanges(selected, name).biggest,
         formIndicator: formIndicator(selected),
         aboveTeam: aboveTeam(selected, ratings).gap,

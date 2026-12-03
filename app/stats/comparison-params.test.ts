@@ -75,6 +75,15 @@ describe("comparePath", () => {
       players: "1,2",
     });
   });
+
+  it("leaves behind a position picked on a profile, but keeps every position", () => {
+    expect(comparePath(params("positions=forward"), ["1"])).toBe(
+      "/compare?players=1",
+    );
+    expect(comparePath(params("positions=all"), ["1"])).toBe(
+      "/compare?positions=all&players=1",
+    );
+  });
 });
 
 describe("canonicalComparisonParams", () => {

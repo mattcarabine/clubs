@@ -15,6 +15,8 @@
  */
 import type { PositionGroup } from "~/lib/domain";
 
+import { groupBy } from "./summaries";
+
 /**
  * How many of a Squad Member's latest Appearances decide their Main
  * Position: about a Session or two, so a change of position shows within a
@@ -22,7 +24,8 @@ import type { PositionGroup } from "~/lib/domain";
  */
 export const MAIN_POSITION_WINDOW = 10;
 
-type Positioned = { positionGroup: PositionGroup | null };
+/** Anything played in a Position Group, or in none EA named. */
+export type Positioned = { positionGroup: PositionGroup | null };
 
 /**
  * The Position Group most of the latest `MAIN_POSITION_WINDOW` of these
@@ -55,14 +58,11 @@ export function mainPosition(
 export function mainPositions(
   appearances: readonly (Positioned & { playerId: string })[],
 ): Map<string, PositionGroup | null> {
-  const byPlayer = new Map<string, Positioned[]>();
-  for (const appearance of appearances) {
-    const own = byPlayer.get(appearance.playerId);
-    if (own) own.push(appearance);
-    else byPlayer.set(appearance.playerId, [appearance]);
-  }
   return new Map(
-    [...byPlayer].map(([playerId, own]) => [playerId, mainPosition(own)]),
+    [...groupBy(appearances, (a) => a.playerId)].map(([playerId, own]) => [
+      playerId,
+      mainPosition(own),
+    ]),
   );
 }
 

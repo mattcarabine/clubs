@@ -363,6 +363,15 @@ export interface FormIndicator {
 }
 
 /**
+ * Whether there are enough Appearances before the last `FORM_WINDOW` to say
+ * what a Squad Member's usual rating is, so a null `formIndicator` means
+ * "close to their usual" and not "too soon to tell".
+ */
+export function hasFormBaseline(appearances: readonly unknown[]): boolean {
+  return appearances.length - FORM_WINDOW >= MIN_FORM_BASELINE;
+}
+
+/**
  * Hot or Cold form over a Squad Member's Appearances (oldest first, already
  * filtered), or null: too few baseline Appearances, no ratings, or a gap
  * under `HOT_COLD_GAP`.

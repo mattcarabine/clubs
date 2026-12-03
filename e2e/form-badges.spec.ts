@@ -150,14 +150,15 @@ test("badges follow the FilterBar and main position only", async ({
   fakeEa,
   triggerPoll,
 }) => {
-  // Hot Hand's last 5 at Forward, away from their main position (Midfielder).
+  // Hot Hand's last 5 at Forward, which makes it their main position (5 of
+  // the last 10, and the latest), with no Matches there before them.
   await record(fakeEa, triggerPoll, season("forward"));
 
   // League only: the 10 earlier Matches, with no 10 before the last 5.
   await page.goto("/squad?types=league&positions=all");
   await expect(page.locator("[title^='Last 5']")).toHaveCount(0);
 
-  // In their main position alone, Hot Hand has no last 5 to compare.
+  // In their main position alone, Hot Hand has nothing before the last 5.
   for (const path of [
     "/squad",
     `/players/${HOT.id}`,

@@ -180,7 +180,7 @@ test("a Squad Member who changed position is judged where they play now (CLUBS-1
     '"playsNow":"Forward"',
     // Five Matches up front are not set against fifteen in midfield.
     '"recentChanges":"Not enough Appearances yet to compare"',
-    '"form":"Rating close to their usual"',
+    '"form":"Too few Matches in this position yet to say"',
     // The whole record is still there to read.
     '"byPositionGroup":[{"positionGroup":"Midfielder","appearances":15',
     '{"positionGroup":"Forward","appearances":5',

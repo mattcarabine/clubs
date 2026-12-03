@@ -208,7 +208,7 @@ export default function PlayerProfile({ loaderData }: Route.ComponentProps) {
           <div className="flex flex-wrap items-center gap-3">
             <BuildPlate
               build={latestBuild}
-              // The usual Position Group, whatever the toggle says.
+              // Where they play now, whichever position the page counts.
               positionGroup={profile.mainPosition}
             />
             <CompareLink playerId={member.playerId} />
@@ -520,7 +520,7 @@ function PositionNote({
   );
 }
 
-/** The Matches the charts cover: "12 Matches", or "2 Matches as Forward" in their main position only. */
+/** The Matches the charts cover: "12 Matches", or "2 Matches as Forward" when one position counts. */
 function chartCoverage(
   matchCount: number,
   counted: PositionGroup | null,

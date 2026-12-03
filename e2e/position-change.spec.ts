@@ -163,6 +163,9 @@ test("a profile counts the position they play now, not the one they played most"
     "true",
   );
   await expect(positionRow(page, "Forward")).not.toContainText("Main");
+  await expect(
+    page.getByRole("table", { name: "By Position Group" }),
+  ).not.toContainText("Showing");
   await expect(positionRow(page, "Forward")).not.toHaveAttribute(
     "data-highlighted",
   );
@@ -190,6 +193,8 @@ test("a profile can show their old position, or every position", async ({
     "data-highlighted",
     "true",
   );
+  // The highlight comes with a word, since "Main" is on another row.
+  await expect(positionRow(page, "Forward")).toContainText("Showing");
   // Still marked as where they play now.
   await expect(positionRow(page, "Midfielder")).toContainText("Main");
   await expect(positionRow(page, "Midfielder")).not.toHaveAttribute(
@@ -203,6 +208,14 @@ test("a profile can show their old position, or every position", async ({
   );
   await expect(appearancesTile(page)).toHaveText("18");
   await expect(page.getByTestId("position-note")).toHaveCount(0);
+
+  // "Compare to…" leaves the picked position behind: Compare counts each
+  // side where they play now.
+  await pick(page, "Forward", "forward");
+  await expect(page.getByRole("link", { name: "Compare to…" })).toHaveAttribute(
+    "href",
+    `/compare?players=${MOVER.id}`,
+  );
 
   // Back to where they play now: a clean address.
   await pick(page, "Midfielder", null);

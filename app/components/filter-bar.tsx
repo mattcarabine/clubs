@@ -47,8 +47,9 @@ type FilterBarProps = {
   source?: StatsSource;
   /**
    * Shows the "Main position only" toggle (`?positions=all` turns it off).
-   * Only player-level pages (Squad, a profile, Compare) pass it; team-level
-   * pages leave it off. On EA totals it stays visible but disabled.
+   * Only pages that list Squad Members (Squad, Compare) pass it; team-level
+   * pages leave it off, and a profile passes `playedPositions` instead. On EA
+   * totals it stays visible but disabled.
    */
   positions?: boolean;
   /**
