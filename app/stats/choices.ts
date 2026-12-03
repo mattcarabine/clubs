@@ -122,34 +122,7 @@ export function sumChoiceCounts(rows: readonly ChoiceCounts[]): ChoiceCounts {
 export interface PositionChoices {
   /** Null for Appearances EA gave no position. */
   positionGroup: PositionGroup | null;
-  /** How many Appearances the counts come from. */
-  appearances: number;
-  /** When the latest of them was played, in epoch milliseconds. */
-  latestAt: number;
   counts: ChoiceCounts;
-}
-
-/**
- * The Position Group most of a Squad Member's Appearances were in, a tie
- * going to the one played in most recently: the Main Position
- * (`mainPosition`, positions.ts) read off rows already grouped in SQL. Null
- * when EA gave them no position.
- */
-export function mainChoicePosition(
-  positions: readonly PositionChoices[],
-): PositionGroup | null {
-  let main: PositionChoices | null = null;
-  for (const row of positions) {
-    if (row.positionGroup === null) continue;
-    if (
-      main === null ||
-      row.appearances > main.appearances ||
-      (row.appearances === main.appearances && row.latestAt > main.latestAt)
-    ) {
-      main = row;
-    }
-  }
-  return main?.positionGroup ?? null;
 }
 
 /**
@@ -205,8 +178,9 @@ export interface ChoiceBreakdown {
 
 /**
  * The breakdown from each side's counts per Position Group. A Squad Member's
- * line counts their Main Position alone, beside the opposing humans in it,
- * so it reads like their profile with "Main position only" on. Null when Our
+ * line counts their Main Position alone (`mainPositions`, from their
+ * Appearances in the same Matches), beside the opposing humans in it, so it
+ * reads like their profile with "Main position only" on. Null when Our
  * Club has too few choices to share out, as before Match Events were stored.
  */
 export function choiceBreakdown(
@@ -216,6 +190,7 @@ export function choiceBreakdown(
     positions: readonly PositionChoices[];
   }[],
   opponents: readonly PositionChoices[],
+  mainPositions: ReadonlyMap<string, PositionGroup | null>,
 ): ChoiceBreakdown | null {
   const allOf = (rows: readonly PositionChoices[]) =>
     sumChoiceCounts(rows.map((row) => row.counts));
@@ -226,7 +201,7 @@ export function choiceBreakdown(
     opponents: choiceMix(allOf(opponents)),
     players: rankChoices(
       players.flatMap(({ playerId, name, positions }) => {
-        const position = mainChoicePosition(positions);
+        const position = mainPositions.get(playerId) ?? null;
         const inPosition = (rows: readonly PositionChoices[]) =>
           rows.filter((row) => row.positionGroup === position);
         // With no position at all, everything they did counts, beside nothing.

@@ -51,14 +51,14 @@ type PositionGroupTableProps = {
   rows: readonly PositionGroupSplit[];
   /** Their Main Position (CLUBS-82), marked; the rows themselves are never filtered. */
   main: PositionGroup | null;
-  /** "Main position only" is on, so the Main Position's row is highlighted as the one counted. */
-  counted: boolean;
+  /** The one Position Group the page counts, highlighted; null when every one counts. */
+  counted: PositionGroup | null;
 };
 
 /**
  * Appearances, average rating and G+A for each Position Group played: the
- * overview, so it lists every group whatever "Main position only" says,
- * marking the Main Position.
+ * overview, so it lists every group whichever one the page counts, marking
+ * the Main Position (where they play now).
  */
 export function PositionGroupTable({
   rows,
@@ -71,7 +71,7 @@ export function PositionGroupTable({
       columns={[groupColumn(main), ...STAT_COLUMNS]}
       rows={rows}
       rowKey={(r) => r.positionGroup ?? "unknown"}
-      highlight={(r) => counted && main !== null && r.positionGroup === main}
+      highlight={(r) => counted !== null && r.positionGroup === counted}
       empty={
         <EmptyState
           title="No Appearances"

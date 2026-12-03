@@ -7,7 +7,7 @@ export const EA_POSITIONS_DISABLED = "EA's totals can't be split by position";
 
 /** The toggle's tooltip: what it does, in plain words. */
 const MAIN_POSITION_HINT =
-  "Counts each player's matches in the position they played most";
+  "Counts each player's matches in the position they play now";
 
 type MainPositionToggleProps = {
   /** Whether only each Squad Member's Main Position counts (CLUBS-82). */
@@ -22,9 +22,10 @@ type MainPositionToggleProps = {
 
 /**
  * "Main position only" (CLUBS-82): one chip, pressed by default, that limits
- * each Squad Member's stats to their Main Position, so a midfielder and a
- * forward are each judged where they play. Presentational: the FilterBar and
- * Analysis's Squad members section wire it to `?positions=`.
+ * each Squad Member's stats to their Main Position (where they play now,
+ * CLUBS-104), so a midfielder and a forward are each judged where they play.
+ * Presentational: the FilterBar and Analysis's Squad members section wire it
+ * to `?positions=`.
  */
 export function MainPositionToggle({
   value,

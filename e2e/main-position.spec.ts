@@ -7,8 +7,9 @@ import { win, withLineup } from "./support/match-builders.ts";
 import { expect, test } from "./support/test.ts";
 
 // CLUBS-82: "Main position only", on by default, counts each Squad Member's
-// Appearances in the Position Group they played most (CLUBS-23's Position
-// Group picker is gone).
+// Appearances in their main position: over a few Matches, the Position Group
+// they played most (CLUBS-23's Position Group picker is gone). A profile has
+// position chips instead (CLUBS-104; position-change.spec.ts has the rest).
 
 /** Squad Members that exist only in these specs. */
 const MIXER = { id: "900000011", name: "Mixer Midfielder" };
@@ -56,6 +57,23 @@ function toggle(page: Page) {
   });
 }
 
+/** A profile's position chip. */
+function positionChip(page: Page, name: string) {
+  return positionGroup(page).getByRole("button", { name, exact: true });
+}
+
+/** Clicks a profile's position chip, retrying a click that lands before hydration. */
+async function pick(page: Page, name: string, expected: string | null) {
+  await expect(async () => {
+    await positionChip(page, name).click();
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("positions"), {
+        timeout: 1000,
+      })
+      .toBe(expected);
+  }).toPass();
+}
+
 /** Clicks the toggle, retrying a click that lands before hydration. */
 async function flip(page: Page, expected: string | null) {
   await expect(async () => {
@@ -97,7 +115,7 @@ function trackedTile(page: Page, label: string) {
     .first();
 }
 
-test("a profile counts the main position by default, and every position when it's off", async ({
+test("a profile counts the main position by default, and every position when asked", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -105,7 +123,10 @@ test("a profile counts the main position by default, and every position when it'
   await recordMixedPositions(fakeEa, triggerPoll);
 
   await page.goto(`/players/${MIXER.id}`);
-  await expect(toggle(page)).toHaveAttribute("aria-pressed", "true");
+  await expect(positionChip(page, "Midfielder")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await expect(trackedTile(page, "Appearances")).toHaveText("3");
   await expect(
     page.getByRole("table", { name: "Match rating" }).locator("tbody tr"),
@@ -126,8 +147,11 @@ test("a profile counts the main position by default, and every position when it'
   await expect(forward).not.toHaveAttribute("data-highlighted");
   await expect(forward.locator("td").first()).toHaveText("2");
 
-  await flip(page, "all");
-  await expect(toggle(page)).toHaveAttribute("aria-pressed", "false");
+  await pick(page, "All positions", "all");
+  await expect(positionChip(page, "Midfielder")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
   await expect(trackedTile(page, "Appearances")).toHaveText("5");
   await expect(
     page.getByText("5 Matches, with the rolling 5-Match average"),
@@ -136,8 +160,8 @@ test("a profile counts the main position by default, and every position when it'
   await expect(midfielder).toContainText("Main");
   await expect(midfielder).not.toHaveAttribute("data-highlighted");
 
-  // Back on: a clean URL.
-  await flip(page, null);
+  // Back to the main position: a clean URL.
+  await pick(page, "Midfielder", null);
   await expect(trackedTile(page, "Appearances")).toHaveText("3");
 });
 
@@ -210,7 +234,7 @@ test("the toggle is only on player pages", async ({
   ).toHaveCount(0);
 });
 
-test("no page shows the old Position Group chips", async ({
+test("only a profile lets a viewer pick a position", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -218,28 +242,43 @@ test("no page shows the old Position Group chips", async ({
   await recordMixedPositions(fakeEa, triggerPoll);
 
   // Analysis needs wins and defeats for its Squad members table, so analysis.spec.ts covers it.
-  for (const path of [
-    "/squad",
-    `/players/${MIXER.id}`,
-    `/compare?players=${MIXER.id},${KEEPER.id}`,
-  ]) {
+  for (const path of ["/squad", `/compare?players=${MIXER.id},${KEEPER.id}`]) {
     await page.goto(path);
     await expect(page.locator("h1")).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "All Positions" }),
+      page.getByRole("button", { name: "All positions" }),
     ).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: "Main position only" }),
     ).toHaveCount(1);
   }
+
+  // A profile has a chip for each position they played, and no toggle.
+  await page.goto(`/players/${MIXER.id}`);
+  await expect(positionGroup(page).getByRole("button")).toHaveText([
+    "Midfielder",
+    "Forward",
+    "All positions",
+  ]);
+  await expect(toggle(page)).toHaveCount(0);
+
+  // With one position there is nothing to pick.
+  await page.goto(`/players/${KEEPER.id}`);
+  await expect(filters(page)).toBeVisible();
+  await expect(positionGroup(page)).toHaveCount(0);
 });
 
-test("the toggle fits a 375px phone", async ({ page, fakeEa, triggerPoll }) => {
+test("the position controls fit a 375px phone", async ({
+  page,
+  fakeEa,
+  triggerPoll,
+}) => {
   await recordMixedPositions(fakeEa, triggerPoll);
   await page.setViewportSize({ width: 375, height: 800 });
 
   for (const path of [
     "/squad",
+    `/players/${MIXER.id}`,
     `/players/${MIXER.id}?positions=all`,
     "/squad?source=ea",
     `/compare?players=${MIXER.id},${KEEPER.id}`,

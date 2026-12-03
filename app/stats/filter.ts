@@ -17,7 +17,11 @@
  * data the URL can't carry (a Campaign's kick-offs) is filled in by
  * `resolveStatsFilter`, which every loader calls.
  */
-import type { MatchType } from "~/lib/domain";
+import {
+  type MatchType,
+  POSITION_GROUPS,
+  type PositionGroup,
+} from "~/lib/domain";
 import {
   addCalendarDays,
   type CalendarDate,
@@ -168,6 +172,13 @@ export interface StatsFilter {
    */
   mainPositionOnly: boolean;
   /**
+   * One Position Group to count in place of the Main Position (CLUBS-104).
+   * Only a profile applies it, for a Squad Member who has played there;
+   * every other page counts the Main Position. Never set with
+   * `mainPositionOnly` off.
+   */
+  position?: PositionGroup;
+  /**
    * One Campaign's Matches: League only, from its first Match to its last.
    * Absent means no Campaign narrowing.
    */
@@ -187,7 +198,10 @@ export const FILTER_PARAMS = {
   from: "from",
   to: "to",
   season: "season",
-  /** `?positions=all` counts every position; absent means main position only. */
+  /**
+   * `?positions=all` counts every position and `?positions=forward` one
+   * Position Group (on a profile); absent means main position only.
+   */
   mainPositionOnly: "positions",
   campaign: "campaign",
 } as const;
@@ -205,6 +219,7 @@ export function parseStatsFilter(params: URLSearchParams): StatsFilter {
     dates: parseDates(params),
     season: parseSeason(params.get(FILTER_PARAMS.season)),
     mainPositionOnly: params.get(FILTER_PARAMS.mainPositionOnly) !== "all",
+    position: parsePosition(params.get(FILTER_PARAMS.mainPositionOnly)),
     campaign: parseCampaign(params.get(FILTER_PARAMS.campaign)),
   };
 }
@@ -254,7 +269,7 @@ export function writeStatsFilter(
   setOrDelete(
     next,
     FILTER_PARAMS.mainPositionOnly,
-    filter.mainPositionOnly ? null : "all",
+    filter.mainPositionOnly ? (filter.position?.toLowerCase() ?? null) : "all",
   );
   setOrDelete(
     next,
@@ -270,6 +285,7 @@ export function isDefaultStatsFilter(filter: StatsFilter): boolean {
     filter.dates.kind === "all" &&
     filter.season === undefined &&
     filter.mainPositionOnly &&
+    filter.position === undefined &&
     filter.campaign === undefined
   );
 }
@@ -285,6 +301,11 @@ export function toggleMatchType(
   return selected.length
     ? { ...filter, matchTypes: canonicalMatchTypes(selected) }
     : filter;
+}
+
+function parsePosition(raw: string | null): PositionGroup | undefined {
+  const wanted = raw?.toLowerCase();
+  return POSITION_GROUPS.find((group) => group.toLowerCase() === wanted);
 }
 
 function parseMatchTypes(raw: string | null): readonly MatchType[] {

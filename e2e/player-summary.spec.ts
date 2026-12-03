@@ -104,15 +104,16 @@ test("a Squad Member gets a summary for each position they have played five time
 
   await page.goto(`/players/${KAB.id}`);
   const summary = playerSummary(page);
+  // Midfield is where he plays now (most of his last 10 Matches), so it leads.
   await expect(summary.getByRole("button")).toHaveText([
-    "Forward",
     "Midfielder",
+    "Forward",
   ]);
-  await expect(summary).toContainText(/Fake paragraphs for Forward/);
-  await summary.getByRole("button", { name: "Midfielder" }).click();
   await expect(summary).toContainText(/Fake paragraphs for Midfielder/);
-  await expect(summary).toContainText(`How ${KAB.name} plays as a midfielder`);
-  await expect(summary).not.toContainText(/Fake paragraphs for Forward/);
+  await summary.getByRole("button", { name: "Forward" }).click();
+  await expect(summary).toContainText(/Fake paragraphs for Forward/);
+  await expect(summary).toContainText(`How ${KAB.name} plays as a forward`);
+  await expect(summary).not.toContainText(/Fake paragraphs for Midfielder/);
 });
 
 test("a summary is written once, and again only after a week they played in", async ({

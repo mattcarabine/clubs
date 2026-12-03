@@ -28,7 +28,7 @@ import {
   eventStatsOf,
 } from "./event-stats";
 import type { StatsFilter } from "./filter";
-import { inMainPosition } from "./positions";
+import { inMainPosition, mainPosition } from "./positions";
 import { aboveTeam, matchRatings } from "./rating-context";
 import {
   type FormIndicator,
@@ -218,8 +218,7 @@ export interface ClubChoiceCounts {
  * Matches a filter selects, per Position Group (CLUBS-101), summed in SQL so
  * the Worker never parses a Match Events map for them. Whoever played counts,
  * on either side of a rage quit: EA zeroes a quitter's named stats, never
- * their Match Events. An Appearance with no Match Events adds no choices but
- * still counts towards a Main Position, as it does on a profile.
+ * their Match Events. An Appearance with no Match Events adds no choices.
  */
 export async function clubChoiceCounts(
   db: Db,
@@ -236,8 +235,6 @@ export async function clubChoiceCounts(
       playerId: squadMember,
       positionGroup: appearances.positionGroup,
       personaName: max(players.personaName),
-      played: sql<number>`count(*)`,
-      latestAt: sql<number>`max(${matches.playedAt})`,
       bestChoices: totalOf(eventCount("bestOptionTaken")),
       goodChoices: totalOf(eventCount("goodOptionTaken")),
       noGoodOptions: totalOf(eventCount("noGoodOption")),
@@ -254,8 +251,6 @@ export async function clubChoiceCounts(
     const { playerId, personaName } = row;
     const position: PositionChoices = {
       positionGroup: toPositionGroup(row.positionGroup),
-      appearances: row.played,
-      latestAt: row.latestAt,
       counts: {
         bestChoices: row.bestChoices,
         goodChoices: row.goodChoices,
@@ -351,6 +346,8 @@ export function leaderboardRows(
         name,
         former: isFormerSquadMember(playerId),
         ...summariseAppearances(selected),
+        // Where they play now, whichever Appearances the totals count.
+        positionGroup: mainPosition(apps),
         recentChange: recentChanges(selected, name).biggest,
         formIndicator: formIndicator(selected),
         aboveTeam: aboveTeam(selected, ratings).gap,

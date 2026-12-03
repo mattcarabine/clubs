@@ -5,6 +5,7 @@ import {
   useSearchParams,
 } from "react-router";
 
+import type { PositionGroup } from "~/lib/domain";
 import type { loader as rootLoader } from "~/root";
 
 import {
@@ -32,6 +33,7 @@ import {
   EA_POSITIONS_DISABLED,
   MainPositionToggle,
 } from "./main-position-toggle";
+import { ALL_POSITIONS, PositionPicker } from "./position-picker";
 import { ScrollRail } from "./scroll-rail";
 
 type FilterBarProps = {
@@ -49,6 +51,13 @@ type FilterBarProps = {
    * pages leave it off. On EA totals it stays visible but disabled.
    */
   positions?: boolean;
+  /**
+   * A profile's (CLUBS-104): the Position Groups this Squad Member played in
+   * the filtered Matches, their Main Position first. In place of the toggle
+   * it shows one chip each and "All positions" (`?positions=forward` picks
+   * one, and the Main Position is the default).
+   */
+  playedPositions?: readonly PositionGroup[];
 };
 
 /**
@@ -59,7 +68,8 @@ type FilterBarProps = {
  * loader reruns with the new filter and the view can be shared.
  *
  * With a `source`, it leads with the Recorded / EA totals toggle; with
- * `positions`, the "Main position only" toggle follows it.
+ * `positions`, the "Main position only" toggle follows it, or a profile's
+ * position chips with `playedPositions`.
  *
  * While a filter change is loading, the chips show the pending URL and the
  * next change builds on it, so quick successive clicks all count.
@@ -98,14 +108,41 @@ export function FilterBar(props: FilterBarProps) {
     </ChipGroup>
   );
 
-  const positionPicker = props.positions && (
-    <MainPositionToggle
-      value={filter.mainPositionOnly}
-      onChange={(mainPositionOnly) =>
-        updateFilter((f) => ({ ...f, mainPositionOnly }))
+  const { playedPositions } = props;
+  const positionPicker = playedPositions ? (
+    <PositionPicker
+      positions={playedPositions}
+      value={
+        filter.mainPositionOnly
+          ? // A picked position they never played falls back to the main one.
+            ((filter.position && playedPositions.includes(filter.position)
+              ? filter.position
+              : playedPositions[0]) ?? ALL_POSITIONS)
+          : ALL_POSITIONS
       }
-      disabledReason={source === "ea" ? EA_POSITIONS_DISABLED : undefined}
+      onChange={(pick) =>
+        updateFilter((f) => ({
+          ...f,
+          mainPositionOnly: pick !== ALL_POSITIONS,
+          // The Main Position is the default, so it leaves the address clean.
+          position:
+            pick === ALL_POSITIONS || pick === playedPositions[0]
+              ? undefined
+              : pick,
+        }))
+      }
     />
+  ) : (
+    props.positions && (
+      <MainPositionToggle
+        value={filter.mainPositionOnly}
+        onChange={(mainPositionOnly) =>
+          // A position picked on a profile never outlives the toggle.
+          updateFilter((f) => ({ ...f, mainPositionOnly, position: undefined }))
+        }
+        disabledReason={source === "ea" ? EA_POSITIONS_DISABLED : undefined}
+      />
+    )
   );
 
   if (source === "ea") {

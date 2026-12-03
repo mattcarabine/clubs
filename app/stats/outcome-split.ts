@@ -1558,15 +1558,16 @@ export interface PlayerOutcomeSplit {
 }
 
 /**
- * One Squad Member's Outcome Split over their Appearances (oldest first), in
- * their Main Position with `mainPositionOnly`. Per-90s use their own minutes.
- * Shared by the Analysis page's per-player table and the profile's panel.
+ * One Squad Member's Outcome Split over the Appearances that count
+ * (`selected`: those in their Main Position, say; every one by default),
+ * beside their record by Position Group over all of them (oldest first).
+ * Per-90s use their own minutes. Shared by the Analysis page's per-player
+ * table and the profile's panel.
  */
 export function playerOutcomeSplit(
   appearances: readonly SquadAppearance[],
-  mainPositionOnly: boolean,
+  selected: readonly SquadAppearance[] = appearances,
 ): PlayerOutcomeSplit {
-  const selected = inMainPosition(appearances, mainPositionOnly);
   return {
     wins: summariseAppearances(
       selected.filter((a) => outcomeSide(a.outcome) === "wins"),
@@ -1659,14 +1660,17 @@ export function playerSplits(
 ): PlayerSplitRow[] {
   const withWithoutByPlayer = new Map(withWithout.map((w) => [w.playerId, w]));
   return [...groupBy(appearances, (a) => a.playerId).entries()]
-    .map(([playerId, apps]) => ({
-      playerId,
-      name: apps[apps.length - 1].name,
-      former: isFormerSquadMember(playerId),
-      ...playerOutcomeSplit(apps, mainPositionOnly),
-      ...playerRatingProfile(inMainPosition(apps, mainPositionOnly)),
-      withWithout: withWithoutByPlayer.get(playerId) ?? null,
-    }))
+    .map(([playerId, apps]) => {
+      const selected = inMainPosition(apps, mainPositionOnly);
+      return {
+        playerId,
+        name: apps[apps.length - 1].name,
+        former: isFormerSquadMember(playerId),
+        ...playerOutcomeSplit(apps, selected),
+        ...playerRatingProfile(selected),
+        withWithout: withWithoutByPlayer.get(playerId) ?? null,
+      };
+    })
     .filter((row) => totalAppearances(row) > 0)
     .sort(
       (a, b) =>
