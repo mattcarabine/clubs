@@ -212,10 +212,11 @@ test("deep links open with their preset or range highlighted", async ({
     "aria-selected",
     "true",
   );
-  await expect(dayCell(dialog, addCalendarDays(today(), -6))).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  // Early in a month the range starts in the one before, which a phone's
+  // single month does not show until asked.
+  const start = addCalendarDays(today(), -6);
+  await showMonth(dialog, calendarMonthOf(start));
+  await expect(dayCell(dialog, start)).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Escape");
 
   await page.goto("/test/stats?from=2026-10-05&to=2026-10-12");
@@ -250,6 +251,8 @@ test("days before the first recorded Match are muted but selectable", async ({
   await showMonth(dialog, calendarMonthOf(before));
   await expect(dayButton(dialog, before)).toHaveClass(/text-ink-muted/);
   await expect(dayButton(dialog, before)).toBeEnabled();
+  // Back to this month, when three days ago was in the one before.
+  await showMonth(dialog, calendarMonthOf(today()));
   await expect(dayButton(dialog, today())).not.toHaveClass(/text-ink-muted/);
 });
 
