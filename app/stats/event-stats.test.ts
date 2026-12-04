@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import type { MatchEvents } from "~/ea/events";
 
 import {
+  bestFirst,
   EVENT_STATS,
   type EventAppearance,
+  type EventStatLine,
   evenestThreshold,
   eventCounts,
   eventStatValues,
@@ -15,6 +17,7 @@ import {
   positionTotals,
   resultMovers,
   standing,
+  standingGap,
   styleMixes,
   teamShares,
   yardstickTotals,
@@ -153,6 +156,91 @@ describe("EVENT_STATS", () => {
     for (const { header } of Object.values(EVENT_STATS)) {
       expect(header.length).toBeLessThanOrEqual(16);
     }
+  });
+});
+
+describe("standingGap", () => {
+  it("is the gap as a share of the larger figure, above zero when good for us", () => {
+    expect(standingGap("high", 3, 2)).toBeCloseTo(1 / 3);
+    expect(standingGap("high", 2, 3)).toBeCloseTo(-1 / 3);
+    expect(standingGap("low", 3, 6)).toBeCloseTo(0.5);
+    expect(standingGap("low", 6, 3)).toBeCloseTo(-0.5);
+  });
+
+  it("stays within -1 to 1 against a tiny or empty figure", () => {
+    expect(standingGap("low", 0.39, 0.02)).toBeCloseTo(-0.949);
+    expect(standingGap("low", 1, 0)).toBe(-1);
+    expect(standingGap("high", 1, 0)).toBe(1);
+    expect(standingGap("high", 0, 0)).toBe(0);
+  });
+
+  it("is null for a figure that only describes style, or with a side missing", () => {
+    expect(standingGap("neither", 3, 2)).toBeNull();
+    expect(standingGap("high", null, 2)).toBeNull();
+    expect(standingGap("low", 3, null)).toBeNull();
+  });
+});
+
+describe("bestFirst", () => {
+  const line = (
+    id: EventStatLine["id"],
+    value: number | null,
+    yardstick: number | null,
+  ): EventStatLine => ({
+    id,
+    value,
+    yardstick,
+    standing: standing(EVENT_STATS[id].better, value, yardstick),
+  });
+  const ids = (lines: readonly EventStatLine[]) => lines.map((l) => l.id);
+
+  it("puts the furthest ahead first and the furthest behind last", () => {
+    const lines = [
+      line("shotsOnTarget", 0.04, 0.69), // 94% fewer
+      line("ballWon", 1.44, 1.56), // level
+      line("dribbles", 2.88, 2.38), // 21% more
+      line("interceptions", 2.45, 1.81), // 35% more
+      line("goalInvolvements", 0.39, 1.01), // 61% fewer
+    ];
+    expect(ids(bestFirst(lines))).toEqual([
+      "interceptions",
+      "dribbles",
+      "ballWon",
+      "goalInvolvements",
+      "shotsOnTarget",
+    ]);
+  });
+
+  it("counts less as ahead where less is better", () => {
+    const lines = [
+      line("foulsConceded", 0.39, 0.2), // nearly double: the worst
+      line("ballLostOwnThird", 0.56, 0.41),
+      line("ballLost", 1.3, 3.06), // 58% fewer: the best
+      line("passesFailed", 3.61, 5.22),
+    ];
+    expect(ids(bestFirst(lines))).toEqual([
+      "ballLost",
+      "passesFailed",
+      "ballLostOwnThird",
+      "foulsConceded",
+    ]);
+  });
+
+  it("leaves a line with nothing to set it against last, and ties as given", () => {
+    const lines = [
+      line("tacklesWon", 2, null),
+      line("foulsWon", null, 1),
+      line("interceptions", 2, 3),
+      line("ballWon", 4, 2),
+      line("dribbles", 2, 1),
+    ];
+    expect(ids(bestFirst(lines))).toEqual([
+      "ballWon",
+      "dribbles",
+      "interceptions",
+      "tacklesWon",
+      "foulsWon",
+    ]);
   });
 });
 
