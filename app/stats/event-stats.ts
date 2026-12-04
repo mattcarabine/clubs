@@ -693,21 +693,37 @@ export const LEVEL_MARGIN = 0.1;
  */
 export const FAR_MARGIN = 1 / 3;
 
+/**
+ * How far `value` is from `against` as a share of the larger figure, signed
+ * so that above zero is good for us; null when the stat only describes style
+ * or either figure is missing. Sharing by the larger figure keeps it within
+ * -1 to 1 however small `against` is, and ranks figures on one side of
+ * `against` just as "% above or below it" would.
+ */
+export function standingGap(
+  better: Better,
+  value: number | null,
+  against: number | null,
+): number | null {
+  if (better === "neither" || value === null || against === null) return null;
+  const scale = Math.max(Math.abs(value), Math.abs(against));
+  if (scale === 0) return 0;
+  const gap = (value - against) / scale;
+  return better === "high" ? gap : -gap;
+}
+
 /** Where `value` stands against `against` for a stat; null when it only describes style. */
 export function standing(
   better: Better,
   value: number | null,
   against: number | null,
 ): Standing | null {
-  if (better === "neither" || value === null || against === null) return null;
-  const scale = Math.max(Math.abs(value), Math.abs(against));
-  const gap = scale === 0 ? 0 : Math.abs(value - against) / scale;
-  if (gap < LEVEL_MARGIN) return "level";
+  const gap = standingGap(better, value, against);
+  if (gap === null) return null;
+  if (Math.abs(gap) < LEVEL_MARGIN) return "level";
   // A hair's tolerance, so 3 against 2 (a third exactly) counts.
-  const far = gap >= FAR_MARGIN - 1e-9;
-  if (value > against === (better === "high")) {
-    return far ? "muchBetter" : "better";
-  }
+  const far = Math.abs(gap) >= FAR_MARGIN - 1e-9;
+  if (gap > 0) return far ? "muchBetter" : "better";
   return far ? "muchWorse" : "worse";
 }
 
@@ -1202,6 +1218,18 @@ export interface EventStatLine {
   /** The same figure for the opposing humans in the same Position Groups, or null. */
   yardstick: number | null;
   standing: Standing | null;
+}
+
+/**
+ * Lines with the one furthest ahead of its Yardstick first and the one
+ * furthest behind last (CLUBS-105), by `standingGap`. A line with nothing to
+ * set it against goes last, and ties keep the order given.
+ */
+export function bestFirst(lines: readonly EventStatLine[]): EventStatLine[] {
+  // Below any real gap, which is never under -1.
+  const gap = (line: EventStatLine) =>
+    standingGap(EVENT_STATS[line.id].better, line.value, line.yardstick) ?? -2;
+  return [...lines].sort((a, b) => gap(b) - gap(a));
 }
 
 /** Everything a profile shows from one Squad Member's Match Events. */

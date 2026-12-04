@@ -201,6 +201,111 @@ test("a small gap is better or worse, a big one much better or much worse", asyn
   ).toBeVisible();
 });
 
+// CLUBS-105
+test("what they add and give away runs from their best to their worst", async ({
+  page,
+  fakeEa,
+  triggerPoll,
+}) => {
+  const match = bare(win());
+  // Beside their midfielder Kabeeble has twice the interceptions (6) and a
+  // quarter more tackles won (0), the same through balls (152), a quarter
+  // fewer fouls won (4) and a quarter of the shots on target (217). They
+  // missed a quarter of the tackles (1) and lost the ball half as often
+  // (106), but gave away half as many fouls again (2).
+  playing(match, OUR_CLUB_ID, KABEEBLE, {
+    6: 4,
+    0: 5,
+    152: 3,
+    4: 3,
+    217: 1,
+    1: 1,
+    106: 3,
+    2: 3,
+  });
+  playing(match, OPPONENT_ID, THEIR_MIDFIELDER, {
+    6: 2,
+    0: 4,
+    152: 3,
+    4: 4,
+    217: 4,
+    1: 4,
+    106: 6,
+    2: 2,
+  });
+  await fakeEa.addMatch(match);
+  await triggerPoll();
+
+  await page.goto(PROFILE);
+  const order = (name: string) =>
+    section(page, name)
+      .locator("[data-yardstick]")
+      .evaluateAll((rows) =>
+        rows.map((row) => row.getAttribute("data-yardstick")),
+      );
+  const words = (name: string) =>
+    section(page, name)
+      .locator("[data-yardstick]")
+      .evaluateAll((rows) =>
+        rows.map(
+          (row) =>
+            /(Much better|Better|Level|Worse|Much worse)$/.exec(
+              row.textContent ?? "",
+            )?.[0] ?? null,
+        ),
+      );
+
+  // More is better: the furthest above their midfielder first, the furthest
+  // below last, and the ones that are level in their usual order between.
+  const adds = section(page, "What they add");
+  await expect(adds).toContainText("More is better. Their best comes first.");
+  expect(await order("What they add")).toEqual([
+    "interceptions",
+    "tacklesWon",
+    "goalInvolvements",
+    "throughBalls",
+    "defendersBeaten",
+    "ballWon",
+    "foulsWon",
+    "shotsOnTarget",
+  ]);
+  expect(await words("What they add")).toEqual([
+    "Much better",
+    "Better",
+    "Level",
+    "Level",
+    "Level",
+    "Level",
+    "Worse",
+    "Much worse",
+  ]);
+
+  // Less is better: the furthest below their midfielder first. Nobody was
+  // ever in or out of position, so that has nothing to sit beside and is last.
+  const costs = section(page, "What they give away");
+  await expect(costs).toContainText("Less is better. Their best comes first.");
+  expect(await order("What they give away")).toEqual([
+    "tacklesLost",
+    "ballLost",
+    "ballLostOwnThird",
+    "passesFailed",
+    "poorPassChoices",
+    "yellowCards",
+    "foulsConceded",
+    "outOfPosition",
+  ]);
+  expect(await words("What they give away")).toEqual([
+    "Much better",
+    "Much better",
+    "Level",
+    "Level",
+    "Level",
+    "Level",
+    "Much worse",
+    null,
+  ]);
+});
+
 test("what they add and give away sits beside a typical opponent in their position", async ({
   page,
   fakeEa,

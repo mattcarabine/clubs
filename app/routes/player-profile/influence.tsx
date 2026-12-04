@@ -8,6 +8,7 @@ import {
 } from "~/components";
 import { formatCount, formatPercentage } from "~/lib/number-format";
 import {
+  bestFirst,
   EVENT_STATS,
   type EventStatId,
   formatEventStat,
@@ -39,6 +40,18 @@ export function yardstickItems(
   }));
 }
 
+/** The same rows, the one furthest ahead of its yardstick first (CLUBS-105). */
+function bestFirstItems(
+  events: PlayerEventProfile,
+  ids: readonly EventStatId[],
+): YardstickItem[] {
+  const ranked = bestFirst(ids.map((id) => events.lines[id]));
+  return yardstickItems(
+    events,
+    ranked.map((line) => line.id),
+  );
+}
+
 /**
  * Influence (CLUBS-85), the lead of a profile: how much of what the team
  * does comes from this Squad Member, what they add and what they give away
@@ -52,24 +65,24 @@ export function Influence({ name, events, against }: InfluenceProps) {
       <div className="grid gap-6 lg:grid-cols-2">
         <InfluenceCard
           title="What they add"
-          note="More is better."
+          note="More is better. Their best comes first."
           rule="border-rave"
         >
           <YardstickList
             label="What they add"
             against={against}
-            items={yardstickItems(events, INFLUENCE.adds)}
+            items={bestFirstItems(events, INFLUENCE.adds)}
           />
         </InfluenceCard>
         <InfluenceCard
           title="What they give away"
-          note="Less is better."
+          note="Less is better. Their best comes first."
           rule="border-loss"
         >
           <YardstickList
             label="What they give away"
             against={against}
-            items={yardstickItems(events, INFLUENCE.costs)}
+            items={bestFirstItems(events, INFLUENCE.costs)}
           />
         </InfluenceCard>
       </div>
