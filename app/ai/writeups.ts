@@ -15,7 +15,8 @@ import { aiJobs, aiWriteups } from "~/db/schema";
  * CLUBS-44) by the player ID, its job by the week; a `milestone` comment by
  * the Milestone's ID; `season-review` (CLUBS-45) by `seasonReviewKey`; a
  * `player-summary` (CLUBS-94) by `playerSummaryKey`, its job by the player ID;
- * the words on a Session's `back-page` (CLUBS-106) by `backPageKey`.
+ * the words on a Session's `back-page` (CLUBS-106) by `backPageKey`, its job
+ * by the Session's ID.
  */
 export type WriteupKind =
   | "session"
@@ -45,9 +46,13 @@ export function seasonReviewKey(
 /** A back page's words: the giant headline, and the line under the score. */
 export type BackPagePiece = "splash" | "caption";
 
-/** The subject of one piece of a Session's back page: "93540000000001/splash". */
-export function backPageKey(sessionId: string, piece: BackPagePiece): string {
-  return `${sessionId}/${piece}`;
+/**
+ * The subject of one piece of a Session's back page: "93540000000001/splash".
+ * Keyed by the Match they are about (`sessionLeadMatch`), so words never
+ * stand beside another Match's score when a late one takes the lead.
+ */
+export function backPageKey(leadMatchId: string, piece: BackPagePiece): string {
+  return `${leadMatchId}/${piece}`;
 }
 
 export interface Writeup {

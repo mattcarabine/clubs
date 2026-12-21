@@ -11,6 +11,7 @@ import { promptName } from "~/ai/sanitise";
 import type { Outcome } from "~/lib/domain";
 import {
   addCalendarDays,
+  type CalendarDate,
   formatCalendarWeekday,
   londonDateKey,
 } from "~/lib/london-time";
@@ -54,7 +55,13 @@ export interface BackPage {
   score: string;
   caption: string;
   star: Star | null;
-  results: { outcome: Outcome; opponent: string; score: string }[];
+  results: {
+    outcome: Outcome;
+    opponent: string;
+    score: string;
+    /** "quit" (beside the Opponent's name) or "we quit": the score may not match the result. */
+    quit: string | null;
+  }[];
   /** Matches left off the list of results. */
   more: number;
 }
@@ -74,6 +81,9 @@ const PLAIN_SPLASH: Record<Outcome, string> = {
   L: "Beaten!",
 };
 
+/** Kick-offs before this hour belong to the night before, so to that morning's paper. */
+const MORNING_HOUR = 6;
+
 /** What goes on a Session's back page, or null for a Session with no Matches. */
 export function backPage(input: BackPageInput): BackPage | null {
   const lead = sessionLeadMatch(input.matches);
@@ -84,7 +94,7 @@ export function backPage(input: BackPageInput): BackPage | null {
       ? input.matches.slice(0, MAX_RESULTS - 1)
       : input.matches;
   return {
-    date: formatCalendarWeekday(addCalendarDays(londonDateKey(input.start), 1)),
+    date: formatCalendarWeekday(paperDate(input.start)),
     record: recordWords(input.record),
     splash: input.splash ?? PLAIN_SPLASH[lead.outcome],
     score: score(lead),
@@ -95,9 +105,21 @@ export function backPage(input: BackPageInput): BackPage | null {
       outcome: match.outcome,
       opponent: promptName(match.opponent.name),
       score: score(match),
+      quit: quitTag(match),
     })),
     more: input.matches.length - listed.length,
   };
+}
+
+/** The morning after a night that began at `start`. */
+function paperDate(start: Date): CalendarDate {
+  const night = new Date(start.getTime() - MORNING_HOUR * 3_600_000);
+  return addCalendarDays(londonDateKey(night), 1);
+}
+
+function quitTag(match: MatchDetail): string | null {
+  if (!match.dnf) return null;
+  return quitBy(match) === "us" ? "we quit" : "quit";
 }
 
 function score(match: MatchDetail): string {
@@ -115,10 +137,17 @@ function recordWords({ wins, draws, losses }: RecordSummary): string {
     .join(" · ");
 }
 
-/** "We lost 5–2 to BurgerFizzpopFC": the winner's goals first, as in a headline. */
+/**
+ * "We lost 5–2 to BurgerFizzpopFC": the winner's goals first, as in a
+ * headline. A Rage Quit says who quit instead, since the side given the
+ * result may have been behind.
+ */
 function plainCaption(match: MatchDetail): string {
   const { goalsFor, goalsAgainst, outcome } = match;
   const opponent = promptName(match.opponent.name);
+  const quitter = quitBy(match);
+  if (quitter === "us") return `We quit against ${opponent}`;
+  if (quitter === "opponent") return `${opponent} quit on us`;
   const goals = [goalsFor, goalsAgainst].sort((a, b) => b - a).join("–");
   if (outcome === "D") return `We drew ${goals} with ${opponent}`;
   return outcome === "W"
@@ -208,7 +237,7 @@ export function backPageHtml(page: BackPage): string {
   const results = page.results
     .map(
       (r) =>
-        `<span class="name">${text(r.opponent)}</span><span class="${r.outcome}">${r.outcome} ${r.score}</span>`,
+        `<span class="name"><span>${text(r.opponent)}</span>${r.quit ? `<i>${text(r.quit)}</i>` : ""}</span><span class="${r.outcome}">${r.outcome} ${r.score}</span>`,
     )
     .join("");
   const starBox =
@@ -222,7 +251,7 @@ export function backPageHtml(page: BackPage): string {
 <header><b>The Bloo Print</b><span>${text(page.date)}</span><span>${text(page.record)}</span></header>
 <h1><span id="splash">${text(page.splash)}</span></h1>
 <main><div class="photo">${PITCH}<div class="score">${text(page.score)}</div><div class="caption" id="caption">${text(page.caption)}</div></div>
-<div class="side">${starBox ?? ""}<div class="results">${results}${page.more > 0 ? `<span class="name">…and ${page.more} more</span>` : ""}</div></div></main>
+<div class="side">${starBox ?? ""}<div class="results">${results}${page.more > 0 ? `<span>…and ${page.more} more</span>` : ""}</div></div></main>
 <script>${FIT}</script></body></html>`;
 }
 
@@ -243,9 +272,11 @@ main{display:grid;grid-template-columns:640px minmax(0,1fr);gap:26px}
 .star b{display:flex;justify-content:space-between;align-items:baseline;gap:14px;font-size:58px;line-height:66px;text-transform:uppercase;white-space:nowrap}
 .star p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:27px;line-height:31px;font-weight:600;overflow-wrap:anywhere}
 .results{flex:1;min-height:0;container-type:size;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-content:start}
-.results span{--row:min(100cqh / var(--lines),44px);font-size:min(var(--row) * .87,31px);line-height:var(--row);font-weight:700;white-space:nowrap}
-.results span:not(.name){text-align:right}
-.name,#star{overflow:hidden;text-overflow:ellipsis}
+.results>span{--row:min(100cqh / var(--lines),44px);font-size:min(var(--row) * .87,31px);line-height:var(--row);font-weight:700;white-space:nowrap}
+.results>.W,.results>.D,.results>.L{text-align:right}
+.name{display:flex;gap:8px}
+.name span,#star{overflow:hidden;text-overflow:ellipsis}
+.name i{flex:none;font-size:.8em;font-weight:600;color:#555}
 .W{color:#177a2c}.D{color:#555}.L{color:#c8161d}`;
 
 /** A pitch from above, printed in dots. */

@@ -30,6 +30,8 @@ export async function postWebhook(
     const target = new URL(url);
     // Without this Discord drops the components from a webhook's post.
     target.searchParams.set("with_components", "true");
+    // Discord then answers once the post is saved, and says so when it isn't.
+    target.searchParams.set("wait", "true");
     const res = await fetch(target, {
       method: "POST",
       ...payload(body, file),

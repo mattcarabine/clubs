@@ -29,8 +29,18 @@ import type { Subject } from "../plan";
 import { HOUSE_STYLE } from "../prompts";
 import type { AiWriter } from "../queue";
 import { promptName } from "../sanitise";
-import { hasExactly, isText } from "../validate";
-import { backPageKey, CLUB_SUBJECT, recentWriteups } from "../writeups";
+import {
+  hasExactly,
+  isText,
+  type ProseContext,
+  proseProblems,
+} from "../validate";
+import {
+  type BackPagePiece,
+  backPageKey,
+  CLUB_SUBJECT,
+  recentWriteups,
+} from "../writeups";
 import { HEADLINE_RULES, headlineDraft, headlineText } from "./headline";
 import {
   daysBetween,
@@ -112,7 +122,7 @@ const INSTRUCTIONS = `Write about the Session in the data, which has just finish
 - A player's "detail" holds the finer counts of that Match: shots on target, through balls, dribbles, the ball won and lost, interceptions, fouls and yellow cards. Reach for one where it explains a Match (a midfielder who kept winning the ball back, a forward who kept losing it), in football words. Never list them.
 - "againstOurOtherSessions", when present, ranks this Session among the Sessions so far: "didWell" and "didBadly" list the stats in which it was among our best or worst, with the figure this Session and over the others. Work the most telling one or two into the recap in football words ("we have never kept the ball better"). Leave it out when the lists are empty.
 - ${HEADLINE_RULES}
-- "backPage": the words on the back page of a tabloid the morning after, all about the one Match that "leadMatch" names. "splash" is the giant headline: one to three short words, at most ${ASKED_SPLASH_LENGTH} characters in all, the pun or gut punch a British tabloid would fill half a page with ("Flame-grilled!" after a hammering by a club named after burgers). Make it about that Match: the Opponent's name, the score or how it was won or lost. "caption" is one line of at most ${ASKED_CAPTION_LENGTH} characters under the score, saying plainly what happened and naming the Opponent, without repeating a word of the splash. Any score in it is winner first. Never reuse a splash from the recent back pages.`;
+- "backPage": the words on the back page of a tabloid the morning after, all about the one Match that "leadMatch" names. "splash" is the giant headline: one to three short words, at most ${ASKED_SPLASH_LENGTH} characters in all, the pun or gut punch a British tabloid would fill half a page with ("Flame-grilled!" after a hammering by a club named after burgers). Make it about that Match: the Opponent's name, the score or how it was won or lost. "caption" is one line of at most ${ASKED_CAPTION_LENGTH} characters under the score, saying plainly what happened and naming the Opponent, without repeating a word of the splash. Any score in it is winner first; when the Match was quit, say who quit rather than who won. Never reuse a splash from the recent back pages.`;
 
 const CLUB_INSTRUCTIONS = `
 - "stateOfTheClub": the State of the club after this Session, two to four short paragraphs: form, what separates our wins from our draws and defeats (the findings), how we respond to results, and who is carrying the squad.`;
@@ -126,11 +136,13 @@ export function sessionTask(
   const matchIds = brief.matches.map((m) => m.matchId);
   const trackedDays = daysBetween(brief.trackedSince, brief.session.start);
   const withRecent = trackedDays >= RECENT_BASELINE_DAYS;
+  const leadMatchId = sessionLeadMatch(brief.matches)?.matchId;
+  const prose = { trackedDays, dataGaps: brief.matches.some(hasDataGaps) };
   return {
     kind: "session",
     subjectKey,
     version,
-    prose: { trackedDays, dataGaps: brief.matches.some(hasDataGaps) },
+    prose,
     prompt: {
       system: HOUSE_STYLE,
       context: {
@@ -150,7 +162,7 @@ export function sessionTask(
         resultsBefore: brief.formBefore.join(""),
       },
       matches: brief.matches.map(matchInput),
-      leadMatch: sessionLeadMatch(brief.matches)?.matchId,
+      leadMatch: leadMatchId,
       sessionLeaderboard: brief.leaderboard.map((row) => ({
         name: promptName(row.name),
         ...totalsInput(row),
@@ -161,8 +173,13 @@ export function sessionTask(
       ...(withClub && { club: clubInput(brief.club) }),
     },
     schema: outputSchema(matchIds, withClub),
-    writeups: (output) =>
-      sessionWriteups(output, subjectKey, matchIds, withClub),
+    writeups: (output) => {
+      const drafts = sessionWriteups(output, subjectKey, matchIds, withClub);
+      // An unusable reply stays empty, so it is asked for again.
+      return drafts.length > 0 && leadMatchId
+        ? [...drafts, ...backPageWriteups(output, leadMatchId, prose)]
+        : drafts;
+    },
   };
 }
 
@@ -179,9 +196,8 @@ export const MAX_SPLASH_LENGTH = 24;
  * (a reply that skips some would leave old text showing), `stateOfTheClub`
  * only when it was asked for, and every text non-blank and within its
  * length cap (a headline is cut to fit instead, and a blank one is left to
- * the headline backlog). The back page never costs a Session its recap: one
- * that is missing or unusable is left out, and the post makes do
- * (`app/discord/back-page.ts`). Exported for unit tests.
+ * the headline backlog). The back page is `backPageWriteups`'s. Exported for
+ * unit tests.
  */
 export function sessionWriteups(
   output: unknown,
@@ -192,7 +208,7 @@ export function sessionWriteups(
   const fields = withClub
     ? ["recap", "matchReports", "stateOfTheClub"]
     : ["recap", "matchReports"];
-  const { backPage, ...reply } = Object(output) as Record<string, unknown>;
+  const { backPage: _, ...reply } = Object(output) as Record<string, unknown>;
   if (!hasExactly(reply, fields)) return [];
   const { recap, matchReports, stateOfTheClub } = reply;
   if (!isText(recap, MAX_PIECE_LENGTH) || !Array.isArray(matchReports)) {
@@ -229,23 +245,36 @@ export function sessionWriteups(
       text: stateOfTheClub,
     });
   }
-  return [...drafts, ...backPageDrafts(backPage, sessionId)];
+  return drafts;
 }
 
-/** The back page's words, or none without a splash that fits. */
-function backPageDrafts(backPage: unknown, sessionId: string): WriteupDraft[] {
-  if (
-    !hasExactly(backPage, ["splash", "caption"]) ||
-    !isText(backPage.splash, MAX_SPLASH_LENGTH) ||
-    typeof backPage.caption !== "string"
-  ) {
-    return [];
-  }
-  return (["splash", "caption"] as const).map((piece) => ({
+/**
+ * The back page's words in a reply. They never cost a Session its recap: a
+ * piece that is missing, too long or breaks the house style is left out
+ * here, where a recap would be sent back, and the picture makes do
+ * (`app/discord/back-page.ts`). Without a splash there is no caption either.
+ * Exported for unit tests.
+ */
+export function backPageWriteups(
+  output: unknown,
+  leadMatchId: string,
+  prose?: ProseContext,
+): WriteupDraft[] {
+  const { backPage } = Object(output) as Record<string, unknown>;
+  if (!hasExactly(backPage, ["splash", "caption"])) return [];
+  const { splash, caption } = backPage;
+  const usable = (text: unknown, maxLength: number): text is string =>
+    isText(text, maxLength) && proseProblems(text, prose).length === 0;
+  if (!usable(splash, MAX_SPLASH_LENGTH)) return [];
+  const draft = (piece: BackPagePiece, text: string): WriteupDraft => ({
     kind: "back-page",
-    subjectKey: backPageKey(sessionId, piece),
-    text: headlineText(String(backPage[piece])),
-  }));
+    subjectKey: backPageKey(leadMatchId, piece),
+    text: headlineText(text),
+  });
+  return [
+    draft("splash", splash),
+    ...(usable(caption, MAX_REPORT_LENGTH) ? [draft("caption", caption)] : []),
+  ];
 }
 
 function outputSchema(matchIds: readonly string[], withClub: boolean) {

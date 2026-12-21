@@ -30,6 +30,7 @@ interface SessionPostRow {
   status: string;
   polls_waited: number;
   attempts: number;
+  draw_failures: number;
   last_error: string | null;
   posted_at: number | null;
 }
@@ -219,6 +220,7 @@ test("a picture that can't be drawn is tried again on the next Poll, then the po
   fakeAnthropic,
   fakeDiscord,
   triggerPollWithBrowser,
+  db,
 }) => {
   const ids = await serveWrittenSession(fakeEa, fakeAnthropic);
   await triggerPollWithBrowser({ fail: true });
@@ -242,6 +244,13 @@ test("a picture that can't be drawn is tried again on the next Poll, then the po
     .flatMap((part) => part.items ?? [])
     .map((item) => item.label);
   expect(labels).toEqual(["Results", "Player ratings", "The write-up"]);
+  // Failed drawings don't use up the post's webhook calls.
+  const rows = await db.rows<SessionPostRow>("session_posts");
+  expect(rows.find((r) => r.session_id === ids[0])).toMatchObject({
+    status: "posted",
+    attempts: 1,
+    draw_failures: 2,
+  });
 });
 
 test("a layout Discord refuses is swapped at once for the next plainer one", async ({

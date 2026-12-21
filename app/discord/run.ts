@@ -6,8 +6,8 @@
  * - The post waits for the Session's recap, but at most `RECAP_WAIT_POLLS`
  *   Polls; then it goes without one.
  * - It goes with the back page as its picture (CLUBS-106). One that can't be
- *   drawn is tried again on the next Poll, `MAX_DRAW_ATTEMPTS` times in all;
- *   then the post goes as text.
+ *   drawn is tried again on the next Poll, until it has failed
+ *   `MAX_DRAW_FAILURES` times; then the post goes as text.
  * - When Discord refuses a post as it is laid out (a 400), the next plainer
  *   layout goes at once (`sessionLayouts`).
  * - A failed call is retried on later Polls (a 429 not before its
@@ -18,6 +18,8 @@
  *
  * Never throws, and never touches the Poll's own record.
  */
+import { and, eq, isNull, lte, or } from "drizzle-orm";
+
 import { backPageKey, latestWriteup, latestWriteups } from "~/ai/writeups";
 import { bulkInsert } from "~/db/bulk";
 import { type Db, getDb } from "~/db/client";
@@ -32,7 +34,9 @@ import {
   isSessionOver,
   listKickoffs,
   listMilestones,
+  type SessionDetail,
   type SessionGroup,
+  sessionLeadMatch,
 } from "~/stats";
 
 import {
@@ -55,8 +59,8 @@ import { postWebhook, type WebhookResult } from "./webhook";
 export const RECAP_WAIT_POLLS = 3;
 /** Webhook calls before a post gives up. */
 export const MAX_POST_ATTEMPTS = 3;
-/** Attempts that wait for the picture before the post goes as text. */
-export const MAX_DRAW_ATTEMPTS = 2;
+/** Pictures that can't be drawn before a post goes as text. */
+export const MAX_DRAW_FAILURES = 2;
 /**
  * How long an attempt keeps other Polls off its post: longer than drawing
  * and every layout can take, and over by the next Poll.
@@ -135,6 +139,7 @@ async function postSessions(db: Db, ctx: PostContext): Promise<PostSummary> {
         // bulkInsert writes every column, so defaults must be given.
         pollsWaited: 0,
         attempts: 0,
+        drawFailures: 0,
         createdAt: now,
       })),
     ).onConflictDoNothing();
@@ -178,45 +183,38 @@ async function postSession(
     return "waiting";
   }
 
-  const splashKey = backPageKey(group.id, "splash");
-  const captionKey = backPageKey(group.id, "caption");
-  const [session, matches, written, milestones, words] = await Promise.all([
+  const [session, written, milestones] = await Promise.all([
     getSession(db, group.id),
-    getMatchDetails(db, group.matchIds),
     latestWriteups(db, "headline", group.matchIds),
     listMilestones(db, ctx.clubName, { matchIds: group.matchIds }),
-    latestWriteups(db, "back-page", [splashKey, captionKey]),
   ]);
   if (!session) return "waiting";
   const headlines = new Map([...written].map(([id, h]) => [id, h.text]));
 
   const attempts = (row?.attempts ?? 0) + 1;
-  // Leased first: an overlapping Poll sees it waiting.
-  await save({
-    status: "pending",
-    pollsWaited,
-    attempts,
-    nextAttemptAt: new Date(now.getTime() + LEASE_MS),
-  });
+  if (!(await claim(db, group.id, { pollsWaited, attempts }))) return "waiting";
   let picture: PostPicture | null = null;
-  if (ctx.browser) {
-    const drawn = await drawBackPage(ctx.browser, {
+  let drawFailures = row?.drawFailures ?? 0;
+  if (ctx.browser && drawFailures < MAX_DRAW_FAILURES) {
+    const drawn = await drawBackPage(db, ctx.browser, {
       ...session,
-      matches,
       headlines,
-      splash: words.get(splashKey)?.text ?? null,
-      caption: words.get(captionKey)?.text ?? null,
     });
     if (drawn.ok) {
       picture = drawn;
-    } else if (attempts < MAX_DRAW_ATTEMPTS) {
-      await save({
-        status: "pending",
-        attempts,
-        lastError: drawn.error,
-        nextAttemptAt: null,
-      });
-      return "waiting";
+    } else {
+      drawFailures += 1;
+      if (drawFailures < MAX_DRAW_FAILURES) {
+        await save({
+          status: "pending",
+          // No webhook call was made.
+          attempts: attempts - 1,
+          drawFailures,
+          lastError: drawn.error,
+          nextAttemptAt: null,
+        });
+        return "waiting";
+      }
     }
   }
   const result = await postBest(
@@ -236,6 +234,7 @@ async function postSession(
     await save({
       status: "posted",
       attempts,
+      drawFailures,
       lastError: null,
       nextAttemptAt: null,
       postedAt: new Date(),
@@ -246,20 +245,69 @@ async function postSession(
   await save({
     status: gaveUp ? "failed" : "pending",
     attempts,
+    drawFailures,
     lastError: result.error,
     nextAttemptAt: result.retryAfterMs
-      ? new Date(now.getTime() + result.retryAfterMs)
+      ? new Date(Date.now() + result.retryAfterMs)
       : null,
   });
   return "failed";
 }
 
+/**
+ * Leases a post to this Poll for `LEASE_MS`, or says it isn't ours: another
+ * Poll may have taken or posted it since the rows were read, as working
+ * through several Sessions can outlast the gap between Polls.
+ */
+async function claim(
+  db: Db,
+  sessionId: string,
+  values: Pick<PostRow, "pollsWaited" | "attempts">,
+): Promise<boolean> {
+  const now = new Date();
+  const lease = {
+    ...values,
+    status: "pending" as const,
+    nextAttemptAt: new Date(now.getTime() + LEASE_MS),
+  };
+  const claimed = await db
+    .insert(sessionPosts)
+    .values({ sessionId, createdAt: now, ...lease })
+    .onConflictDoUpdate({
+      target: sessionPosts.sessionId,
+      set: lease,
+      setWhere: and(
+        eq(sessionPosts.status, "pending"),
+        or(
+          isNull(sessionPosts.nextAttemptAt),
+          lte(sessionPosts.nextAttemptAt, now),
+        ),
+      ),
+    })
+    .returning({ sessionId: sessionPosts.sessionId });
+  return claimed.length > 0;
+}
+
 /** The Session's back page, drawn and described in words. */
 async function drawBackPage(
+  db: Db,
   browser: BrowserRun,
-  input: BackPageInput,
+  session: Pick<SessionDetail, "start" | "record" | "players" | "matches"> &
+    Pick<BackPageInput, "headlines">,
 ): Promise<({ ok: true } & PostPicture) | { ok: false; error: string }> {
-  const page = backPage(input);
+  const lead = sessionLeadMatch(session.matches);
+  const keys = (["splash", "caption"] as const).map((piece) =>
+    backPageKey(lead?.matchId ?? "", piece),
+  );
+  const [matches, words] = await Promise.all([
+    getMatchDetails(
+      db,
+      session.matches.map((m) => m.matchId),
+    ),
+    latestWriteups(db, "back-page", keys),
+  ]);
+  const [splash, caption] = keys.map((key) => words.get(key)?.text ?? null);
+  const page = backPage({ ...session, matches, splash, caption });
   if (!page) return { ok: false, error: "No Matches to draw a back page of" };
   const picture = await drawPicture(
     browser,

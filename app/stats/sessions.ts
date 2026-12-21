@@ -179,8 +179,9 @@ interface LeadMatchInput {
  * The Match a Session is remembered for, which leads its back page
  * (CLUBS-106): the worst defeat when we lost more than we won, otherwise the
  * biggest Win, or the highest-scoring draw when every Match was drawn. The
- * widest margin first, then the most goals, then the latest. Null with no
- * Matches.
+ * widest margin first, then the most goals, then the latest. A Rage Quit by
+ * the side that was ahead has a margin against its result, so it comes last.
+ * Null with no Matches.
  */
 export function sessionLeadMatch<T extends LeadMatchInput>(
   matches: readonly T[],
@@ -189,7 +190,8 @@ export function sessionLeadMatch<T extends LeadMatchInput>(
     matches.filter((m) => m.outcome === outcome).length;
   const wins = count("W");
   const outcome = count("L") > wins ? "L" : wins > 0 ? "W" : "D";
-  const margin = (m: T) => Math.abs(m.goalsFor - m.goalsAgainst);
+  const margin = (m: T) =>
+    (outcome === "L" ? -1 : 1) * (m.goalsFor - m.goalsAgainst);
   const goals = (m: T) => m.goalsFor + m.goalsAgainst;
   const ranked = matches
     .filter((m) => m.outcome === outcome)

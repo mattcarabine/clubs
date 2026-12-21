@@ -102,6 +102,28 @@ describe("backPage", () => {
     });
   });
 
+  it("dates a night that starts after midnight for that same morning", () => {
+    const start = new Date("2026-12-21T00:20:00Z");
+    expect(backPage(input([match("m1", "W", [1, 0])], { start }))?.date).toBe(
+      "Monday 21 December",
+    );
+  });
+
+  it("says who rage quit, and never that a side behind won", () => {
+    const page = backPage(input([match("m1", "W", [1, 3], { dnf: true })]));
+    expect(page).toMatchObject({
+      score: "1–3",
+      caption: "Kebab Over6pack quit on us",
+      results: [{ quit: "quit" }],
+    });
+    expect(
+      backPage(input([match("m1", "L", [0, 0], { dnf: true })])),
+    ).toMatchObject({
+      caption: "We quit against Kebab Over6pack",
+      results: [{ quit: "we quit" }],
+    });
+  });
+
   it("makes do without written words: a plain splash, then the headline or the bare result", () => {
     const lost = match("m1", "L", [2, 5]);
     expect(backPage(input([lost]))).toMatchObject({

@@ -218,8 +218,9 @@ test("a Match added to a finished Session rewrites that Session's recap only", a
     ["headline", older[1]],
     ["match", late],
     ["headline", late],
-    ["back-page", `${older[0]}/splash`],
-    ["back-page", `${older[0]}/caption`],
+    // The back page's words are keyed by the Match it leads on.
+    ["back-page", `${late}/splash`],
+    ["back-page", `${late}/caption`],
   ]);
 });
 

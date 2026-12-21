@@ -220,6 +220,11 @@ describe("sessionLeadMatch", () => {
     );
   });
 
+  it("never leads on a Rage Quit Win we were losing while there is a real one", () => {
+    const real = match("W", 1, 0);
+    expect(sessionLeadMatch([match("W", 1, 4), real])).toBe(real);
+  });
+
   it("breaks a tie on margin by goals, then by the latest", () => {
     const late = match("W", 4, 2, "21:00");
     expect(

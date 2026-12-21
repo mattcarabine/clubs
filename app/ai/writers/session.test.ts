@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  backPageWriteups,
   MAX_PIECE_LENGTH,
   MAX_REPORT_LENGTH,
   MAX_SPLASH_LENGTH,
@@ -45,30 +46,6 @@ describe("sessionWriteups", () => {
     expect(headline.text).toMatch(/^Bloo Bloo collapse .*…$/);
   });
 
-  it("stores the back page's splash and caption by Session (CLUBS-106)", () => {
-    const backPage = { splash: "Late\nshow!", caption: "Bloos nick it" };
-    expect(
-      sessionWriteups({ ...reply, backPage }, "m1", ids, true).slice(-2),
-    ).toEqual([
-      { kind: "back-page", subjectKey: "m1/splash", text: "Late show!" },
-      { kind: "back-page", subjectKey: "m1/caption", text: "Bloos nick it" },
-    ]);
-  });
-
-  it.each([
-    [
-      "too long a splash",
-      { splash: "x".repeat(MAX_SPLASH_LENGTH + 1), caption: "" },
-    ],
-    ["a blank splash", { splash: " ", caption: "Won it" }],
-    ["an extra field", { splash: "Get in!", caption: "Won it", more: 1 }],
-    ["plain text", "Get in!"],
-  ])("keeps the recap and drops a back page with %s", (_, backPage) => {
-    expect(sessionWriteups({ ...reply, backPage }, "m1", ids, true)).toEqual(
-      sessionWriteups(reply, "m1", ids, true),
-    );
-  });
-
   it("takes nothing when a Match is missing its report, or a piece is blank (CLUBS-48)", () => {
     const [first] = reply.matchReports;
     expect(
@@ -95,6 +72,12 @@ describe("sessionWriteups", () => {
     expect(sessionWriteups(withoutClub, "m1", ids, false)).toHaveLength(5);
     expect(sessionWriteups(reply, "m1", ids, false)).toEqual([]);
     expect(sessionWriteups(withoutClub, "m1", ids, true)).toEqual([]);
+  });
+
+  it("takes the recap whatever the back page holds (CLUBS-106)", () => {
+    expect(
+      sessionWriteups({ ...reply, backPage: "junk" }, "m1", ids, true),
+    ).toEqual(sessionWriteups(reply, "m1", ids, true));
   });
 
   it.each([
@@ -148,5 +131,38 @@ describe("sessionWriteups", () => {
     ["null", null],
   ])("stores nothing from a reply with %s", (_, output) => {
     expect(sessionWriteups(output, "m1", ids, true)).toEqual([]);
+  });
+});
+
+describe("backPageWriteups", () => {
+  const words = (backPage: unknown) =>
+    backPageWriteups({ recap: "What a night.", backPage }, "m2").map((d) => [
+      d.subjectKey,
+      d.text,
+    ]);
+
+  it("stores the splash and caption by the Match they are about (CLUBS-106)", () => {
+    expect(words({ splash: "Late\nshow!", caption: "Bloos nick it" })).toEqual([
+      ["m2/splash", "Late show!"],
+      ["m2/caption", "Bloos nick it"],
+    ]);
+  });
+
+  it("drops a caption that breaks the house style, and keeps the splash", () => {
+    expect(words({ splash: "Sunk!", caption: "Bloos sunk 2-5" })).toEqual([
+      ["m2/splash", "Sunk!"],
+    ]);
+    expect(words({ splash: "Sunk!", caption: " " })).toHaveLength(1);
+  });
+
+  it.each([
+    ["too long", { splash: "x".repeat(MAX_SPLASH_LENGTH + 1), caption: "Hm" }],
+    ["blank", { splash: " ", caption: "Won it" }],
+    ["a losing score first", { splash: "Bloos 2-5!", caption: "Won it" }],
+    ["with extra fields", { splash: "Get in!", caption: "Won it", more: 1 }],
+    ["plain text", "Get in!"],
+    ["missing", undefined],
+  ])("stores nothing when the splash is %s", (_, backPage) => {
+    expect(words(backPage)).toEqual([]);
   });
 });
