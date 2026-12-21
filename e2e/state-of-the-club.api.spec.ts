@@ -29,6 +29,15 @@ test("the State of the club is given one-on-ones and winning the ball back as re
   const data = /<data>\n(.*)\n<\/data>/s.exec(prompt)?.[1] ?? "null";
   const { club } = JSON.parse(data);
 
+  // Nothing else in it says why we win: no findings, no after a result.
+  expect(Object.keys(club).sort()).toEqual([
+    "allTimeRecord",
+    "last10Results",
+    "recentSessions",
+    "squad",
+    "squadByJob",
+    "whyWeWinAndLose",
+  ]);
   const wentWell = { played: 10, won: 9, winPercentage: "90%" };
   const wentBadly = { played: 10, won: 1, winPercentage: "10%" };
   expect(club.whyWeWinAndLose.beforeAnyoneShoots).toMatchObject([
@@ -53,7 +62,5 @@ test("the State of the club is given one-on-ones and winning the ball back as re
     }),
   );
   expect(moreOfInDrawsAndDefeats).not.toHaveLength(0);
-  expect(JSON.stringify(club.whyWeWinAndLose)).not.toMatch(
-    /shots|conversion|after a win/i,
-  );
+  expect(JSON.stringify(club.whyWeWinAndLose)).not.toMatch(/shots|conversion/i);
 });

@@ -12,6 +12,7 @@ import {
   type BriefMatch,
   type ClubBrief,
   FEW_WON_BACK,
+  type GroupedResults,
   getSessionBrief,
   groupSessions,
   isSessionOver,
@@ -27,6 +28,7 @@ import {
   type SessionBrief,
   type SessionStandout,
   type SessionStandouts,
+  SMALL_SAMPLE_MATCHES,
   sessionLeadMatch,
 } from "~/stats";
 import { revised } from "../config";
@@ -138,8 +140,8 @@ const INSTRUCTIONS = `Write about the Session in the data, which has just finish
 
 const CLUB_INSTRUCTIONS = `
 - "stateOfTheClub": the State of the club after this Session, two to four short paragraphs: form, why we win and why we lose, and who is carrying the squad ("squad" adds up everything each of them did, "squadByJob" sets them beside others in the same job).
-- For why we win and lose, use "whyWeWinAndLose". Lead with "beforeAnyoneShoots", what we do before there is any shot, as games won out of games played when it went well and when it went badly. Then bring in what explains it best: the other findings, the player who shows one most, or who we were up against ("byOpponentHumans", "byOpponentStrength").
-- Shots, shots on target, conversion, goals, saves, pass completion and ratings are never a reason we win or lose: they are the result again, or make no difference. "We shoot less when we lose" tells the squad nothing. Say what stops us getting there.
+- For why we win and lose, use "whyWeWinAndLose". Lead with "beforeAnyoneShoots" when it has anything, what we do before there is any shot, as games won out of games played when it went well and when it went badly. Then bring in what explains it best: the other findings, the player who shows one most, or who we were up against ("byOpponentHumans", "byOpponentStrength").
+- In the State of the club, shots, shots on target, conversion, goals, saves, pass completion and ratings are never a reason we win or lose: they are the result again, or make no difference. "We shoot less when we lose" tells the squad nothing. Say what stops us getting there.
 - These are patterns, not proof: say what goes with winning, never that one thing guarantees it. Leave out anything marked "smallSample" unless there is nothing else, and then say it is early days.
 - The recent State of the club pieces may explain results by shots. Don't follow them, and don't give the same reason in the same words: pick what this Session bears out or goes against.`;
 
@@ -470,6 +472,11 @@ function whyWeWinAndLoseInput({ leadReasons, drivers, split }: ClubBrief) {
     won: wins,
     winPercentage: formatPercentage(winPercentage),
   });
+  const groups = (results: GroupedResults) =>
+    results.groups.map((group) => ({
+      ...record(group.label, group),
+      smallSample: group.played < SMALL_SAMPLE_MATCHES,
+    }));
   const reasons = (list: readonly ResultDriver[]) =>
     list.map(({ text, wins, dropped, smallSample, player }) => ({
       finding: text,
@@ -494,8 +501,8 @@ function whyWeWinAndLoseInput({ leadReasons, drivers, split }: ClubBrief) {
     })),
     moreOfInWins: reasons(drivers.win),
     moreOfInDrawsAndDefeats: reasons(drivers.lose),
-    byOpponentHumans: split.byHumans.groups.map((g) => record(g.label, g)),
-    byOpponentStrength: split.byStrength.groups.map((g) => record(g.label, g)),
+    byOpponentHumans: groups(split.byHumans),
+    byOpponentStrength: groups(split.byStrength),
   };
 }
 
