@@ -12,7 +12,7 @@
  * holds it once it draws level.
  */
 import { formatThousands } from "~/lib/number-format";
-import { sessionPath } from "~/lib/paths";
+import { matchPath, sessionPath } from "~/lib/paths";
 
 import { type DivisionNumber, divisionName } from "./divisions";
 import type { MatchSummary } from "./matches";
@@ -121,7 +121,6 @@ function bestMatch(
   return best;
 }
 
-const matchPath = (m: RecordMatch) => `/matches/${m.matchId}`;
 const versus = (m: RecordMatch) => `v ${m.opponent.name}`;
 const scoreline = (m: RecordMatch) => `${m.goalsFor}–${m.goalsAgainst}`;
 
@@ -182,7 +181,7 @@ export function clubRecords(
       figure: formatThousands(rating.value),
       note: versus(rating.match),
       when: { kind: "moment", at: rating.match.playedAt },
-      href: matchPath(rating.match),
+      href: matchPath(rating.match.matchId),
     });
   }
 
@@ -207,7 +206,7 @@ export function clubRecords(
       figure: scoreline(win.match),
       note: versus(win.match),
       when: { kind: "moment", at: win.match.playedAt },
-      href: matchPath(win.match),
+      href: matchPath(win.match.matchId),
     });
   }
 
@@ -217,7 +216,7 @@ export function clubRecords(
       figure: String(goals.value),
       note: `${scoreline(goals.match)} ${versus(goals.match)}`,
       when: { kind: "moment", at: goals.match.playedAt },
-      href: matchPath(goals.match),
+      href: matchPath(goals.match.matchId),
     });
   }
 
@@ -265,7 +264,7 @@ export function clubRecords(
       figure: scoreline(giant.match),
       note: `${versus(giant.match)}, rated ${formatThousands(giant.value)} above us`,
       when: { kind: "moment", at: giant.match.playedAt },
-      href: matchPath(giant.match),
+      href: matchPath(giant.match.matchId),
     });
   }
 
@@ -277,7 +276,7 @@ export function clubRecords(
       figure: scoreline(defeat.match),
       note: versus(defeat.match),
       when: { kind: "moment", at: defeat.match.playedAt },
-      href: matchPath(defeat.match),
+      href: matchPath(defeat.match.matchId),
       low: true,
     });
   }

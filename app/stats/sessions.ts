@@ -4,6 +4,8 @@
  * shown Match, whatever the filter, so leaving out Playoffs never makes the
  * League Match after one "1st", and never splits a Session in two.
  */
+import type { Outcome } from "~/lib/domain";
+
 import type { PlayerTotals } from "./summaries";
 
 /**
@@ -161,6 +163,43 @@ export function sessionTopPerformer<T extends PerformerTotals>(
         b.goals - a.goals ||
         (b.averageRating ?? -1) - (a.averageRating ?? -1) ||
         a.name.localeCompare(b.name),
+    );
+  return ranked[0] ?? null;
+}
+
+/** What `sessionLeadMatch` reads of a Match. */
+interface LeadMatchInput {
+  playedAt: Date;
+  outcome: Outcome;
+  goalsFor: number;
+  goalsAgainst: number;
+}
+
+/**
+ * The Match a Session is remembered for, which leads its back page
+ * (CLUBS-106): the worst defeat when we lost more than we won, otherwise the
+ * biggest Win, or the highest-scoring draw when every Match was drawn. The
+ * widest margin first, then the most goals, then the latest. A Rage Quit by
+ * the side that was ahead has a margin against its result, so it comes last.
+ * Null with no Matches.
+ */
+export function sessionLeadMatch<T extends LeadMatchInput>(
+  matches: readonly T[],
+): T | null {
+  const count = (outcome: Outcome) =>
+    matches.filter((m) => m.outcome === outcome).length;
+  const wins = count("W");
+  const outcome = count("L") > wins ? "L" : wins > 0 ? "W" : "D";
+  const margin = (m: T) =>
+    (outcome === "L" ? -1 : 1) * (m.goalsFor - m.goalsAgainst);
+  const goals = (m: T) => m.goalsFor + m.goalsAgainst;
+  const ranked = matches
+    .filter((m) => m.outcome === outcome)
+    .sort(
+      (a, b) =>
+        margin(b) - margin(a) ||
+        goals(b) - goals(a) ||
+        b.playedAt.getTime() - a.playedAt.getTime(),
     );
   return ranked[0] ?? null;
 }

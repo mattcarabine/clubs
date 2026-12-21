@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  backPageWriteups,
   MAX_PIECE_LENGTH,
   MAX_REPORT_LENGTH,
+  MAX_SPLASH_LENGTH,
   sessionWriteups,
 } from "./session";
 
@@ -72,6 +74,12 @@ describe("sessionWriteups", () => {
     expect(sessionWriteups(withoutClub, "m1", ids, true)).toEqual([]);
   });
 
+  it("takes the recap whatever the back page holds (CLUBS-106)", () => {
+    expect(
+      sessionWriteups({ ...reply, backPage: "junk" }, "m1", ids, true),
+    ).toEqual(sessionWriteups(reply, "m1", ids, true));
+  });
+
   it.each([
     ["an unexpected field", { ...reply, link: "https://spam.example" }],
     [
@@ -123,5 +131,38 @@ describe("sessionWriteups", () => {
     ["null", null],
   ])("stores nothing from a reply with %s", (_, output) => {
     expect(sessionWriteups(output, "m1", ids, true)).toEqual([]);
+  });
+});
+
+describe("backPageWriteups", () => {
+  const words = (backPage: unknown) =>
+    backPageWriteups({ recap: "What a night.", backPage }, "m2").map((d) => [
+      d.subjectKey,
+      d.text,
+    ]);
+
+  it("stores the splash and caption by the Match they are about (CLUBS-106)", () => {
+    expect(words({ splash: "Late\nshow!", caption: "Bloos nick it" })).toEqual([
+      ["m2/splash", "Late show!"],
+      ["m2/caption", "Bloos nick it"],
+    ]);
+  });
+
+  it("drops a caption that breaks the house style, and keeps the splash", () => {
+    expect(words({ splash: "Sunk!", caption: "Bloos sunk 2-5" })).toEqual([
+      ["m2/splash", "Sunk!"],
+    ]);
+    expect(words({ splash: "Sunk!", caption: " " })).toHaveLength(1);
+  });
+
+  it.each([
+    ["too long", { splash: "x".repeat(MAX_SPLASH_LENGTH + 1), caption: "Hm" }],
+    ["blank", { splash: " ", caption: "Won it" }],
+    ["a losing score first", { splash: "Bloos 2-5!", caption: "Won it" }],
+    ["with extra fields", { splash: "Get in!", caption: "Won it", more: 1 }],
+    ["plain text", "Get in!"],
+    ["missing", undefined],
+  ])("stores nothing when the splash is %s", (_, backPage) => {
+    expect(words(backPage)).toEqual([]);
   });
 });

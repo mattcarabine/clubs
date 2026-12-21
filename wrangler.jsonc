@@ -33,6 +33,10 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Browser Run draws the back page on each Session's Discord post (docs/adr/0010).
+  // Not named BROWSER: that is also an environment variable (which browser to open), and E2E runs pass those in.
+  // The test environment has none, so its posts fall back to text unless a spec fakes one.
+  "browser": { "binding": "BROWSER_RUN" },
   "observability": {
     "enabled": true
   },

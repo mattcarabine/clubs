@@ -1,5 +1,5 @@
-import { formatCount, formatDecimal } from "~/lib/number-format";
-import type { TopPerformer } from "~/stats/top-performers";
+import { formatDecimal } from "~/lib/number-format";
+import { goalsAndAssists, type TopPerformer } from "~/stats/top-performers";
 
 import { Ticker, type TickerItem } from "./ticker";
 
@@ -26,9 +26,7 @@ export function TopPerformersStrip({
 function toTickerItem(performer: TopPerformer): TickerItem {
   const parts = [
     performer.manOfTheMatch && "Man of the Match",
-    performer.goals > 0 && formatCount(performer.goals, "goal", "goals"),
-    performer.assists > 0 &&
-      formatCount(performer.assists, "assist", "assists"),
+    ...goalsAndAssists(performer),
   ].filter(Boolean);
   return {
     id: performer.playerId,

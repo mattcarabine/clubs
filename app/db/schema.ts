@@ -365,8 +365,10 @@ export const sessionPosts = sqliteTable("session_posts", {
   status: text().$type<SessionPostStatus>().notNull(),
   /** Polls that found the Session over but its recap not yet written. */
   pollsWaited: integer().notNull().default(0),
-  /** Webhook calls made; the post gives up after `MAX_POST_ATTEMPTS`. */
+  /** Tries at posting it, each perhaps in several layouts; it gives up after `MAX_POST_ATTEMPTS`. */
   attempts: integer().notNull().default(0),
+  /** Times its picture could not be drawn (CLUBS-106); then it goes as text. */
+  drawFailures: integer().notNull().default(0),
   /** Not before this, e.g. Discord's `retry_after` after a 429. */
   nextAttemptAt: integer({ mode: "timestamp_ms" }),
   lastError: text(),

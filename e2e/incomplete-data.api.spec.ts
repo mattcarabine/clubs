@@ -162,6 +162,8 @@ test("a write-up that breaks the house style is written again once, and only the
     "match",
     "headline",
     "club",
+    "back-page",
+    "back-page",
   ]);
   for (const { text } of writeups) {
     expect(text).toMatch(/^Fake /);

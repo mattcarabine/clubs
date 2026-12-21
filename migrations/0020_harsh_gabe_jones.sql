@@ -1,0 +1,1 @@
+ALTER TABLE `session_posts` ADD `draw_failures` integer DEFAULT 0 NOT NULL;

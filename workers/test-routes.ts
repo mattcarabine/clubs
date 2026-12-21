@@ -10,6 +10,9 @@
  * - `GET /__test/scheduled-without-discord` runs the scheduled handler as
  *   if `DISCORD_WEBHOOK_URL` were not set; `?time=` (epoch ms) sets its
  *   scheduled time, as for `/cdn-cgi/local/scheduled`.
+ * - `GET /__test/scheduled-with-browser` runs it with a fake Browser Run,
+ *   whose "picture" is the HTML it was asked to draw (CLUBS-106); with
+ *   `?fail=1` it can't draw. Takes `?time=` too.
  * - `GET /__test/scheduled-relay-mode` runs the scheduled handler as in
  *   production, where the home relay polls EA (`EA_POLL_SOURCE` "relay").
  * - `POST /__test/reset` empties every table, so each test starts clean.
@@ -57,11 +60,18 @@ export async function handleTestRoute(
   }
 
   if (route === "scheduled-without-discord" && request.method === "GET") {
-    // `time` (epoch ms) is the scheduled time, as `/cdn-cgi/local/scheduled` takes it.
-    const time = searchParams.get("time");
     await runScheduled(
       { ...env, DISCORD_WEBHOOK_URL: undefined },
-      time ? new Date(Number(time)) : undefined,
+      scheduledTime(searchParams),
+    );
+    return new Response(null, { status: 204 });
+  }
+
+  if (route === "scheduled-with-browser" && request.method === "GET") {
+    const browser = fakeBrowser(searchParams.get("fail") === "1");
+    await runScheduled(
+      { ...env, BROWSER_RUN: browser },
+      scheduledTime(searchParams),
     );
     return new Response(null, { status: 204 });
   }
@@ -140,6 +150,20 @@ export async function handleTestRoute(
   }
 
   return Response.json({ error: "Unknown test route" }, { status: 404 });
+}
+
+/** `time` (epoch ms), as `/cdn-cgi/local/scheduled` takes it. */
+function scheduledTime(searchParams: URLSearchParams): Date | undefined {
+  const time = searchParams.get("time");
+  return time ? new Date(Number(time)) : undefined;
+}
+
+function fakeBrowser(fail: boolean): BrowserRun {
+  const quickAction = async (_: string, { html }: { html: string }) =>
+    fail
+      ? Response.json({ success: false }, { status: 429 })
+      : new Response(html, { headers: { "content-type": "image/png" } });
+  return { quickAction } as unknown as BrowserRun;
 }
 
 /** Tables created by our migrations, excluding SQLite's and Wrangler's own. */
