@@ -3,7 +3,7 @@
  * scored or assisted, best first. Pure, so it works on any Appearance rows
  * (e.g. `getMatch(...).appearances` filtered to Our Club).
  */
-import { formatDecimal } from "~/lib/number-format";
+import { formatCount, formatDecimal } from "~/lib/number-format";
 
 export interface PerformerInput {
   playerId: string;
@@ -59,4 +59,15 @@ export function formatPerformerStat(
     performer.assists > 0 && `${performer.assists} A`,
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(" · ") : formatDecimal(rating);
+}
+
+/** "2 goals" and "1 assist", leaving out whichever they had none of. */
+export function goalsAndAssists({
+  goals,
+  assists,
+}: Pick<PerformerInput, "goals" | "assists">): string[] {
+  return [
+    ...(goals > 0 ? [formatCount(goals, "goal", "goals")] : []),
+    ...(assists > 0 ? [formatCount(assists, "assist", "assists")] : []),
+  ];
 }

@@ -37,7 +37,11 @@ export async function postWebhook(
       ...payload(body, file),
       signal: AbortSignal.timeout(timeoutMs),
     });
-    if (res.ok) return { ok: true };
+    if (res.ok) {
+      // The saved post, which nobody reads: let the connection go.
+      res.body?.cancel().catch(() => {});
+      return { ok: true };
+    }
     const text = await res.text();
     return {
       ok: false,

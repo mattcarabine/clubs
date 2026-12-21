@@ -263,18 +263,21 @@ export function backPageWriteups(
   const { backPage } = Object(output) as Record<string, unknown>;
   if (!hasExactly(backPage, ["splash", "caption"])) return [];
   const { splash, caption } = backPage;
-  const usable = (text: unknown, maxLength: number): text is string =>
-    isText(text, maxLength) && proseProblems(text, prose).length === 0;
-  if (!usable(splash, MAX_SPLASH_LENGTH)) return [];
-  const draft = (piece: BackPagePiece, text: string): WriteupDraft => ({
-    kind: "back-page",
-    subjectKey: backPageKey(leadMatchId, piece),
-    text: headlineText(text),
-  });
-  return [
-    draft("splash", splash),
-    ...(usable(caption, MAX_REPORT_LENGTH) ? [draft("caption", caption)] : []),
-  ];
+  const drafts = (
+    piece: BackPagePiece,
+    raw: unknown,
+    maxLength: number,
+  ): WriteupDraft[] => {
+    if (!isText(raw, maxLength)) return [];
+    const text = headlineText(raw);
+    if (proseProblems(text, prose).length > 0) return [];
+    const subjectKey = backPageKey(leadMatchId, piece);
+    return [{ kind: "back-page", subjectKey, text }];
+  };
+  const headline = drafts("splash", splash, MAX_SPLASH_LENGTH);
+  return headline.length > 0
+    ? [...headline, ...drafts("caption", caption, MAX_REPORT_LENGTH)]
+    : [];
 }
 
 function outputSchema(matchIds: readonly string[], withClub: boolean) {

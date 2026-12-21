@@ -25,24 +25,28 @@ export async function drawPicture(
   ready: string,
 ): Promise<Picture> {
   try {
-    const res = await withTimeout(
-      browser.quickAction("screenshot", {
-        html,
-        viewport: { ...size, deviceScaleFactor: 2 },
-        gotoOptions: { timeout: PAGE_TIMEOUT_MS },
-        waitForSelector: { selector: ready, timeout: PAGE_TIMEOUT_MS },
-        screenshotOptions: { type: "png" },
-      }),
-    );
-    if (res.ok) return { ok: true, png: await withTimeout(res.blob()) };
-    const reason = (await withTimeout(res.text())).slice(0, 200);
-    return {
-      ok: false,
-      error: `Browser Run answered ${res.status}: ${reason}`,
-    };
+    return await withTimeout(screenshot(browser, html, size, ready));
   } catch (error) {
     return { ok: false, error: `Browser Run failed: ${errorMessage(error)}` };
   }
+}
+
+async function screenshot(
+  browser: BrowserRun,
+  html: string,
+  size: { width: number; height: number },
+  ready: string,
+): Promise<Picture> {
+  const res = await browser.quickAction("screenshot", {
+    html,
+    viewport: { ...size, deviceScaleFactor: 2 },
+    gotoOptions: { timeout: PAGE_TIMEOUT_MS },
+    waitForSelector: { selector: ready, timeout: PAGE_TIMEOUT_MS },
+    screenshotOptions: { type: "png" },
+  });
+  if (res.ok) return { ok: true, png: await res.blob() };
+  const reason = (await res.text()).slice(0, 200);
+  return { ok: false, error: `Browser Run answered ${res.status}: ${reason}` };
 }
 
 /** The binding takes no signal, so a call that hangs is abandoned instead. */

@@ -28,13 +28,12 @@ import { sessionPath } from "~/lib/paths";
 import { siteUrl } from "~/lib/site";
 import { errorMessage } from "~/lib/text";
 import {
-  getMatchDetails,
-  getSession,
+  getSessionResults,
   groupSessions,
   isSessionOver,
+  type Kickoff,
   listKickoffs,
   listMilestones,
-  type SessionDetail,
   type SessionGroup,
   sessionLeadMatch,
 } from "~/stats";
@@ -57,10 +56,10 @@ import { postWebhook, type WebhookResult } from "./webhook";
 
 /** Polls a post waits for its recap: 3 Polls, 15 minutes. */
 export const RECAP_WAIT_POLLS = 3;
-/** Webhook calls before a post gives up. */
+/** Tries before a post gives up; each may go through several layouts. */
 export const MAX_POST_ATTEMPTS = 3;
 /** Pictures that can't be drawn before a post goes as text. */
-export const MAX_DRAW_FAILURES = 2;
+const MAX_DRAW_FAILURES = 2;
 /**
  * How long an attempt keeps other Polls off its post: longer than drawing
  * and every layout can take, and over by the next Poll.
@@ -150,7 +149,7 @@ async function postSessions(db: Db, ctx: PostContext): Promise<PostSummary> {
   for (const session of over.reverse()) {
     const row = byId.get(session.id);
     if (row && !isDue(row, now)) continue;
-    const outcome = await postSession(db, ctx, session, row);
+    const outcome = await postSession(db, ctx, session, row, kickoffs);
     summary[outcome].push(session.id);
   }
   return summary;
@@ -168,6 +167,7 @@ async function postSession(
   ctx: PostContext,
   group: SessionGroup,
   row: PostRow | undefined,
+  kickoffs: readonly Kickoff[],
 ): Promise<"posted" | "waiting" | "failed"> {
   const { now } = ctx;
   const pollsWaited = row?.pollsWaited ?? 0;
@@ -184,38 +184,30 @@ async function postSession(
   }
 
   const [session, written, milestones] = await Promise.all([
-    getSession(db, group.id),
+    getSessionResults(db, group),
     latestWriteups(db, "headline", group.matchIds),
-    listMilestones(db, ctx.clubName, { matchIds: group.matchIds }),
+    listMilestones(db, ctx.clubName, { matchIds: group.matchIds, kickoffs }),
   ]);
-  if (!session) return "waiting";
   const headlines = new Map([...written].map(([id, h]) => [id, h.text]));
 
   const attempts = (row?.attempts ?? 0) + 1;
   if (!(await claim(db, group.id, { pollsWaited, attempts }))) return "waiting";
-  let picture: PostPicture | null = null;
-  let drawFailures = row?.drawFailures ?? 0;
-  if (ctx.browser && drawFailures < MAX_DRAW_FAILURES) {
-    const drawn = await drawBackPage(db, ctx.browser, {
-      ...session,
-      headlines,
+  const failedBefore = row?.drawFailures ?? 0;
+  const drawn =
+    ctx.browser && failedBefore < MAX_DRAW_FAILURES
+      ? await drawBackPage(db, ctx.browser, { ...session, headlines })
+      : null;
+  const drawFailures = failedBefore + (drawn && !drawn.ok ? 1 : 0);
+  if (drawn && !drawn.ok && drawFailures < MAX_DRAW_FAILURES) {
+    await save({
+      status: "pending",
+      // The claim counted a try at posting, and none was made.
+      attempts: attempts - 1,
+      drawFailures,
+      lastError: drawn.error,
+      nextAttemptAt: null,
     });
-    if (drawn.ok) {
-      picture = drawn;
-    } else {
-      drawFailures += 1;
-      if (drawFailures < MAX_DRAW_FAILURES) {
-        await save({
-          status: "pending",
-          // No webhook call was made.
-          attempts: attempts - 1,
-          drawFailures,
-          lastError: drawn.error,
-          nextAttemptAt: null,
-        });
-        return "waiting";
-      }
-    }
+    return "waiting";
   }
   const result = await postBest(
     ctx,
@@ -227,7 +219,7 @@ async function postSession(
         recap: recap?.text ?? null,
         milestones: milestones.map((m) => m.headline).reverse(),
       },
-      picture,
+      drawn?.ok ? drawn : null,
     ),
   );
   if (result.ok) {
@@ -292,23 +284,19 @@ async function claim(
 async function drawBackPage(
   db: Db,
   browser: BrowserRun,
-  session: Pick<SessionDetail, "start" | "record" | "players" | "matches"> &
-    Pick<BackPageInput, "headlines">,
+  session: Omit<BackPageInput, "lead" | "splash" | "caption">,
 ): Promise<({ ok: true } & PostPicture) | { ok: false; error: string }> {
   const lead = sessionLeadMatch(session.matches);
-  const keys = (["splash", "caption"] as const).map((piece) =>
-    backPageKey(lead?.matchId ?? "", piece),
-  );
-  const [matches, words] = await Promise.all([
-    getMatchDetails(
-      db,
-      session.matches.map((m) => m.matchId),
-    ),
-    latestWriteups(db, "back-page", keys),
-  ]);
-  const [splash, caption] = keys.map((key) => words.get(key)?.text ?? null);
-  const page = backPage({ ...session, matches, splash, caption });
-  if (!page) return { ok: false, error: "No Matches to draw a back page of" };
+  if (!lead) return { ok: false, error: "No Matches to draw a back page of" };
+  const splashKey = backPageKey(lead.matchId, "splash");
+  const captionKey = backPageKey(lead.matchId, "caption");
+  const words = await latestWriteups(db, "back-page", [splashKey, captionKey]);
+  const page = backPage({
+    ...session,
+    lead,
+    splash: words.get(splashKey)?.text ?? null,
+    caption: words.get(captionKey)?.text ?? null,
+  });
   const picture = await drawPicture(
     browser,
     backPageHtml(page),

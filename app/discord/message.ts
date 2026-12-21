@@ -19,11 +19,12 @@ import { formatRecord, rageQuitAside } from "~/stats/link-preview";
 import type { MatchSummary } from "~/stats/matches";
 import { type PerformerTotals, sessionTopPerformer } from "~/stats/sessions";
 import type { RecordSummary } from "~/stats/summaries";
+import { goalsAndAssists } from "~/stats/top-performers";
 
 import type { WebhookFile } from "./webhook";
 
 /** The `sound-900` token in `app/app.css`, as Discord's integer colour. */
-export const EMBED_COLOR = 0x0f3f7a;
+const EMBED_COLOR = 0x0f3f7a;
 
 /**
  * Third-party or model text made inert in Discord: on one line, with every
@@ -43,7 +44,7 @@ export function discordText(text: string): string {
 const NO_MENTIONS = { parse: [] as [] };
 
 /** The most text in one post: Discord refuses more than 4,000 characters over all its parts. */
-export const MAX_POST_TEXT = 3_900;
+const MAX_POST_TEXT = 3_900;
 
 /** Discord's numbers for the parts of a post (its "components"). */
 export const COMPONENT = {
@@ -158,9 +159,6 @@ function picturePost(
   { png, alt }: PostPicture,
   folds: boolean,
 ): SessionLayout {
-  const writeUp = folds
-    ? writeUpFold(input, MAX_POST_TEXT)
-    : opening(input, MAX_POST_TEXT);
   return {
     body: post([
       {
@@ -172,7 +170,7 @@ function picturePost(
           },
         ],
       },
-      ...writeUp,
+      ...writeUp(input, MAX_POST_TEXT, folds),
       sessionButton(input.url),
     ]),
     file: { name: PICTURE_NAME, content: png },
@@ -233,7 +231,7 @@ function textPost(input: SessionPostInput, folds: boolean): SessionLayout {
         components: [
           ...lead,
           ...details,
-          ...(folds ? writeUpFold(input, room) : opening(input, room)),
+          ...writeUp(input, room, folds),
           sessionButton(input.url),
         ],
       },
@@ -263,46 +261,31 @@ function sessionButton(url: string): Part {
   };
 }
 
-const WRITE_UP = {
-  label: "The write-up",
-  description: "How the night went, in full",
-};
+/** Room kept for a folding section's label and description. */
+const FOLD_LABEL_ROOM = 100;
 
-/** The whole recap and the Milestones, folded away; nothing without either. */
-function writeUpFold(input: SessionPostInput, room: number): Part[] {
+/**
+ * The recap and the Milestones: all of it folded away, or in the open only
+ * the recap's first paragraph. Nothing without either.
+ */
+function writeUp(
+  input: SessionPostInput,
+  room: number,
+  folds: boolean,
+): Part[] {
   const milestones = milestoneText(input);
-  const left =
-    room -
-    WRITE_UP.label.length -
-    WRITE_UP.description.length -
-    milestones.length;
-  const recap = fitParagraphs(paragraphs(input.recap ?? ""), left);
-  const components = [recap, milestones].filter(Boolean).map(text);
-  if (components.length === 0) return [];
-  return [
-    {
-      type: COMPONENT.fold,
-      items: [
-        // Without a recap it holds only the Milestones, so it says so.
-        {
-          ...(recap
-            ? WRITE_UP
-            : { label: "Milestones", description: "What was reached tonight" }),
-          components,
-        },
-      ],
-    },
-  ];
-}
-
-/** The recap's first paragraph and the Milestones, in the open. */
-function opening(input: SessionPostInput, room: number): Part[] {
-  const milestones = milestoneText(input);
-  const lede = fitParagraphs(
-    paragraphs(input.recap ?? "").slice(0, 1),
-    room - milestones.length - 100,
+  const all = paragraphs(input.recap ?? "");
+  const recap = fitParagraphs(
+    folds ? all : all.slice(0, 1),
+    room - milestones.length - FOLD_LABEL_ROOM,
   );
-  return [lede, milestones].filter(Boolean).map(text);
+  const components = [recap, milestones].filter(Boolean).map(text);
+  if (!folds || components.length === 0) return components;
+  // Without a recap it holds only the Milestones, so it says so.
+  const label = recap
+    ? { label: "The write-up", description: "How the night went, in full" }
+    : { label: "Milestones", description: "What was reached tonight" };
+  return [{ type: COMPONENT.fold, items: [{ ...label, components }] }];
 }
 
 function milestoneText({ milestones }: SessionPostInput): string {
@@ -327,10 +310,11 @@ function heading({ record, start }: SessionPostInput): string {
 /** "**Kabeeble** was star of the night: 5 goals, 4 assists, rated 8.3." */
 function starSentence(top: PerformerTotals): string {
   const did = [
-    top.goals > 0 && formatCount(top.goals, "goal", "goals"),
-    top.assists > 0 && formatCount(top.assists, "assist", "assists"),
-    top.averageRating !== null && `rated ${formatDecimal(top.averageRating)}`,
-  ].filter(Boolean);
+    ...goalsAndAssists(top),
+    ...(top.averageRating === null
+      ? []
+      : [`rated ${formatDecimal(top.averageRating)}`]),
+  ];
   return `**${discordText(top.name)}** was star of the night${did.length > 0 ? `: ${did.join(", ")}` : ""}.`;
 }
 

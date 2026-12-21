@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import type { Outcome } from "~/lib/domain";
-import type { MatchAppearance, MatchDetail } from "~/stats/matches";
+import type { MatchSummary } from "~/stats/matches";
+import { sessionLeadMatch } from "~/stats/sessions";
+import type { SquadAppearance } from "~/stats/squad";
 import { summariseRecord } from "~/stats/summaries";
 
 import {
@@ -22,6 +24,8 @@ const KAB = {
   manOfTheMatch: 1,
 };
 
+type TestMatch = MatchSummary & { kab?: Partial<SquadAppearance> };
+
 function match(
   matchId: string,
   outcome: Outcome,
@@ -30,12 +34,11 @@ function match(
     opponent = "Kebab Over6pack",
     dnf = false,
     kab,
-  }: { opponent?: string; dnf?: boolean; kab?: Partial<MatchAppearance> } = {},
-): MatchDetail {
+  }: { opponent?: string; dnf?: boolean; kab?: Partial<SquadAppearance> } = {},
+): TestMatch {
   return {
     matchId,
     matchType: "League",
-    // 23:30 in London, so the paper is the next day's.
     playedAt: new Date("2026-12-20T23:30:00Z"),
     opponent: { clubId: "1", name: opponent, crestUrl: null },
     goalsFor,
@@ -44,31 +47,34 @@ function match(
     dnf,
     awardedScore: null,
     skillRatings: { ours: null, opponent: null, oursBefore: null },
-    appearances: kab
-      ? [
-          {
-            playerId: "kab",
-            isOurClub: true,
-            secondsPlayed: 5_400,
-            goals: 0,
-            assists: 0,
-            rating: 7,
-            manOfTheMatch: false,
-            ...kab,
-          } as MatchAppearance,
-        ]
-      : [],
+    kab,
   };
 }
 
+/** Kabeeble's Appearance in a Match built with `kab`. */
+function appearance({ kab, ...m }: TestMatch): SquadAppearance {
+  return {
+    ...m,
+    opponentName: m.opponent.name,
+    playerId: "kab",
+    goals: 0,
+    assists: 0,
+    rating: 7,
+    manOfTheMatch: false,
+    ...kab,
+  } as SquadAppearance;
+}
+
 function input(
-  matches: MatchDetail[],
+  matches: TestMatch[],
   overrides: Partial<BackPageInput> = {},
 ): BackPageInput {
   return {
-    start: matches[0]?.playedAt ?? new Date(),
+    start: matches[0].playedAt,
     record: summariseRecord(matches),
     matches,
+    lead: sessionLeadMatch(matches) as MatchSummary,
+    appearances: matches.filter((m) => m.kab).map(appearance),
     players: [KAB],
     headlines: new Map(),
     splash: null,
@@ -104,7 +110,7 @@ describe("backPage", () => {
 
   it("dates a night that starts after midnight for that same morning", () => {
     const start = new Date("2026-12-21T00:20:00Z");
-    expect(backPage(input([match("m1", "W", [1, 0])], { start }))?.date).toBe(
+    expect(backPage(input([match("m1", "W", [1, 0])], { start })).date).toBe(
       "Monday 21 December",
     );
   });
@@ -146,13 +152,13 @@ describe("backPage", () => {
   });
 
   it("shows the star by their best Match of the night", () => {
-    const star = (kab: Partial<MatchAppearance>, dnf = false) =>
+    const star = (kab: Partial<SquadAppearance>, dnf = false) =>
       backPage(
         input([
           match("m1", "L", [0, 1], { kab: { rating: 6 } }),
           match("m2", "W", [5, 0], { kab, dnf }),
         ]),
-      )?.star;
+      ).star;
     expect(star({ goals: 2, assists: 1, rating: 10 }, true)).toEqual({
       name: "Kabeeble",
       rating: "10/10",
@@ -167,10 +173,9 @@ describe("backPage", () => {
     );
   });
 
-  it("goes without a star when nobody played, and is null without Matches", () => {
+  it("goes without a star when nobody played", () => {
     const quiet = backPage(input([match("m1", "D", [0, 0])], { players: [] }));
-    expect(quiet?.star).toBeNull();
-    expect(backPage(input([]))).toBeNull();
+    expect(quiet.star).toBeNull();
   });
 
   it("counts the results that don't fit", () => {
@@ -178,9 +183,9 @@ describe("backPage", () => {
       match(`m${i}`, "W", [1, 0]),
     );
     const page = backPage(input(many));
-    expect(page?.results).toHaveLength(MAX_RESULTS - 1);
-    expect(page?.more).toBe(4);
-    expect(backPage(input(many.slice(0, MAX_RESULTS)))?.more).toBe(0);
+    expect(page.results).toHaveLength(MAX_RESULTS - 1);
+    expect(page.more).toBe(4);
+    expect(backPage(input(many.slice(0, MAX_RESULTS))).more).toBe(0);
   });
 });
 
@@ -193,7 +198,6 @@ describe("backPageHtml", () => {
         players: [{ ...KAB, name: "<i>Kab</i>" }],
       }),
     );
-    if (!page) throw new Error("No page");
     const html = backPageHtml(page);
     expect(html).toContain("&lt;/h1&gt;&lt;script&gt;");
     expect(html).toContain("&quot;A&quot; &amp; &lt;b&gt;");
@@ -207,7 +211,7 @@ describe("backPageAlt", () => {
     const page = backPage(
       input([match("m1", "W", [3, 1], { kab: { goals: 2, rating: 9 } })]),
     );
-    expect(page && backPageAlt(page)).toBe(
+    expect(backPageAlt(page)).toBe(
       "The Bloo Print back page: “Get in!” 3–1. We beat Kebab Over6pack 3–1. Star player: Kabeeble (9.0), 2 goals against Kebab Over6pack. Won 1.",
     );
   });

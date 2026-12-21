@@ -15,15 +15,14 @@ import {
   formatCalendarWeekday,
   londonDateKey,
 } from "~/lib/london-time";
-import { formatCount, formatDecimal } from "~/lib/number-format";
-import { isPlayedAppearance, quitBy } from "~/stats/counted";
-import type { MatchAppearance, MatchDetail } from "~/stats/matches";
-import {
-  type PerformerTotals,
-  sessionLeadMatch,
-  sessionTopPerformer,
-} from "~/stats/sessions";
+import { formatDecimal } from "~/lib/number-format";
+import { quitBy } from "~/stats/counted";
+import type { MatchSummary } from "~/stats/matches";
+import { isPerfectRating } from "~/stats/milestones";
+import { type PerformerTotals, sessionTopPerformer } from "~/stats/sessions";
+import type { SquadAppearance } from "~/stats/squad";
 import type { RecordSummary } from "~/stats/summaries";
+import { goalsAndAssists } from "~/stats/top-performers";
 
 /** The page's size in CSS pixels; it is drawn at twice this. */
 export const BACK_PAGE_SIZE = { width: 1100, height: 700 };
@@ -35,8 +34,12 @@ export interface BackPageInput {
   /** The first kick-off. */
   start: Date;
   record: RecordSummary;
-  /** Oldest first, with their line-ups. */
-  matches: readonly MatchDetail[];
+  /** Oldest first. */
+  matches: readonly MatchSummary[];
+  /** The one it leads on: `sessionLeadMatch`'s. */
+  lead: MatchSummary;
+  /** Our Club's in those Matches. */
+  appearances: readonly SquadAppearance[];
   players: readonly (PerformerTotals & { playerId: string })[];
   /** Each Match's headline (CLUBS-43), by Match ID. */
   headlines: ReadonlyMap<string, string>;
@@ -84,10 +87,9 @@ const PLAIN_SPLASH: Record<Outcome, string> = {
 /** Kick-offs before this hour belong to the night before, so to that morning's paper. */
 const MORNING_HOUR = 6;
 
-/** What goes on a Session's back page, or null for a Session with no Matches. */
-export function backPage(input: BackPageInput): BackPage | null {
-  const lead = sessionLeadMatch(input.matches);
-  if (!lead) return null;
+/** What goes on a Session's back page. */
+export function backPage(input: BackPageInput): BackPage {
+  const { lead } = input;
   // One line of the list goes to "…and N more" when they don't all fit.
   const listed =
     input.matches.length > MAX_RESULTS
@@ -117,12 +119,12 @@ function paperDate(start: Date): CalendarDate {
   return addCalendarDays(londonDateKey(night), 1);
 }
 
-function quitTag(match: MatchDetail): string | null {
+function quitTag(match: MatchSummary): string | null {
   if (!match.dnf) return null;
   return quitBy(match) === "us" ? "we quit" : "quit";
 }
 
-function score(match: MatchDetail): string {
+function score(match: MatchSummary): string {
   return `${match.goalsFor}–${match.goalsAgainst}`;
 }
 
@@ -142,7 +144,7 @@ function recordWords({ wins, draws, losses }: RecordSummary): string {
  * headline. A Rage Quit says who quit instead, since the side given the
  * result may have been behind.
  */
-function plainCaption(match: MatchDetail): string {
+function plainCaption(match: MatchSummary): string {
   const { goalsFor, goalsAgainst, outcome } = match;
   const opponent = promptName(match.opponent.name);
   const quitter = quitBy(match);
@@ -156,51 +158,35 @@ function plainCaption(match: MatchDetail): string {
 }
 
 /** The Session's top performer, by what they did in their best Match of it. */
-function star({ players, matches }: BackPageInput): Star | null {
+function star({ players, appearances }: BackPageInput): Star | null {
   const top = sessionTopPerformer(players);
   if (!top) return null;
-  const [best] = matches
-    .flatMap((match) =>
-      match.appearances
-        .filter(
-          (a) =>
-            a.isOurClub && a.playerId === top.playerId && isPlayedAppearance(a),
-        )
-        .map((appearance) => ({ match, appearance })),
-    )
+  const [best] = appearances
+    .filter((a) => a.playerId === top.playerId)
     .sort(
       (a, b) =>
-        (b.appearance.rating ?? -1) - (a.appearance.rating ?? -1) ||
-        contributions(b.appearance) - contributions(a.appearance) ||
-        b.match.playedAt.getTime() - a.match.playedAt.getTime(),
+        (b.rating ?? -1) - (a.rating ?? -1) ||
+        b.goals + b.assists - (a.goals + a.assists) ||
+        b.playedAt.getTime() - a.playedAt.getTime(),
     );
   if (!best) return null;
-  const { rating } = best.appearance;
   return {
     name: promptName(top.name),
-    rating:
-      rating === null ? null : rating === 10 ? "10/10" : formatDecimal(rating),
-    line: starLine(best.appearance, best.match),
+    rating: best.rating === null ? null : starRating(best.rating),
+    line: starLine(best),
   };
 }
 
-function contributions({ goals, assists }: MatchAppearance): number {
-  return goals + assists;
+function starRating(rating: number): string {
+  return isPerfectRating(rating) ? "10/10" : formatDecimal(rating);
 }
 
-function starLine(
-  { goals, assists, manOfTheMatch }: MatchAppearance,
-  match: MatchDetail,
-): string {
+function starLine(best: SquadAppearance): string {
   const did =
-    [
-      goals > 0 && formatCount(goals, "goal", "goals"),
-      assists > 0 && formatCount(assists, "assist", "assists"),
-    ]
-      .filter(Boolean)
-      .join(", ") || (manOfTheMatch ? "Man of the match" : "Our best player");
-  const opponent = promptName(match.opponent.name);
-  return quitBy(match) === "opponent"
+    goalsAndAssists(best).join(", ") ||
+    (best.manOfTheMatch ? "Man of the match" : "Our best player");
+  const opponent = promptName(best.opponentName);
+  return quitBy(best) === "opponent"
     ? `${did} before ${opponent} quit`
     : `${did} against ${opponent}`;
 }
@@ -218,7 +204,7 @@ export function backPageAlt(page: BackPage): string {
 }
 
 /** Text made inert in HTML. Names come from strangers on EA, the words from the model. */
-export function escapeHtml(text: string): string {
+function escapeHtml(text: string): string {
   return text
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
