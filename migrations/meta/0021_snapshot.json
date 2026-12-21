@@ -1,8 +1,8 @@
 {
-  "id": "eda64088-a7c2-496c-bbd3-e6fd5637fe9b",
-  "prevId": "2ba7f5f6-de5d-4c7a-b66b-d1bd7eb6b147",
   "version": "6",
   "dialect": "sqlite",
+  "id": "d434f26a-2a1e-45e1-b0cb-29f05460a4b3",
+  "prevId": "f9ae8597-c54b-49d4-92c2-e2feb87fd12d",
   "tables": {
     "ai_jobs": {
       "name": "ai_jobs",
@@ -212,15 +212,15 @@
         "ai_writeups_job_id_ai_jobs_id_fk": {
           "name": "ai_writeups_job_id_ai_jobs_id_fk",
           "tableFrom": "ai_writeups",
+          "tableTo": "ai_jobs",
           "columnsFrom": [
             "job_id"
           ],
-          "tableTo": "ai_jobs",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -384,41 +384,41 @@
         "appearances_match_id_matches_match_id_fk": {
           "name": "appearances_match_id_matches_match_id_fk",
           "tableFrom": "appearances",
+          "tableTo": "matches",
           "columnsFrom": [
             "match_id"
           ],
-          "tableTo": "matches",
           "columnsTo": [
             "match_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "appearances_player_id_players_player_id_fk": {
           "name": "appearances_player_id_players_player_id_fk",
           "tableFrom": "appearances",
+          "tableTo": "players",
           "columnsFrom": [
             "player_id"
           ],
-          "tableTo": "players",
           "columnsTo": [
             "player_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "appearances_club_id_clubs_club_id_fk": {
           "name": "appearances_club_id_clubs_club_id_fk",
           "tableFrom": "appearances",
+          "tableTo": "clubs",
           "columnsFrom": [
             "club_id"
           ],
-          "tableTo": "clubs",
           "columnsTo": [
             "club_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -586,36 +586,36 @@
           "columns": [
             "played_at"
           ],
-          "where": "our_skill_rating IS NULL",
-          "isUnique": false
+          "isUnique": false,
+          "where": "our_skill_rating IS NULL"
         }
       },
       "foreignKeys": {
         "matches_opponent_club_id_clubs_club_id_fk": {
           "name": "matches_opponent_club_id_clubs_club_id_fk",
           "tableFrom": "matches",
+          "tableTo": "clubs",
           "columnsFrom": [
             "opponent_club_id"
           ],
-          "tableTo": "clubs",
           "columnsTo": [
             "club_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "matches_raw_payload_id_raw_payloads_id_fk": {
           "name": "matches_raw_payload_id_raw_payloads_id_fk",
           "tableFrom": "matches",
+          "tableTo": "raw_payloads",
           "columnsFrom": [
             "raw_payload_id"
           ],
-          "tableTo": "raw_payloads",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -751,28 +751,28 @@
         "milestones_player_id_players_player_id_fk": {
           "name": "milestones_player_id_players_player_id_fk",
           "tableFrom": "milestones",
+          "tableTo": "players",
           "columnsFrom": [
             "player_id"
           ],
-          "tableTo": "players",
           "columnsTo": [
             "player_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "milestones_match_id_matches_match_id_fk": {
           "name": "milestones_match_id_matches_match_id_fk",
           "tableFrom": "milestones",
+          "tableTo": "matches",
           "columnsFrom": [
             "match_id"
           ],
-          "tableTo": "matches",
           "columnsTo": [
             "match_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -823,15 +823,15 @@
         "players_club_id_clubs_club_id_fk": {
           "name": "players_club_id_clubs_club_id_fk",
           "tableFrom": "players",
+          "tableTo": "clubs",
           "columnsFrom": [
             "club_id"
           ],
-          "tableTo": "clubs",
           "columnsTo": [
             "club_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1100,6 +1100,14 @@
           "autoincrement": false,
           "default": 0
         },
+        "draw_failures": {
+          "name": "draw_failures",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
         "next_attempt_at": {
           "name": "next_attempt_at",
           "type": "integer",
@@ -1210,28 +1218,28 @@
         "snapshots_raw_payload_id_raw_payloads_id_fk": {
           "name": "snapshots_raw_payload_id_raw_payloads_id_fk",
           "tableFrom": "snapshots",
+          "tableTo": "raw_payloads",
           "columnsFrom": [
             "raw_payload_id"
           ],
-          "tableTo": "raw_payloads",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "snapshots_player_id_players_player_id_fk": {
           "name": "snapshots_player_id_players_player_id_fk",
           "tableFrom": "snapshots",
+          "tableTo": "players",
           "columnsFrom": [
             "player_id"
           ],
-          "tableTo": "players",
           "columnsTo": [
             "player_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1242,9 +1250,9 @@
   "views": {},
   "enums": {},
   "_meta": {
-    "columns": {},
     "schemas": {},
-    "tables": {}
+    "tables": {},
+    "columns": {}
   },
   "internal": {
     "indexes": {

@@ -19,6 +19,7 @@ import {
 import {
   type LeaderboardRow,
   leaderboardRows,
+  type SquadAppearance,
   squadAppearances,
 } from "./squad";
 import { groupBy, type RecordSummary, summariseRecord } from "./summaries";
@@ -125,8 +126,8 @@ export async function listSessionPage(
   };
 }
 
-/** One whole Session, whatever the filter: the Session page. */
-export interface SessionDetail {
+/** What happened in one whole Session, whatever the filter. */
+export interface SessionResults {
   id: string;
   start: Date;
   end: Date;
@@ -135,6 +136,10 @@ export interface SessionDetail {
   record: RecordSummary;
   /** One row per Squad Member who played, Former ones included. */
   players: LeaderboardRow[];
+}
+
+/** One whole Session: the Session page. */
+export interface SessionDetail extends SessionResults {
   /** This Session's per-90s beside every Match's; null with too few other Matches. */
   usual: UsualComparisonRow[] | null;
   /** What it did best and worst among our Sessions; null with too few to rank it. */
@@ -149,27 +154,39 @@ export async function getSession(
   const sessions = await listSessions(db);
   const session = sessions.find((s) => s.id === sessionId);
   if (!session) return null;
-  const scope = {
-    playedBetween: { start: session.start, end: session.end },
-  };
-  const [matches, appearances, { usual, standouts }] = await Promise.all([
-    listMatches(db, DEFAULT_STATS_FILTER, { ...scope, order: "oldest" }),
-    squadAppearances(db, DEFAULT_STATS_FILTER, scope),
+  const [{ appearances: _, ...results }, comparison] = await Promise.all([
+    getSessionResults(db, session),
     getSessionComparison(
       db,
       session.matchIds,
       sessions.map((s) => s.matchIds),
     ),
   ]);
+  return { ...results, ...comparison };
+}
+
+/**
+ * A Session already grouped, with its Matches and our Appearances in them
+ * but not how it compares with the others, in two queries: for the scheduled
+ * handler, which has few to spare (D1 allows 50 per invocation).
+ */
+export async function getSessionResults(
+  db: Db,
+  { id, start, end }: SessionGroup,
+): Promise<SessionResults & { appearances: SquadAppearance[] }> {
+  const scope = { playedBetween: { start, end } };
+  const [matches, appearances] = await Promise.all([
+    listMatches(db, DEFAULT_STATS_FILTER, { ...scope, order: "oldest" }),
+    squadAppearances(db, DEFAULT_STATS_FILTER, scope),
+  ]);
   return {
-    id: session.id,
-    start: session.start,
-    end: session.end,
+    id,
+    start,
+    end,
     matches,
     record: summariseRecord(matches),
     players: leaderboardRows(appearances, { includeFormer: true }),
-    usual,
-    standouts,
+    appearances,
   };
 }
 

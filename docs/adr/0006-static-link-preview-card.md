@@ -7,3 +7,5 @@ A per-Match card showing the score would look better in Discord, but rendering i
 Previews also mean letting the unfurl bots in: `public/robots.txt` allows Discordbot, WhatsApp, facebookexternalhit, Twitterbot, Slackbot and TelegramBot and disallows everyone else, and every response still carries `X-Robots-Tag: noindex, nofollow`, so a fetched page is never indexed.
 
 Revisit if the club moves to a paid Workers plan or adds an image store.
+
+Update (CLUBS-106): ADR 0010 draws a picture for each Session's Discord post with Cloudflare's Browser Run, from the scheduled handler. Link previews still use the one static card.

@@ -140,7 +140,7 @@ export function sessionPreview(
 
 /**
  * Headline: the Squad Member's name. Description: "24 Appearances · 9 G ·
- * 6 A · 3 MOTM", everything they did whatever the Job, so no rating (ADR 0010).
+ * 6 A · 3 MOTM", everything they did whatever the Job, so no rating (ADR 0011).
  */
 export function playerPreview(
   name: string,

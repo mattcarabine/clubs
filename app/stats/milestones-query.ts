@@ -49,7 +49,7 @@ import {
   type TotalsPoint,
 } from "./milestones";
 import { isOurAppearance, isShownMatch } from "./scope";
-import { sessionIdsByMatch } from "./sessions";
+import { type Kickoff, sessionIdsByMatch } from "./sessions";
 
 /** Rows of a retired kind (CLUBS-52) are never shown. */
 const isDetectedKind = notInArray(milestones.kind, [
@@ -180,6 +180,8 @@ export interface MilestoneQuery {
   achievedBetween?: { start: Date; end: Date };
   /** Newest first, at most this many (and at most 90, for D1's bound-parameter cap). */
   limit?: number;
+  /** Every kick-off (`listKickoffs`), when already read, to save reading them again. */
+  kickoffs?: readonly Kickoff[];
 }
 
 /** The most Milestones one query returns. */
@@ -199,6 +201,7 @@ export async function listMilestones(
     batchKey,
     achievedBetween,
     limit = MILESTONE_PAGE_SIZE,
+    kickoffs: known,
   }: MilestoneQuery = {},
 ): Promise<MilestoneEntry[]> {
   const conditions: SQL[] = [isShownMatch, isDetectedKind];
@@ -237,7 +240,7 @@ export async function listMilestones(
       .where(and(...conditions))
       .orderBy(desc(milestones.achievedAt), desc(milestones.id))
       .limit(Math.min(limit, MILESTONE_PAGE_SIZE)),
-    listKickoffs(db),
+    known ?? listKickoffs(db),
   ]);
   const comments = await latestWriteups(
     db,

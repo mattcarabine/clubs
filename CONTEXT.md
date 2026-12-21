@@ -99,7 +99,7 @@ The coarse position EA reports for an Appearance: Goalkeeper, Defender, Midfield
 EA's `archetypeid`, a whole number for the kind of player someone set up for a Match. EA names none of them. It splits midfield into two Jobs.
 
 **Job**:
-What a player did in one Match: up front, attacking midfield, defensive midfield, defence or in goal. It is their Position Group, with a Midfielder of Build Type 9 or more in attacking midfield and 8 or less in defensive midfield (CLUBS-107, ADR 0010). Squad Members change Jobs from Match to Match, so their stats are kept per Job and set against others doing the same one; only Appearances, goals, assists and man of the match are ever added up across Jobs. A Midfielder with no Build Type has no Job and counts only in that overall line.
+What a player did in one Match: up front, attacking midfield, defensive midfield, defence or in goal. It is their Position Group, with a Midfielder of Build Type 9 or more in attacking midfield and 8 or less in defensive midfield (CLUBS-107, ADR 0011). Squad Members change Jobs from Match to Match, so their stats are kept per Job and set against others doing the same one; only Appearances, goals, assists and man of the match are ever added up across Jobs. A Midfielder with no Build Type has no Job and counts only in that overall line.
 _Avoid_: Main position, position, role, archetype, GK/DEF/MID/FWD
 
 **Rage Quit**:
@@ -202,6 +202,14 @@ _Avoid_: AI summary, generated text, insight
 **Session recap**:
 The Write-up of a Session, written once it is over (more than 45 minutes after its last kick-off) and again only if a Match joins it later.
 _Avoid_: Session summary, night report
+
+**Back page**:
+The picture on a Session's Discord post, laid out as the back page of a made-up tabloid ("The Bloo Print") the morning after: the Splash over the lead Match's score, the star player and every result. The lead Match is the worst defeat when we lost more than we won, otherwise the biggest Win. It exists only on Discord, never on the site.
+_Avoid_: Front page, card, poster
+
+**Splash**:
+The Back page's giant headline: one to three words about the lead Match, written with the Session recap ("Flame-grilled!").
+_Avoid_: Title, headline (a Match's own one-liner)
 
 **Match report**:
 A few sentences on one Match, written with its Session recap.

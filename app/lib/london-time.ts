@@ -278,6 +278,13 @@ const longDayFormat = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
 });
 
+const weekdayDayFormat = new Intl.DateTimeFormat("en-GB", {
+  timeZone: LONDON_TIME_ZONE,
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+});
+
 /** A calendar heading: "October 2026". */
 export function formatCalendarMonth(month: CalendarMonth): string {
   return monthFormat.format(londonDayStart(`${month}-01`));
@@ -286,6 +293,11 @@ export function formatCalendarMonth(month: CalendarMonth): string {
 /** A day in full, for screen readers: "Saturday 3 October 2026". */
 export function formatCalendarDay(date: CalendarDate): string {
   return longDayFormat.format(londonDayStart(date)).replace(",", "");
+}
+
+/** A day as a newspaper dates itself: "Monday 21 December". */
+export function formatCalendarWeekday(date: CalendarDate): string {
+  return weekdayDayFormat.format(londonDayStart(date)).replace(",", "");
 }
 
 function pad(n: number): string {

@@ -53,10 +53,7 @@ export function createFakeDiscord(instance: string): Server {
   }
 
   async function handleWebhook(req: IncomingMessage, res: ServerResponse) {
-    posts.push({
-      path: req.url ?? "",
-      body: JSON.parse(await readText(req)),
-    });
+    posts.push({ path: req.url ?? "", ...(await readPost(req)) });
     const failure = failures.shift();
     if (!failure) {
       res.writeHead(204).end();
@@ -99,4 +96,32 @@ async function readText(req: IncomingMessage): Promise<string> {
   let text = "";
   for await (const chunk of req) text += chunk;
   return text;
+}
+
+/** A webhook call's body: JSON, or a form with `payload_json` and its files. */
+async function readPost(
+  req: IncomingMessage,
+): Promise<Pick<RecordedPost, "body" | "files">> {
+  const type = req.headers["content-type"] ?? "";
+  if (!type.startsWith("multipart/form-data")) {
+    return { body: JSON.parse(await readText(req)), files: [] };
+  }
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) chunks.push(chunk);
+  const form = await new Response(Buffer.concat(chunks), {
+    headers: { "content-type": type },
+  }).formData();
+  const sent: [string, File][] = [];
+  form.forEach((value, field) => {
+    if (typeof value !== "string") sent.push([field, value]);
+  });
+  const files = await Promise.all(
+    sent.map(async ([field, file]) => ({
+      field,
+      name: file.name,
+      type: file.type,
+      text: await file.text(),
+    })),
+  );
+  return { body: JSON.parse(String(form.get("payload_json"))), files };
 }

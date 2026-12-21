@@ -36,7 +36,7 @@ export function appearanceStatsInput(
   };
 }
 
-/** The one line that adds every job up (ADR 0010): no rates or ratings, which mean different things in each. */
+/** The one line that adds every job up (ADR 0011): no rates or ratings, which mean different things in each. */
 export function overallInput(
   totals: Pick<
     PlayerTotals,

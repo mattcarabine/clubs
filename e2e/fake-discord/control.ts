@@ -22,6 +22,8 @@ export interface FailNextBody {
 /** One webhook call the fake received, from `GET /__control/requests`. */
 export interface RecordedPost {
   path: string;
-  /** The JSON body as sent. */
+  /** The JSON body as sent (a form's `payload_json` when a file came with it). */
   body: Record<string, unknown>;
+  /** The files sent with it, their content read as text. */
+  files: { field: string; name: string; type: string; text: string }[];
 }
