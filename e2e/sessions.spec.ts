@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 
 import type { AddMatchBody } from "./fake-ea/control.ts";
 import { draw, loss, win, withLineup } from "./support/match-builders.ts";
-import { matchList } from "./support/match-list.ts";
+import { leadSession, matchList } from "./support/match-list.ts";
 import { expect, test } from "./support/test.ts";
 
 // CLUBS-34: the Matches page grouped by Session, and the Session page.
@@ -46,11 +46,6 @@ async function recordTwoSessions(
   await triggerPoll();
 }
 
-/** The Session sections on the home page, newest first. */
-function sessions(page: Page) {
-  return page.getByRole("main").getByRole("region", { name: /^Session, / });
-}
-
 function matchLinks(scope: ReturnType<Page["getByRole"]>) {
   return scope.locator('a[href^="/matches/"]');
 }
@@ -75,35 +70,30 @@ test("Matches 30 minutes apart share a Session and a 60-minute gap starts a new 
   await recordTwoSessions(fakeEa, triggerPoll);
   await page.goto("/");
 
-  await expect(sessions(page)).toHaveCount(2);
-  const [newer, older] = [sessions(page).nth(0), sessions(page).nth(1)];
+  await expect(matchList(page)).toHaveCount(2);
+  const [newer, older] = [matchList(page).nth(0), matchList(page).nth(1)];
 
-  // Newest first, each Session's Matches newest first.
-  await expect(matchLinks(newer)).toHaveCount(2);
-  await expect(matchLinks(newer).first()).toHaveAttribute(
-    "href",
-    `/matches/${SESSIONS.newer[1]}`,
-  );
-  await expect(matchLinks(older).last()).toHaveAttribute(
-    "href",
-    `/matches/${SESSIONS.older[0]}`,
-  );
+  // Newest Session first, each one's Matches in the order they were played.
+  for (const [session, ids] of [
+    [newer, SESSIONS.newer],
+    [older, SESSIONS.older],
+  ] as const) {
+    await expect(matchLinks(session)).toHaveCount(2);
+    for (const [i, id] of ids.entries()) {
+      await expect(matchLinks(session).nth(i)).toHaveAttribute(
+        "href",
+        `/matches/${id}`,
+      );
+    }
+  }
 
-  await expect(newer.getByText("Won 1, drawn 1, lost 0")).toBeAttached();
-  // CLUBS-98: the Session's Win %, never a count called points.
-  await expect(newer.getByText("50% won")).toBeVisible();
+  // Each one's record in words, without what there was none of.
+  await expect(newer.getByText("Won 1, drew 1", { exact: true })).toBeVisible();
+  await expect(older.getByText("Won 1, lost 1", { exact: true })).toBeVisible();
   await expect(page.getByText(/dropped points/i)).toHaveCount(0);
-  await expect(newer.getByText("5 scored, 3 conceded")).toBeVisible();
-  await expect(newer.getByText("2 Matches", { exact: false })).toBeVisible();
-  await expect(older.getByText("Won 1, drawn 0, lost 1")).toBeAttached();
-  await expect(older.getByText("4 scored, 4 conceded")).toBeVisible();
-  // Kabeeble scored in both Matches.
-  await expect(older.getByText("Top performer")).toBeVisible();
-  await expect(older.getByText(KAB.name)).toBeVisible();
-  await expect(older.getByText(/^2 G/)).toBeVisible();
 });
 
-test("a Session header opens the Session page and a Match row its Match page", async ({
+test("a Session links to its page and a Match row to its Match page", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -111,16 +101,16 @@ test("a Session header opens the Session page and a Match row its Match page", a
   await recordTwoSessions(fakeEa, triggerPoll);
   await page.goto("/");
 
-  const newer = sessions(page).first();
-  await newer.getByRole("link", { name: /Session details/ }).click();
-  await expect(page).toHaveURL(new RegExp(`/sessions/${SESSIONS.newer[0]}$`));
+  const older = matchList(page).last();
+  await older.getByRole("link", { name: "More about this session" }).click();
+  await expect(page).toHaveURL(new RegExp(`/sessions/${SESSIONS.older[0]}$`));
   await expect(
     page.getByRole("heading", { level: 1, name: "Session" }),
   ).toBeVisible();
 
   await page.goBack();
-  await matchLinks(sessions(page).first()).first().click();
-  await expect(page).toHaveURL(new RegExp(`/matches/${SESSIONS.newer[1]}$`));
+  await matchLinks(matchList(page).last()).first().click();
+  await expect(page).toHaveURL(new RegExp(`/matches/${SESSIONS.older[0]}$`));
 });
 
 test("a partly filtered Session says how many Matches are shown, and a fully filtered one is hidden", async ({
@@ -149,16 +139,16 @@ test("a partly filtered Session says how many Matches are shown, and a fully fil
   await triggerPoll();
 
   await page.goto("/");
-  await expect(sessions(page)).toHaveCount(2);
-  await expect(page.getByText(/of \d+ Matches shown/)).toHaveCount(0);
+  await expect(matchList(page)).toHaveCount(2);
+  await expect(page.getByText(/of \d+ matches shown/)).toHaveCount(0);
 
   await page.goto("/?types=league");
-  await expect(sessions(page)).toHaveCount(1);
-  const session = sessions(page).first();
-  await expect(session.getByText("1 of 2 Matches shown")).toBeVisible();
+  await expect(matchList(page)).toHaveCount(1);
+  const session = matchList(page).first();
+  await expect(session.getByText("1 of 2 matches shown")).toBeVisible();
   await expect(matchLinks(session)).toHaveCount(1);
   // The record covers only the Matches shown.
-  await expect(session.getByText("Won 1, drawn 0, lost 0")).toBeAttached();
+  await expect(session.getByText("Won 1", { exact: true })).toBeVisible();
 });
 
 test("a page holds whole Sessions, never splitting one", async ({
@@ -184,14 +174,13 @@ test("a page holds whole Sessions, never splitting one", async ({
   await triggerPoll();
 
   await page.goto("/");
-  await expect(page.getByText("22 Matches, newest first")).toBeVisible();
   // The newest Session (3 Matches) and 17 single-Match Sessions make 20.
-  await expect(sessions(page)).toHaveCount(18);
-  await expect(matchLinks(sessions(page))).toHaveCount(20);
+  await expect(matchList(page)).toHaveCount(18);
+  await expect(matchLinks(matchList(page))).toHaveCount(20);
   const pages = page.getByRole("navigation", { name: "Pages" });
   await expect(pages.getByText("Page 1 of 2")).toBeVisible();
   await pages.getByRole("link", { name: "Older" }).click();
-  await expect(sessions(page)).toHaveCount(2);
+  await expect(matchList(page)).toHaveCount(2);
 });
 
 test("/sessions redirects to the home page", async ({ page }) => {
@@ -273,7 +262,7 @@ test("the Session page compares the Session with the usual once there are 3 othe
   ).toBeVisible();
 });
 
-test("The home page links to tonight's Session and a Match links to its Session", async ({
+test("the home page opens on tonight's Session and a Match links to its Session", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -281,7 +270,10 @@ test("The home page links to tonight's Session and a Match links to its Session"
   await recordTwoSessions(fakeEa, triggerPoll);
 
   await page.goto("/");
-  await page.getByRole("link", { name: "Tonight's Session" }).click();
+  await expect(leadSession(page)).toContainText("Tonight's session, ");
+  await leadSession(page)
+    .getByRole("link", { name: "More about this session" })
+    .click();
   await expect(page).toHaveURL(new RegExp(`/sessions/${SESSIONS.newer[0]}$`));
 
   await page.goto(`/matches/${SESSIONS.older[1]}`);
@@ -289,7 +281,7 @@ test("The home page links to tonight's Session and a Match links to its Session"
   await expect(page).toHaveURL(new RegExp(`/sessions/${SESSIONS.older[0]}$`));
 });
 
-test("The home page links to the last Session once tonight's is over", async ({
+test("the home page opens on the last Session once tonight's is over", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -302,8 +294,10 @@ test("The home page links to the last Session once tonight's is over", async ({
   );
   await triggerPoll();
   await page.goto("/");
+  const lead = leadSession(page);
+  await expect(lead).toContainText("Last session, ");
   await expect(
-    page.getByRole("link", { name: "Last Session" }),
+    lead.getByRole("link", { name: "More about this session" }),
   ).toHaveAttribute("href", "/sessions/934300000000001");
 });
 
@@ -336,9 +330,7 @@ test("both pages fit a 375px phone and use the width on desktop", async ({
     if (wide >= 1024) {
       // Desktop sets a Session's two Matches side by side.
       await page.setViewportSize({ width: wide, height: 900 });
-      // On the home page, the list below the latest Match hero.
-      const list = path === "/" ? matchList(page) : page.getByRole("main");
-      const rows = list.locator('a[href^="/matches/9"]');
+      const rows = page.getByRole("main").locator('a[href^="/matches/9"]');
       const [first, second] = [
         await rows.nth(0).boundingBox(),
         await rows.nth(1).boundingBox(),

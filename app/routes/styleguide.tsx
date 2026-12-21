@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import {
   AiWriteup,
   BarChart,
+  buttonClassName,
   ChartFrame,
   ChartLegend,
   ChoiceBars,
@@ -18,7 +19,9 @@ import {
   LastUpdatedBadge,
   LineChart,
   LoadingState,
+  MatchBlocks,
   MatchHeadline,
+  MatchRow,
   MilestoneCard,
   type MilestoneCardData,
   MilestoneRow,
@@ -29,7 +32,6 @@ import {
   RageQuitBadge,
   ScoreBar,
   SectionHeading,
-  SessionHeader,
   Skeleton,
   SmallSampleTag,
   Sparkline,
@@ -39,8 +41,6 @@ import {
   StepChart,
   type StepChartPoint,
   Tag,
-  Ticker,
-  TopPerformersStrip,
   useColumnLayout,
   YardstickList,
 } from "~/components";
@@ -58,7 +58,6 @@ import { choiceMix } from "~/stats/choices";
 import type { LeaderBoard } from "~/stats/club-leaders";
 import { type DateRange, dateRangeLabel } from "~/stats/filter";
 import type { MilestoneEntry } from "~/stats/milestones-query";
-import type { TopPerformer } from "~/stats/top-performers";
 import type { Route } from "./+types/styleguide";
 
 export function meta({ location }: Route.MetaArgs) {
@@ -221,36 +220,38 @@ const HERO_STATES: {
   },
 ];
 
-const PERFORMER = { goals: 0, assists: 0, manOfTheMatch: false };
+/** A Match for the score blocks and rows, whatever its result. */
+function result(
+  outcome: Outcome,
+  opponent: string,
+  goalsFor: number,
+  goalsAgainst: number,
+  extra: { matchType?: MatchType; dnf?: boolean } = {},
+) {
+  return {
+    matchId: opponent,
+    matchType: "League" as MatchType,
+    playedAt: minutesAgo(30),
+    opponent: { clubId: opponent, name: opponent, crestUrl: null },
+    goalsFor,
+    goalsAgainst,
+    outcome,
+    dnf: false,
+    ...extra,
+  };
+}
 
-const PERFORMERS: TopPerformer[] = [
-  {
-    ...PERFORMER,
-    playerId: "1",
-    name: "Kopite Kev",
-    goals: 2,
-    assists: 1,
-    rating: 9.4,
-    manOfTheMatch: true,
-  },
-  { ...PERFORMER, playerId: "2", name: "TrentBoi_99", assists: 2, rating: 8.6 },
-  { ...PERFORMER, playerId: "3", name: "nutmeg_nora", goals: 1, rating: 8.1 },
-  {
-    ...PERFORMER,
-    playerId: "4",
-    name: "Big Sam Allardyce Fan",
-    goals: 1,
-    rating: 7.4,
-  },
-  {
-    ...PERFORMER,
-    playerId: "5",
-    name: "xX_Gloves_Xx",
-    assists: 1,
-    rating: 7.2,
-  },
-  { ...PERFORMER, playerId: "6", name: "Jonteeu", assists: 1, rating: null },
+const RESULTS = [
+  result("W", "Northside Athletic", 3, 1),
+  result("D", "Cosmos FC", 2, 2, { matchType: "Playoff" }),
+  result("L", "Real Gravesend Rovers Football Club", 0, 4, { dnf: true }),
 ];
+
+const HEADLINES = {
+  "Northside Athletic": "Northside go south as Kev bags a hat-trick",
+  "Real Gravesend Rovers Football Club":
+    "Bloos dig their own hole as Gravesend bury four in a night to forget",
+};
 
 type SquadRow = {
   name: string;
@@ -541,10 +542,34 @@ export default function Styleguide() {
         </div>
       </Section>
 
-      <Section id="top-performers" title="TopPerformersStrip">
-        <div className="grid gap-6">
-          <TopPerformersStrip performers={PERFORMERS.slice(0, 1)} />
-          <TopPerformersStrip performers={PERFORMERS} />
+      <Section id="match-blocks" title="MatchBlocks">
+        <MatchBlocks matches={RESULTS} headlines={HEADLINES} />
+      </Section>
+
+      <Section id="match-rows" title="MatchRow">
+        <ul className="divide-y divide-shale-700">
+          {RESULTS.map((match) => (
+            <li key={match.matchId}>
+              <MatchRow
+                match={match}
+                headline={HEADLINES[match.matchId as keyof typeof HEADLINES]}
+              />
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section id="buttons" title="Buttons">
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={buttonClassName("primary")}>
+            Compare
+          </button>
+          <button type="button" className={buttonClassName()}>
+            Cancel
+          </button>
+          <button type="button" disabled className={buttonClassName()}>
+            Not yet
+          </button>
         </div>
       </Section>
 
@@ -566,23 +591,6 @@ export default function Styleguide() {
             record={{ wins: 0, draws: 1, losses: 2 }}
           />
         </div>
-      </Section>
-
-      <Section id="ticker" title="Ticker">
-        <Ticker
-          label="Latest"
-          items={[
-            { id: "1", headline: "W 3–1", detail: "vs Northside Athletic" },
-            { id: "2", headline: "D 2–2", detail: "vs Cosmos FC" },
-            { id: "3", headline: "Kopite Kev", detail: "31 goals this Season" },
-            {
-              id: "4",
-              headline: "L 0–3",
-              detail: "vs Real Gravesend Rovers (we rage quit)",
-            },
-            { id: "5", headline: "Unbeaten", detail: "in 6 League Matches" },
-          ]}
-        />
       </Section>
 
       <Section id="stat-tile" title="StatTile">
@@ -620,53 +628,6 @@ export default function Styleguide() {
           <span className="flex items-center gap-2 text-ink-soft text-sm">
             OutcomeBadge <OutcomeBadge outcome="W" />
           </span>
-        </div>
-      </Section>
-
-      <Section id="session-header" title="SessionHeader">
-        <div className="flex flex-col gap-4">
-          <SessionHeader
-            to="/styleguide"
-            start={minutesAgo(150)}
-            end={minutesAgo(30)}
-            matchCount={5}
-            shownCount={5}
-            record={{
-              wins: 3,
-              draws: 1,
-              losses: 1,
-              goalsFor: 11,
-              goalsAgainst: 6,
-              winPercentage: 60,
-            }}
-            form={["W", "D", "W", "L", "W"]}
-            topPerformer={{
-              name: "Kopite Kev",
-              appearances: 5,
-              goals: 4,
-              assists: 2,
-              averageRating: 8.1,
-              manOfTheMatch: 2,
-            }}
-            teaser="Three Wins from five, and Kopite Kev was unplayable."
-          />
-          <SessionHeader
-            to="/styleguide"
-            start={minutesAgo(60)}
-            end={minutesAgo(60)}
-            matchCount={3}
-            shownCount={1}
-            record={{
-              wins: 1,
-              draws: 0,
-              losses: 0,
-              goalsFor: 2,
-              goalsAgainst: 0,
-              winPercentage: 100,
-            }}
-            form={["W"]}
-            topPerformer={null}
-          />
         </div>
       </Section>
 
@@ -721,15 +682,7 @@ export default function Styleguide() {
       </Section>
 
       <Section id="match-headline" title="MatchHeadline">
-        <div className="grid gap-6 lg:grid-cols-2">
-          <MatchHeadline
-            size="hero"
-            text="Kebab Over6pack run riot as Bloo Bloo collapse"
-          />
-          <div className="min-w-0">
-            <MatchHeadline text="Bloo Bloo and Kebab Over6pack share the spoils in a madcap, end-to-end thriller!" />
-          </div>
-        </div>
+        <MatchHeadline text="Kebab Over6pack run riot as Bloo Bloo collapse" />
       </Section>
 
       <Section id="player-chip" title="PlayerChip">

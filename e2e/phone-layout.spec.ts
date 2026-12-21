@@ -2,6 +2,7 @@
 /// <reference lib="dom" />
 import type { Locator } from "@playwright/test";
 
+import { leadSession } from "./support/match-list.ts";
 import { jobTable, overallTable } from "./support/squad-tables.ts";
 import { expect, test } from "./support/test.ts";
 
@@ -77,31 +78,42 @@ test.describe("on a 375px phone", () => {
   });
 });
 
-test("Matches are dated as moments: weekday, day, month and 24-hour time", async ({
+test("a session shows its day once, and each of the last session's Matches its time", async ({
   page,
   triggerPoll,
 }) => {
   await triggerPoll();
   await page.goto("/");
 
-  const moment =
-    /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2}( \d{4})?, \d{2}:\d{2}$/;
-  const latest = page
-    .getByRole("region", { name: "Latest Match" })
-    .locator("time");
-  await expect(latest).toHaveText(moment);
-  // Under a Session's header, which names the day, a Match shows only its time.
-  const listed = page
-    .getByRole("region", { name: /^Session, / })
-    .getByRole("listitem")
-    .locator("time");
-  for (const time of await listed.all()) {
+  const day = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2}( \d{4})?$/;
+  const lead = leadSession(page);
+  await expect(lead.locator("time").first()).toHaveText(day);
+  for (const time of await lead.getByRole("listitem").locator("time").all()) {
     await expect(time).toHaveText(/^\d{2}:\d{2}$/);
   }
-  // Relative times are only for how old the data is.
+  const earlier = page.getByRole("region", { name: /^Session, / });
+  for (const session of await earlier.all()) {
+    await expect(session.locator("time")).toHaveText(day);
+  }
+});
+
+test("a Match is dated as a moment on its own page: weekday, day, month and 24-hour time", async ({
+  page,
+  triggerPoll,
+}) => {
+  await triggerPoll();
+  await page.goto("/");
+  await leadSession(page)
+    .getByRole("listitem")
+    .getByRole("link")
+    .first()
+    .click();
+
   await expect(
-    page.getByRole("region", { name: "Latest Match" }).getByText(/ ago$/),
-  ).toHaveCount(0);
+    page.getByRole("region", { name: "Score" }).locator("time"),
+  ).toHaveText(
+    /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2}( \d{4})?, \d{2}:\d{2}$/,
+  );
 });
 
 test("a click anywhere on an Opponent's row opens their page", async ({

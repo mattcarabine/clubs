@@ -25,6 +25,21 @@ export function firstSentence(text: string): string {
 }
 
 /**
+ * What follows the first sentence, for a page that shows that sentence on its
+ * own: the rest of the first paragraph, or the second when the first is only
+ * that sentence. Empty when there is nothing more.
+ */
+export function afterFirstSentence(text: string): string {
+  const [lead = "", next = ""] = paragraphs(text);
+  return lead.slice(firstSentence(text).length).trim() || next;
+}
+
+/** Lower-cases the first letter, to run a label on in a sentence: "They rage quit" becomes "they rage quit". */
+export function uncapitalise(text: string): string {
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
+/**
  * At most `max` characters: a longer text is cut after the last whole word
  * that fits and ends with "…".
  */

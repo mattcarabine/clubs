@@ -1,6 +1,8 @@
+import { type RefObject, useEffect, useRef } from "react";
 import {
   useLocation,
   useNavigation,
+  useNavigationType,
   useRouteLoaderData,
   useSearchParams,
 } from "react-router";
@@ -36,7 +38,27 @@ type FilterBarProps = {
    * because EA's totals cannot be narrowed.
    */
   source?: StatsSource;
+  /** The space around it: under a heading, or beside one. */
+  className?: string;
 };
+
+/** Marks a navigation the FilterBar made, in its history entry's state. */
+const FILTER_CHANGED = { filterChanged: true };
+
+/**
+ * Keeps the bar on screen after a change to it. The page holds its scroll
+ * position, so content above the bar that comes or goes (the Matches page's
+ * lead Session) would otherwise carry the bar out of view.
+ */
+function useStaysInView(ref: RefObject<HTMLElement | null>) {
+  const { key, state } = useLocation();
+  const type = useNavigationType();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per navigation.
+  useEffect(() => {
+    if (type === "POP" || !state?.filterChanged) return;
+    ref.current?.scrollIntoView({ block: "nearest" });
+  }, [key]);
+}
 
 /**
  * The global stats filter: Match Types and date range. Every change rewrites
@@ -48,8 +70,10 @@ type FilterBarProps = {
  * While a filter change is loading, the chips show the pending URL and the
  * next change builds on it, so quick successive clicks all count.
  */
-export function FilterBar(props: FilterBarProps) {
+export function FilterBar({ className = "mb-8", ...props }: FilterBarProps) {
   const [, setSearchParams] = useSearchParams();
+  const bar = useRef<HTMLElement>(null);
+  useStaysInView(bar);
   const pending = usePendingSearchParams();
   const filter = pending ? parseStatsFilter(pending) : props.filter;
   const firstMatchDate = useFirstMatchDate();
@@ -61,6 +85,7 @@ export function FilterBar(props: FilterBarProps) {
   const apply = (write: (params: URLSearchParams) => URLSearchParams) =>
     setSearchParams((current) => write(pending ?? current), {
       preventScrollReset: true,
+      state: FILTER_CHANGED,
     });
   const updateFilter = (change: (filter: StatsFilter) => StatsFilter) =>
     apply((params) =>
@@ -68,76 +93,70 @@ export function FilterBar(props: FilterBarProps) {
     );
   const setDates = (dates: DateRange) => updateFilter((f) => ({ ...f, dates }));
 
-  const sourceToggle = source !== undefined && (
-    <ChipGroup label="Source">
-      {STATS_SOURCES.map((option) => (
-        <Chip
-          key={option}
-          pressed={source === option}
-          onClick={() => apply((params) => writeStatsSource(params, option))}
-        >
-          {STATS_SOURCE_LABEL[option]}
-        </Chip>
-      ))}
-    </ChipGroup>
-  );
-
-  if (source === "ea") {
-    return (
-      <section
-        aria-label="Stats filters"
-        aria-busy={pending !== null}
-        className="mb-6 border-shale-700 border-t-2 bg-shale-900"
-      >
-        <ScrollRail className={RAIL_PADDING}>{sourceToggle}</ScrollRail>
-        {/* Under the rail, so phones never scroll the note out of view. */}
-        <p className="max-w-md px-3 pb-3 text-ink-muted text-sm leading-snug sm:px-4">
-          EA's own totals, including Matches from before tracking began. The
-          Match filters don't apply to them, and they can't be split by job.
-        </p>
-      </section>
-    );
-  }
-
   return (
     <section
+      ref={bar}
       aria-label="Stats filters"
       aria-busy={pending !== null}
-      className="mb-6 border-shale-700 border-t-2 bg-shale-900"
+      className={`min-w-0 scroll-mt-32 scroll-mb-8 ${className}`}
     >
-      <ScrollRail className={RAIL_PADDING}>
-        {sourceToggle}
-
-        <ChipGroup label="Match Type">
-          {MATCH_TYPES.map((type) => {
-            const selected = filter.matchTypes.includes(type);
-            return (
+      <ScrollRail>
+        {source !== undefined && (
+          <ChipGroup label="Source" hideLabel>
+            {STATS_SOURCES.map((option) => (
               <Chip
-                key={type}
-                pressed={selected}
-                // The last selected Match Type cannot be turned off.
-                disabled={selected && filter.matchTypes.length === 1}
-                onClick={() => updateFilter((f) => toggleMatchType(f, type))}
+                key={option}
+                pressed={source === option}
+                onClick={() =>
+                  apply((params) => writeStatsSource(params, option))
+                }
               >
-                {type}
+                {STATS_SOURCE_LABEL[option]}
               </Chip>
-            );
-          })}
-        </ChipGroup>
+            ))}
+          </ChipGroup>
+        )}
+        {source !== "ea" && (
+          <>
+            <ChipGroup label="Match type" hideLabel>
+              {MATCH_TYPES.map((type) => {
+                const selected = filter.matchTypes.includes(type);
+                return (
+                  <Chip
+                    key={type}
+                    pressed={selected}
+                    // The last selected Match Type cannot be turned off.
+                    disabled={selected && filter.matchTypes.length === 1}
+                    onClick={() =>
+                      updateFilter((f) => toggleMatchType(f, type))
+                    }
+                  >
+                    {type}
+                  </Chip>
+                );
+              })}
+            </ChipGroup>
 
-        <ChipGroup label="Dates">
-          <DateRangePicker
-            value={filter.dates}
-            firstMatchDate={firstMatchDate}
-            onApply={setDates}
-          />
-        </ChipGroup>
+            <ChipGroup label="Dates" hideLabel>
+              <DateRangePicker
+                value={filter.dates}
+                firstMatchDate={firstMatchDate}
+                onApply={setDates}
+              />
+            </ChipGroup>
+          </>
+        )}
       </ScrollRail>
+      {source === "ea" && (
+        // Under the rail, so phones never scroll the note out of view.
+        <p className="mt-2 max-w-md text-ink-muted text-sm leading-snug">
+          EA's own totals, including matches from before tracking began. The
+          match filters don't apply to them, and they can't be split by job.
+        </p>
+      )}
     </section>
   );
 }
-
-const RAIL_PADDING = "px-3 py-3 sm:px-4";
 
 /** The first Match's date from the root loader, for the date picker. */
 function useFirstMatchDate() {

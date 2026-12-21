@@ -75,8 +75,18 @@ test("the recap, Match reports and State of the club show as site copy, and no p
   await expectNoHorizontalScroll(page);
 
   await page.goto("/");
-  await expect(page.getByText("A split night at the office.")).toBeVisible();
+  // The recap's first sentence, then the rest of its first paragraph.
+  await expect(
+    page.getByText("A split night at the office.", { exact: true }),
+  ).toBeVisible();
+  const story = page.getByRole("region", { name: "How it went" });
+  await expect(story.getByRole("paragraph")).toHaveText(
+    "Kabeeble scored in both Matches.",
+  );
   await expect(page.getByText("The loss stung.")).toHaveCount(0);
+  await expect(
+    story.getByRole("link", { name: "Read the full recap" }),
+  ).toHaveAttribute("href", `/sessions/${ids[0]}`);
 
   for (const [matchId, report] of [
     [ids[0], "Kabeeble opened the scoring early."],

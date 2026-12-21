@@ -129,7 +129,7 @@ export default function Session({ loaderData }: Route.ComponentProps) {
             <li key={match.matchId}>
               <Link
                 to={`/matches/${match.matchId}`}
-                className="block transition-[filter] hover:brightness-125 focus-visible:outline-2 focus-visible:outline-rave focus-visible:outline-offset-4"
+                className="block transition-[filter] hover:brightness-125 focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-4"
               >
                 <MatchScoreBar
                   clubName={clubName}

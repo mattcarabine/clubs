@@ -11,12 +11,12 @@ import {
   setColumnHidden,
 } from "~/lib/column-layout";
 
-import { chipClassName } from "./chip";
+import { buttonClassName } from "./button";
 import type { DataTableColumn } from "./data-table";
 import {
   Popover,
   PopoverCaret,
-  PopoverTab,
+  PopoverTitle,
   popoverTriggerProps,
   usePopover,
 } from "./popover";
@@ -169,15 +169,12 @@ export function ColumnPicker<T>({
 
   return (
     <>
-      <button
-        {...popoverTriggerProps(popover)}
-        className={`${chipClassName(false)} inline-flex items-center gap-1.5`}
-      >
+      <button {...popoverTriggerProps(popover)} className={buttonClassName()}>
         {triggerText(layout.hidden.size)}
         <PopoverCaret className="h-1.5 w-2.5" />
       </button>
       <Popover popover={popover} label="Choose columns">
-        <PopoverTab>Columns</PopoverTab>
+        <PopoverTitle>Columns</PopoverTitle>
         <div className="px-3 pb-3 sm:w-80 sm:px-4 sm:pb-4">
           <p className="mb-2 text-ink-muted text-sm">
             {columnName(pinned)} always comes first. Right-click a header to
@@ -205,9 +202,9 @@ export function ColumnPicker<T>({
                         layout.setHidden(id, !event.target.checked)
                       }
                       aria-label={`Show ${name}`}
-                      className="size-4 shrink-0 cursor-pointer accent-rave"
+                      className="size-4 shrink-0 cursor-pointer accent-ink"
                     />
-                    <span className="font-display font-bold text-base text-ink uppercase tracking-wide">
+                    <span className="font-semibold text-base text-ink">
                       {column.header}
                     </span>
                     {column.label && (
@@ -239,14 +236,14 @@ export function ColumnPicker<T>({
               type="button"
               disabled={layout.isDefault}
               onClick={layout.reset}
-              className={chipClassName(false)}
+              className={buttonClassName()}
             >
               Reset columns
             </button>
             <button
               type="button"
               onClick={popover.close}
-              className={chipClassName(true)}
+              className={buttonClassName("primary")}
             >
               Done
             </button>
@@ -277,7 +274,7 @@ function MoveButton({
       aria-label={`Move ${name} ${direction}`}
       disabled={disabled}
       onClick={onClick}
-      className="flex size-9 shrink-0 items-center justify-center bg-shale-800 text-ink-soft hover:bg-shale-700 hover:text-ink focus-visible:-outline-offset-2 focus-visible:outline-rave disabled:cursor-not-allowed disabled:text-shale-600 disabled:hover:bg-shale-800"
+      className="flex size-9 shrink-0 items-center justify-center bg-shale-800 text-ink-soft hover:bg-shale-700 hover:text-ink focus-visible:-outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:text-shale-600 disabled:hover:bg-shale-800"
     >
       <svg aria-hidden viewBox="0 0 10 6" className="h-1.5 w-2.5">
         <path

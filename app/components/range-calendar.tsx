@@ -183,10 +183,7 @@ function MonthGrid({
     <div className="w-full sm:w-63">
       <div className="mb-2 flex h-9 items-center justify-between gap-2">
         <NavButton label="Previous month" onClick={previous} direction="left" />
-        <h3
-          id={headingId}
-          className="font-display font-extrabold text-ink text-lg uppercase tracking-wide"
-        >
+        <h3 id={headingId} className="font-bold text-ink text-lg">
           {formatCalendarMonth(month)}
         </h3>
         <NavButton
@@ -211,7 +208,7 @@ function MonthGrid({
                 key={weekday}
                 scope="col"
                 abbr={weekday}
-                className="pb-1 font-display font-bold text-ink-muted text-sm uppercase"
+                className="pb-1 font-medium text-ink-muted text-sm"
               >
                 {weekday.slice(0, 2)}
               </th>
@@ -289,9 +286,7 @@ function NavButton({ label, direction, onClick, disabled }: NavButtonProps) {
       disabled={disabled}
       className={[
         "grid size-9 place-items-center bg-shale-800 text-ink-soft hover:bg-shale-700 hover:text-ink disabled:cursor-not-allowed disabled:bg-transparent disabled:text-shale-600",
-        "focus-visible:-outline-offset-4 focus-visible:outline-ink",
-        direction === "left" ? "clip-slant-l" : "clip-slant-r",
-        "[--slant:0.35rem]",
+        "focus-visible:-outline-offset-4",
       ].join(" ")}
     >
       <svg aria-hidden viewBox="0 0 6 10" className="h-2.5 w-1.5">
@@ -313,8 +308,8 @@ type DayState = {
 };
 
 /**
- * The range reads like a score strip: rave ends with angled outer edges and
- * a deep blue band between them.
+ * The range reads as one bar: the days picked in ink, with a quieter band
+ * between them.
  */
 function dayClassName({
   isStart,
@@ -325,23 +320,14 @@ function dayClassName({
 }: DayState): string {
   const edge = isStart || isEnd;
   return [
-    "h-10 w-full font-display font-bold text-base tabular transition-colors [--slant:0.35rem] motion-reduce:transition-none sm:h-9",
-    "focus-visible:-outline-offset-4 focus-visible:outline-ink",
+    "h-10 w-full font-semibold text-base tabular transition-colors motion-reduce:transition-none sm:h-9",
+    "focus-visible:-outline-offset-4",
     "disabled:cursor-not-allowed disabled:text-shale-600 disabled:line-through",
-    edgeClip(isStart, isEnd),
     dayTone(edge, inRange, beforeFirstMatch),
     isToday && !edge
-      ? "underline decoration-2 decoration-rave underline-offset-4"
+      ? "underline decoration-2 decoration-ink underline-offset-4"
       : "",
   ].join(" ");
-}
-
-/** Angles the range's outer edges: both on a one-day range. */
-function edgeClip(isStart: boolean, isEnd: boolean): string {
-  if (isStart && isEnd) return "clip-slant";
-  if (isStart) return "clip-slant-l";
-  if (isEnd) return "clip-slant-r";
-  return "";
 }
 
 function dayTone(
@@ -349,8 +335,8 @@ function dayTone(
   inRange: boolean,
   beforeFirstMatch: boolean,
 ): string {
-  if (edge) return "bg-rave text-shale-950";
-  if (inRange) return "bg-sound-900 text-ink";
+  if (edge) return "bg-ink text-shale-950 focus-visible:outline-shale-950";
+  if (inRange) return "bg-shale-700 text-ink";
   if (beforeFirstMatch) {
     return "text-ink-muted hover:bg-shale-800 enabled:hover:text-ink-soft";
   }

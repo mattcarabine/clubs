@@ -127,7 +127,7 @@ export function ColumnMenu({
             close();
             action.run();
           }}
-          className="block min-h-9 w-full px-3 text-left text-sm hover:bg-shale-800 focus-visible:-outline-offset-2 focus-visible:outline-rave disabled:cursor-not-allowed disabled:text-ink-muted disabled:hover:bg-transparent"
+          className="block min-h-9 w-full px-3 text-left text-sm hover:bg-shale-800 focus-visible:-outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:text-ink-muted disabled:hover:bg-transparent"
         >
           {action.label}
         </button>

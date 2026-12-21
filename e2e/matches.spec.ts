@@ -135,9 +135,7 @@ test.describe("Match detail", () => {
     await page.goto("/");
     await expect(matchLinks(page)).toHaveCount(2);
     for (const label of ["They rage quit", "We rage quit"]) {
-      await expect(
-        matchList(page).getByText(label, { exact: true }),
-      ).toHaveCount(1);
+      await expect(matchList(page).getByText(label)).toHaveCount(1);
     }
     await expect(page.getByRole("main")).not.toContainText("DNF");
 
@@ -192,7 +190,7 @@ test.describe("Match list", () => {
     await fakeEa.setPayload("clubs/matches", [], "leagueMatch");
   });
 
-  test("lists Matches newest first, about 20 to a page", async ({
+  test("lists Sessions newest first, about 20 Matches to a page", async ({
     page,
     fakeEa,
     triggerPoll,
@@ -212,7 +210,6 @@ test.describe("Match list", () => {
     await triggerPoll();
 
     await page.goto("/");
-    await expect(page.getByText("21 Matches, newest first")).toBeVisible();
     await expect(matchLinks(page)).toHaveCount(20);
     await expect(matchLinks(page).first()).toHaveAttribute(
       "href",
@@ -222,16 +219,16 @@ test.describe("Match list", () => {
       "href",
       "/matches/810000000000001",
     );
-    // Each row shows the Match Type, the result and both clubs.
-    const first = matchLinks(page).first();
-    await expect(first.getByText("League", { exact: true })).toBeVisible();
-    await expect(first.getByRole("img", { name: "Win" })).toBeVisible();
-    await expect(first.getByText(`${CLUB_NAME} 3, `)).toBeAttached();
+    // Each row shows the score and the result in words, but not our own name.
+    const row = matchLinks(page).last();
+    await expect(row).toContainText(/^3–\dWon/);
+    await expect(row).not.toContainText(CLUB_NAME);
 
     const pages = page.getByRole("navigation", { name: "Pages" });
     await expect(pages.getByText("Page 1 of 2")).toBeVisible();
     await pages.getByRole("link", { name: "Older" }).click();
     await expect(page).toHaveURL(/\?page=2$/);
+    await expect(page.getByText("21 matches", { exact: true })).toBeVisible();
     await expect(matchLinks(page)).toHaveCount(1);
     await expect(matchLinks(page).first()).toHaveAttribute(
       "href",
@@ -255,12 +252,12 @@ test.describe("Match list", () => {
       .click();
     await expect(page).toHaveURL(/types=league(&|$)/);
     await expect(matchLinks(page)).toHaveCount(1);
-    await expect(page.getByText("1 Match, newest first")).toBeVisible();
+    await expect(page.getByText("1 match", { exact: true })).toBeVisible();
   });
 
   test("says so when no Matches fit", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByText("No Matches", { exact: true })).toBeVisible();
+    await expect(page.getByText("No matches", { exact: true })).toBeVisible();
   });
 });
 

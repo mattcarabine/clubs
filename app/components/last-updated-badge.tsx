@@ -16,7 +16,7 @@ type LastUpdatedBadgeProps = {
 
 const TICK_MS = 30_000;
 
-/** "Updated 4 min ago" with a live dot, turning amber with a warning once stale. */
+/** "Updated 4 min ago" in quiet text, turning amber with the word "Stale" once it is. */
 export function LastUpdatedBadge({
   updatedAt,
   staleAfterMinutes = STALE_AFTER_MINUTES,
@@ -27,23 +27,12 @@ export function LastUpdatedBadge({
   const stale = isStale(then, now, staleAfterMinutes);
 
   return (
-    <span
-      className={[
-        "inline-flex items-center gap-2 border-l-2 bg-shale-900 py-1 pr-3 pl-2 text-sm",
-        stale ? "border-stale text-stale" : "border-rave text-ink-soft",
-      ].join(" ")}
-    >
-      <span
-        aria-hidden
-        className={`size-2 rounded-full ${stale ? "bg-stale" : "animate-shimmer bg-rave motion-reduce:animate-none"}`}
-      />
-      <span>
-        {stale && <span className="font-semibold">Stale: </span>}
-        Updated{" "}
-        <time dateTime={then.toISOString()} suppressHydrationWarning>
-          {formatRelativeTime(then, now)}
-        </time>
-      </span>
+    <span className={`text-base ${stale ? "text-stale" : "text-ink-muted"}`}>
+      {stale && <span className="font-semibold">Stale: </span>}
+      Updated{" "}
+      <time dateTime={then.toISOString()} suppressHydrationWarning>
+        {formatRelativeTime(then, now)}
+      </time>
     </span>
   );
 }

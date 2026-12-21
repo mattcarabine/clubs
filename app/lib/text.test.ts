@@ -1,16 +1,24 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  afterFirstSentence,
   capitalise,
   clampText,
   errorMessage,
   firstSentence,
   paragraphs,
+  uncapitalise,
 } from "./text";
 
 describe("capitalise", () => {
   it("upper-cases the first letter only", () => {
     expect(capitalise("goals per 90")).toBe("Goals per 90");
+  });
+});
+
+describe("uncapitalise", () => {
+  it("lower-cases the first letter only", () => {
+    expect(uncapitalise("They quit EA")).toBe("they quit EA");
   });
 });
 
@@ -59,6 +67,25 @@ describe("firstSentence", () => {
     expect(firstSentence("No full stop here\n\nSecond.")).toBe(
       "No full stop here",
     );
+  });
+});
+
+describe("afterFirstSentence", () => {
+  it("gives the rest of the first paragraph", () => {
+    expect(
+      afterFirstSentence("A split night. Kab scored. He left.\n\nThe end."),
+    ).toBe("Kab scored. He left.");
+  });
+
+  it("moves to the second paragraph when the first is one sentence", () => {
+    expect(afterFirstSentence("A split night.\n\nKab scored.\n\nEnd.")).toBe(
+      "Kab scored.",
+    );
+  });
+
+  it("is empty when there is nothing more", () => {
+    expect(afterFirstSentence("A split night.")).toBe("");
+    expect(afterFirstSentence("")).toBe("");
   });
 });
 

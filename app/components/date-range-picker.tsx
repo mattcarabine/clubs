@@ -18,11 +18,12 @@ import {
   presetRange,
 } from "~/stats/filter";
 
+import { buttonClassName } from "./button";
 import { chipClassName } from "./chip";
 import {
   Popover,
   PopoverCaret,
-  PopoverTab,
+  PopoverTitle,
   popoverTriggerProps,
   usePopover,
 } from "./popover";
@@ -41,12 +42,12 @@ type DateRangePickerProps = {
 };
 
 /**
- * The date filter: a slanted chip naming the applied range ("Last 30 days",
+ * The date filter: a button naming the applied range ("Last 30 days",
  * "5 Oct – 12 Oct") that opens a modal popover with the presets and a
  * calendar. Nothing changes until Apply; Cancel, Esc or a click outside
- * discards the draft, and focus returns to the chip.
+ * discards the draft, and focus returns to the button.
  *
- * From `sm` up the popover drops below the chip, presets down the left and
+ * From `sm` up the popover drops below the button, presets down the left and
  * (from `md`) two months side by side. On phones it is a bottom sheet:
  * presets as a chip row, one month, and a sticky Apply.
  */
@@ -61,7 +62,12 @@ export function DateRangePicker({
     <>
       <button
         {...popoverTriggerProps(popover)}
-        className={chipClassName(value.kind !== "all")}
+        className={
+          value.kind === "all"
+            ? // The FilterBar's rail clips on phones, so the outline goes inside.
+              `${buttonClassName()} focus-visible:-outline-offset-4`
+            : chipClassName(true)
+        }
       >
         {dateRangeLabel(value)}
         <PopoverCaret className="mb-0.5 ml-1.5 inline-block h-1.5 w-2.5" />
@@ -157,7 +163,7 @@ function PickerPanel({
     <div className="sm:flex">
       <fieldset className="border-shale-700 sm:w-44 sm:shrink-0 sm:border-r">
         <legend className="sr-only">Range</legend>
-        <PopoverTab>Dates</PopoverTab>
+        <PopoverTitle>Dates</PopoverTitle>
         <div className="flex gap-1 overflow-x-auto px-3 pb-3 [scrollbar-width:none] sm:flex-col sm:overflow-visible sm:px-4 sm:pb-4">
           {PRESET_OPTIONS.map((option) => (
             <label key={option} className="shrink-0">
@@ -199,7 +205,7 @@ function PickerPanel({
           <div className="mr-auto min-w-0">
             <p
               aria-live="polite"
-              className="font-display font-extrabold text-ink text-xl uppercase leading-tight tracking-wide"
+              className="font-bold text-ink text-lg leading-tight"
             >
               {describeDraft(draft, range)}
             </p>
@@ -211,7 +217,7 @@ function PickerPanel({
             <button
               type="button"
               onClick={onCancel}
-              className={chipClassName(false)}
+              className={buttonClassName()}
             >
               Cancel
             </button>
@@ -220,7 +226,7 @@ function PickerPanel({
               disabled={!applied}
               aria-describedby={hintId}
               onClick={() => applied && onApply(applied)}
-              className={`${chipClassName(true)} px-6 disabled:bg-shale-800 disabled:text-ink-muted`}
+              className={buttonClassName("primary")}
             >
               Apply
             </button>

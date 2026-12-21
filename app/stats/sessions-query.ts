@@ -10,12 +10,7 @@ import { listKickoffs, listMatches, type MatchSummary } from "./matches";
 import type { UsualComparisonRow } from "./outcome-split";
 import { getSessionComparison } from "./outcome-split-query";
 import type { SessionStandouts } from "./session-standouts";
-import {
-  groupSessions,
-  pageSessions,
-  type SessionGroup,
-  sessionTopPerformer,
-} from "./sessions";
+import { groupSessions, pageSessions, type SessionGroup } from "./sessions";
 import {
   type LeaderboardRow,
   leaderboardRows,
@@ -32,12 +27,10 @@ export interface SessionSummary {
   end: Date;
   /** Every Match in the Session, whatever the filter. */
   matchCount: number;
-  /** The Matches the filter selects, newest first. */
+  /** The Matches the filter selects, in the order they were played. */
   matches: MatchSummary[];
   /** Over `matches`. */
   record: RecordSummary;
-  /** Over `matches`; null when no Squad Member played in them. */
-  topPerformer: LeaderboardRow | null;
 }
 
 export interface SessionPage {
@@ -58,7 +51,7 @@ export interface SessionPageOptions {
 /**
  * A page of Sessions, newest first, holding the Matches the filter selects.
  * Sessions are grouped over every shown Match first, so filtering only hides
- * Matches; a Session with none left is left out. Three queries.
+ * Matches; a Session with none left is left out. Two queries.
  */
 export async function listSessionPage(
   db: Db,
@@ -91,17 +84,6 @@ export async function listSessionPage(
   );
   const range = pages[page - 1];
   const onPage = range ? bySession.slice(...range) : [];
-  const pageMatches = onPage.flatMap(([, matches]) => matches);
-  const newest = pageMatches[0];
-  const oldest = pageMatches.at(-1);
-
-  const appearances =
-    newest && oldest
-      ? await squadAppearances(db, filter, {
-          playedBetween: { start: oldest.playedAt, end: newest.playedAt },
-        })
-      : [];
-  const appearancesByMatch = groupBy(appearances, (a) => a.matchId);
 
   return {
     sessions: onPage.map(([session, matches]) => ({
@@ -109,17 +91,8 @@ export async function listSessionPage(
       start: session.start,
       end: session.end,
       matchCount: session.matchIds.length,
-      matches,
+      matches: [...matches].reverse(),
       record: summariseRecord(matches),
-      topPerformer: sessionTopPerformer(
-        leaderboardRows(
-          matches
-            .flatMap((m) => appearancesByMatch.get(m.matchId) ?? [])
-            // Oldest first, as `leaderboardRows` expects.
-            .reverse(),
-          { includeFormer: true },
-        ),
-      ),
     })),
     pages: pages.length,
     total: shown.length,

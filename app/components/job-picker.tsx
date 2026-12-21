@@ -72,8 +72,8 @@ export function JobFilter({
       { preventScrollReset: true },
     );
   return (
-    <div className="mb-6 border-shale-700 border-t-2 bg-shale-900">
-      <ScrollRail className="px-3 py-3 sm:px-4">
+    <div className="mb-8">
+      <ScrollRail>
         <JobPicker
           jobs={jobs}
           value={value}

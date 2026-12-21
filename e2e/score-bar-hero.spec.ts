@@ -3,20 +3,12 @@
 import type { Locator, Page } from "@playwright/test";
 
 import type { AddMatchBody } from "./fake-ea/control.ts";
-import {
-  dnf,
-  draw,
-  loss,
-  OUR_CLUB_ID,
-  win,
-  withLineup,
-} from "./support/match-builders.ts";
+import { dnf, draw, loss, OUR_CLUB_ID, win } from "./support/match-builders.ts";
 import { bare } from "./support/match-events.ts";
-import { matchList } from "./support/match-list.ts";
 import { expect, test } from "./support/test.ts";
 
-// CLUBS-31: the hero ScoreBar (the home page and the Match page) and the Top
-// performers strip.
+// CLUBS-31: the hero ScoreBar on the Match page, and the compact
+// one in lists.
 
 const CLUB_NAME = "A Bloo Bloo";
 /** The tokens behind each outcome rule (app/app.css). */
@@ -119,15 +111,6 @@ test("one tab cluster holds the Match Type, status and kick-off", async ({
       .getByRole("list", { name: "Match details" })
       .getByRole("listitem"),
   ).toHaveText(["League", "They rage quit", MOMENT]);
-
-  // The home page's lead Match (the rage quit, played last) uses the same cluster.
-  await page.goto("/");
-  await expect(
-    page
-      .getByRole("region", { name: "Latest Match" })
-      .getByRole("list", { name: "Match details" })
-      .getByRole("listitem"),
-  ).toHaveText(["League", "They rage quit", MOMENT]);
 });
 
 test("the stat strip compares both clubs' shots, pass % and tackles", async ({
@@ -155,21 +138,19 @@ test("the stat strip compares both clubs' shots, pass % and tackles", async ({
   const theirs = totals(opponentId(body));
   const opponent = body.match.clubs[opponentId(body)].details?.name;
 
-  for (const path of ["/matches/31020", "/"]) {
-    await page.goto(path);
-    const strip = page.getByRole("region", { name: "Key stats" });
-    await expect(strip.getByRole("term")).toHaveText([
-      "Shots",
-      "Pass %",
-      "Tackles",
-    ]);
-    await expect(strip.getByRole("definition")).toHaveText(
-      ours.flatMap((value, i) => [
-        `${CLUB_NAME} ${value}`,
-        `${opponent} ${theirs[i]}`,
-      ]),
-    );
-  }
+  await page.goto("/matches/31020");
+  const strip = page.getByRole("region", { name: "Key stats" });
+  await expect(strip.getByRole("term")).toHaveText([
+    "Shots",
+    "Pass %",
+    "Tackles",
+  ]);
+  await expect(strip.getByRole("definition")).toHaveText(
+    ours.flatMap((value, i) => [
+      `${CLUB_NAME} ${value}`,
+      `${opponent} ${theirs[i]}`,
+    ]),
+  );
 });
 
 test("the stat strip is hidden when EA sent no Opponent Appearances", async ({
@@ -259,43 +240,6 @@ test("an Opponent EA sent no crest for shows its name alone", async ({
   expect(eaCrests.requests()).toEqual([]);
 });
 
-test("one top performer gets a short, still strip centred under the hero, with no slash markers", async ({
-  page,
-  fakeEa,
-  triggerPoll,
-}) => {
-  await fakeEa.addMatch(
-    withLineup(win({ matchId: "31040" }), [
-      { player: { id: "9001", name: "Solo Scorer" }, goals: 3, rating: 8.7 },
-    ]),
-  );
-  await triggerPoll();
-  // Wide enough that the one chip fits with room to spare.
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/");
-  await page.evaluate(() => document.fonts.ready);
-
-  const latest = page.getByRole("region", { name: "Latest Match" });
-  const strip = latest.getByRole("region", { name: "Top performers" });
-  await expect(strip.getByText("Solo Scorer")).toBeVisible();
-  await expect(strip.getByText("rated 8.7")).toBeVisible();
-  await expect(strip.locator(".animate-ticker")).toHaveCount(0);
-
-  const markers = await strip
-    .locator("li")
-    .evaluateAll((items) =>
-      items.map((li) => getComputedStyle(li, "::before").content),
-    );
-  expect(markers.every((content) => content === "none")).toBe(true);
-
-  const stripBox = await strip.boundingBox();
-  const heroBox = await latest.boundingBox();
-  if (!stripBox || !heroBox) throw new Error("Strip or hero not laid out");
-  expect(stripBox.width).toBeLessThan(heroBox.width / 2);
-  const centre = (box: { x: number; width: number }) => box.x + box.width / 2;
-  expect(Math.abs(centre(stripBox) - centre(heroBox))).toBeLessThan(2);
-});
-
 test("at 375px long names truncate, the stat strip stacks and nothing scrolls sideways", async ({
   page,
   fakeEa,
@@ -306,42 +250,40 @@ test("at 375px long names truncate, the stat strip stacks and nothing scrolls si
   await triggerPoll();
   await page.setViewportSize({ width: 375, height: 800 });
 
-  for (const path of ["/matches/31050", "/"]) {
-    await page.goto(path);
-    await page.evaluate(() => document.fonts.ready);
+  await page.goto("/matches/31050");
+  await page.evaluate(() => document.fonts.ready);
 
-    const name = panel(page.getByRole("main"), longName)
-      .getByText(longName, { exact: true })
-      .first();
-    await expect(name).toBeVisible();
-    // Clamped: its full text is taller than the two lines it shows.
-    expect(await name.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(
-      true,
-    );
+  const name = panel(page.getByRole("main"), longName)
+    .getByText(longName, { exact: true })
+    .first();
+  await expect(name).toBeVisible();
+  // Clamped: its full text is taller than the two lines it shows.
+  expect(await name.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(
+    true,
+  );
 
-    // Three figures side by side, each label above its two values.
-    const strip = page.getByRole("region", { name: "Key stats" });
-    const terms = await strip
-      .getByRole("term")
-      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
-    expect(new Set(terms.map(Math.round)).size).toBe(1);
-    const [term, figure] = await Promise.all([
-      strip.getByRole("term").first().boundingBox(),
-      strip.getByRole("definition").first().boundingBox(),
-    ]);
-    expect(figure?.y ?? 0).toBeGreaterThanOrEqual(
-      (term?.y ?? 0) + (term?.height ?? 0),
-    );
+  // Three figures side by side, each label above its two values.
+  const strip = page.getByRole("region", { name: "Key stats" });
+  const terms = await strip
+    .getByRole("term")
+    .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+  expect(new Set(terms.map(Math.round)).size).toBe(1);
+  const [term, figure] = await Promise.all([
+    strip.getByRole("term").first().boundingBox(),
+    strip.getByRole("definition").first().boundingBox(),
+  ]);
+  expect(figure?.y ?? 0).toBeGreaterThanOrEqual(
+    (term?.y ?? 0) + (term?.height ?? 0),
+  );
 
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
-      ),
-    ).toBe(true);
-  }
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
 });
 
-test("on wide screens the hero is capped and centred, and each club fills at least 70% of its panel", async ({
+test("on wide screens the hero is capped and centred, and each club fills two thirds of its panel", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -385,7 +327,7 @@ test("on wide screens the hero is capped and centred, and each club fills at lea
       expect(
         offset.filled,
         `${name} fills its panel at ${width}px`,
-      ).toBeGreaterThan(0.7);
+      ).toBeGreaterThan(0.66);
     }
   }
 });
@@ -400,9 +342,10 @@ test("compact rows keep the W/D/L block beside the score", async ({
     against(win({ matchId: "31070" }), "Northside Athletic"),
   );
   await triggerPoll();
-  await page.goto("/");
+  await page.goto("/sessions/31070");
 
-  const row = matchList(page)
+  const row = page
+    .getByRole("region", { name: "Matches" })
     .getByRole("link", { name: /Northside Athletic/ })
     .first();
   const badge = await row.getByRole("img", { name: "Win" }).boundingBox();

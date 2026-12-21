@@ -182,7 +182,7 @@ export default function Match({ loaderData }: Route.ComponentProps) {
           sides={totals}
           upset={winChance?.expectation}
         />
-        {headline && <MatchHeadline text={headline} size="hero" />}
+        {headline && <MatchHeadline text={headline} />}
         {winChance && <WinChanceNote winChance={winChance} />}
         {match.dnf && (
           <RageQuitNote
