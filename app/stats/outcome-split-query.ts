@@ -23,7 +23,7 @@ import {
   type MatchPerformance,
   type OutcomeSplit,
   outcomeSplit,
-  type PlayerSplitRow,
+  type PlayerSplits,
   playerSplits,
   type SplitMatch,
   type UsualComparisonRow,
@@ -41,7 +41,12 @@ import {
 } from "./squad";
 import { type LineupRecord, lineupRecords } from "./trends";
 
-export interface OutcomeSplitPage extends OutcomeSplit {
+/** The findings and what follows a result stay behind: only write-ups read those. */
+export interface OutcomeSplitPage
+  extends Pick<
+    OutcomeSplit,
+    "record" | "ready" | "performance" | "byStrength" | "byHumans"
+  > {
   /** Why we win and why we lose (CLUBS-95); empty until the split is `ready`. */
   drivers: ResultDrivers;
   /**
@@ -49,11 +54,10 @@ export interface OutcomeSplitPage extends OutcomeSplit {
    * every Job they did (CLUBS-107); null before any Match Events.
    */
   choices: ChoiceBreakdown | null;
-  players: PlayerSplitRow[];
+  /** Each Squad Member in each Job, and who has done one too few times to judge. */
+  players: PlayerSplits;
   /** Our record by the exact set of Squad Members playing (`lineupRecords`). */
   lineups: LineupRecord[];
-  /** One per Match, oldest first, matching `rollingWinPercentage`. */
-  playedAt: Date[];
 }
 
 /** Everything the Analysis page shows, over the Matches a filter selects. */
@@ -61,20 +65,23 @@ export async function getOutcomeSplit(
   db: Db,
   filter: StatsFilter,
 ): Promise<OutcomeSplitPage> {
-  const [{ summaries, squad, split, splitMatches, withEvents }, choices] =
+  const [{ squad, split, splitMatches, withEvents }, choices] =
     await Promise.all([
       splitData(db, filter, {}, true),
       clubChoiceCounts(db, filter),
     ]);
   return {
-    ...split,
+    record: split.record,
+    ready: split.ready,
+    performance: split.performance,
+    byStrength: split.byStrength,
+    byHumans: split.byHumans,
     drivers: split.ready
       ? resultDrivers(splitMatches, withEvents)
       : { win: [], lose: [] },
     choices: choiceBreakdown(choices.players, choices.opponents),
     players: playerSplits(squad),
     lineups: lineupRecords(squad),
-    playedAt: summaries.map((m) => m.playedAt),
   };
 }
 

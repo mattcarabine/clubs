@@ -16,7 +16,7 @@ type StatTileProps = {
   delta?: StatDelta;
   /** Recent values, oldest first, drawn as a sparkline. */
   trend?: readonly number[];
-  /** Highlight one tile per group, e.g. the Skill rating in the Season snapshot. */
+  /** Highlight one tile per group, e.g. Analysis's Skill rating. */
   featured?: boolean;
 };
 
@@ -69,10 +69,22 @@ export function StatTile({
   );
 }
 
-/** Responsive grid for StatTiles: two up on phones, up to four on desktop. */
-export function StatGrid({ children }: { children: ReactNode }) {
+const GRID_COLUMNS = {
+  // Three don't fill a phone's second row, so the last one spans it.
+  3: "[&>:last-child]:col-span-2 sm:grid-cols-3 sm:[&>:last-child]:col-span-1",
+  4: "lg:grid-cols-4",
+} as const;
+
+/** Responsive grid for StatTiles: two up on phones, then three or (by default) four. */
+export function StatGrid({
+  columns = 4,
+  children,
+}: {
+  columns?: keyof typeof GRID_COLUMNS;
+  children: ReactNode;
+}) {
   return (
-    <dl className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+    <dl className={`grid grid-cols-2 gap-2 sm:gap-3 ${GRID_COLUMNS[columns]}`}>
       {children}
     </dl>
   );

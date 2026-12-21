@@ -1,90 +1,12 @@
 /**
- * Team trends (CLUBS-13): pure roll-ups of Matches and Appearances into the
- * series the Trends page charts. Day and kick-off buckets are Europe/London
- * wall-clock time, so a Match at 20:00 lands in the 20:00 bucket either side
- * of a BST change.
+ * Line-up records and the Skill Rating history (CLUBS-13): pure roll-ups the
+ * Analysis page shows.
  */
-import type { Outcome } from "~/lib/domain";
-import { londonParts, WEEKDAYS } from "~/lib/london-time";
-
-import { rollingAverage } from "./formulas";
 import { type SnapshotPoint, snapshotNumber } from "./snapshots";
 import { groupBy, type RecordInput, summariseRecord } from "./summaries";
 
-/** The Match fields the trends need, oldest first. */
-export interface TrendMatch extends RecordInput {
-  playedAt: Date;
-}
-
-/** Running totals after each Match, for the results timeline. */
-export interface ResultsTimeline {
-  outcomes: Outcome[];
-  goalDifference: number[];
-  /** Goals per Match averaged over the last `ROLLING_WINDOW` Matches. */
-  rollingGoalsFor: (number | null)[];
-  rollingGoalsAgainst: (number | null)[];
-}
-
-export function resultsTimeline(
-  matches: readonly TrendMatch[],
-): ResultsTimeline {
-  return {
-    outcomes: matches.map((m) => m.outcome),
-    goalDifference: cumulativeGoalDifference(matches),
-    rollingGoalsFor: rollingAverage(matches.map((m) => m.goalsFor)),
-    rollingGoalsAgainst: rollingAverage(matches.map((m) => m.goalsAgainst)),
-  };
-}
-
-/** Running goal difference after each Match (oldest first). */
-export function cumulativeGoalDifference(
-  matches: readonly Pick<RecordInput, "goalsFor" | "goalsAgainst">[],
-): number[] {
-  let total = 0;
-  return matches.map((m) => {
-    total += m.goalsFor - m.goalsAgainst;
-    return total;
-  });
-}
-
-/** Our Club's record in one day-of-week or kick-off-hour bucket. */
-export interface SplitBucket {
-  /** "Tue" or "20:00". */
-  label: string;
-  played: number;
-  wins: number;
-  /** 0 to 100. */
-  winPercentage: number;
-}
-
-/** Win % by London day of the week, Monday first, skipping days with no Matches. */
-export function splitByWeekday(matches: readonly TrendMatch[]): SplitBucket[] {
-  const byDay = groupBy(matches, (m) => londonParts(m.playedAt).weekday);
-  return WEEKDAYS.flatMap((day) => {
-    const bucket = byDay.get(day);
-    return bucket ? [toBucket(day, bucket)] : [];
-  });
-}
-
-/** Win % by London kick-off hour ("20:00" covers 20:00 to 20:59), earliest first. */
-export function splitByKickoffHour(
-  matches: readonly TrendMatch[],
-): SplitBucket[] {
-  const byHour = groupBy(matches, (m) => londonParts(m.playedAt).hour);
-  return [...byHour.entries()]
-    .sort(([a], [b]) => a - b)
-    .map(([hour, bucket]) =>
-      toBucket(`${String(hour).padStart(2, "0")}:00`, bucket),
-    );
-}
-
-function toBucket(label: string, matches: readonly TrendMatch[]): SplitBucket {
-  const { played, wins, winPercentage } = summariseRecord(matches);
-  return { label, played, wins, winPercentage: winPercentage ?? 0 };
-}
-
 /** The fields of an Appearance for Our Club that line-ups need. */
-export interface LineupAppearance extends TrendMatch {
+export interface LineupAppearance extends RecordInput {
   matchId: string;
   playerId: string;
   name: string;

@@ -13,8 +13,6 @@ import {
   EmptyState,
   FormBadge,
   FormGuide,
-  GapBandChart,
-  GapBandLegend,
   HeadToHeadBar,
   JobPicker,
   LastUpdatedBadge,
@@ -44,7 +42,6 @@ import {
   Ticker,
   TopPerformersStrip,
   useColumnLayout,
-  WinRateCompareChart,
   YardstickList,
 } from "~/components";
 import { crestUrl } from "~/ea/crest";
@@ -62,7 +59,6 @@ import type { LeaderBoard } from "~/stats/club-leaders";
 import { type DateRange, dateRangeLabel } from "~/stats/filter";
 import type { MilestoneEntry } from "~/stats/milestones-query";
 import type { TopPerformer } from "~/stats/top-performers";
-import type { GapBand } from "~/stats/win-chance";
 import type { Route } from "./+types/styleguide";
 
 export function meta({ location }: Route.MetaArgs) {
@@ -91,54 +87,6 @@ const CHOICE_MIXES = [
   });
   return mix ? [mix] : [];
 });
-
-const GAP_BANDS: GapBand[] = [
-  {
-    from: null,
-    to: -300,
-    played: 4,
-    wins: 0,
-    draws: 1,
-    losses: 3,
-    expectedWins: 0.3,
-  },
-  {
-    from: -200,
-    to: -100,
-    played: 5,
-    wins: 2,
-    draws: 1,
-    losses: 2,
-    expectedWins: 1.2,
-  },
-  {
-    from: 0,
-    to: 100,
-    played: 9,
-    wins: 4,
-    draws: 3,
-    losses: 2,
-    expectedWins: 5.1,
-  },
-  {
-    from: 100,
-    to: 200,
-    played: 6,
-    wins: 5,
-    draws: 0,
-    losses: 1,
-    expectedWins: 4.3,
-  },
-  {
-    from: 300,
-    to: null,
-    played: 2,
-    wins: 2,
-    draws: 0,
-    losses: 0,
-    expectedWins: 1.9,
-  },
-];
 
 const DIVISION_LEVELS = ["Division 5", "Division 4", "Division 3"];
 const DIVISION_STEPS: StepChartPoint[] = [
@@ -933,53 +881,6 @@ export default function Styleguide() {
               series={GOAL_SERIES}
             />
           </ChartFrame>
-          <ChartFrame
-            title="Win % by day, compared"
-            subtitle="Last 7 days against the 7 days before"
-            legend={
-              <ChartLegend
-                mark="box"
-                entries={[
-                  { id: "current", label: "Last 7 days" },
-                  { id: "previous", label: "7 days before" },
-                ]}
-              />
-            }
-          >
-            <WinRateCompareChart
-              label="Win % by day of the week, compared"
-              sides={{ current: "Last 7 days", previous: "7 days before" }}
-              buckets={[
-                {
-                  label: "Tue",
-                  current: {
-                    label: "Tue",
-                    played: 12,
-                    wins: 8,
-                    winPercentage: 67,
-                  },
-                  previous: {
-                    label: "Tue",
-                    played: 10,
-                    wins: 4,
-                    winPercentage: 40,
-                  },
-                  smallSample: false,
-                },
-                {
-                  label: "Sat",
-                  current: {
-                    label: "Sat",
-                    played: 3,
-                    wins: 1,
-                    winPercentage: 33,
-                  },
-                  previous: null,
-                  smallSample: true,
-                },
-              ]}
-            />
-          </ChartFrame>
           <ChartFrame title="Top scorers" subtitle="This Season">
             <BarChart
               label="Goals by Squad Member"
@@ -999,16 +900,6 @@ export default function Styleguide() {
               label="Goals and assists by Appearance"
               labels={APPEARANCE_DATES}
               series={CONTRIBUTION_SERIES}
-            />
-          </ChartFrame>
-          <ChartFrame
-            title="Results by rating gap"
-            subtitle="Wins, draws and defeats by Skill Rating gap, against the Win % expected"
-            legend={<GapBandLegend />}
-          >
-            <GapBandChart
-              label="Results by Skill Rating gap"
-              bands={GAP_BANDS}
             />
           </ChartFrame>
           <ChartFrame title="Our division" subtitle="Each move up and down">

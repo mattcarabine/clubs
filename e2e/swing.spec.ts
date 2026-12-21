@@ -10,6 +10,7 @@ import {
   win,
   withLineup,
 } from "./support/match-builders.ts";
+import { daysAgo, record } from "./support/record.ts";
 import { expect, test } from "./support/test.ts";
 
 // CLUBS-70: Swing, our Win % when a Squad Member rates above their own
@@ -25,7 +26,7 @@ test.beforeEach(async ({ fakeEa }) => {
 });
 
 /**
- * Four Wins and four defeats. Alpha rates 8 in the Wins and 6 in the
+ * Six Wins and six defeats. Alpha rates 8 in the Wins and 6 in the
  * defeats; Bravo rates 7.5 or 6.5 whatever the result. Then a Match we rage
  * quit, which must change nothing.
  */
@@ -34,11 +35,11 @@ async function recordDeciderAndPadder(
   triggerPoll: () => Promise<void>,
 ) {
   const matches: { build: (playedAt: Date) => AddMatchBody; lineup: Lineup }[] =
-    [true, false, true, false, true, false, true, false].map((won, i) => ({
+    Array.from({ length: 12 }, (_, i) => i % 2 === 0).map((won, i) => ({
       build: (playedAt) => (won ? win({ playedAt }) : loss({ playedAt })),
       lineup: [
         { player: ALPHA, rating: won ? 8 : 6 },
-        { player: BRAVO, rating: i < 4 ? 7.5 : 6.5 },
+        { player: BRAVO, rating: i < 6 ? 7.5 : 6.5 },
       ],
     }));
   matches.push({
@@ -109,13 +110,15 @@ test("a Squad Member with too few Matches on one side has no Swing", async ({
   triggerPoll,
 }) => {
   // Below their average only once, in one of three defeats.
-  const ratings = [8, 8, 8, 8, 8, 6];
-  for (const [i, rating] of ratings.entries()) {
-    const playedAt = new Date(Date.now() - (ratings.length - i) * 60_000);
-    const build = i < 3 ? win({ playedAt }) : loss({ playedAt });
-    await fakeEa.addMatch(withLineup(build, [{ player: ALPHA, rating }]));
-  }
-  await triggerPoll();
+  await record(
+    fakeEa,
+    triggerPoll,
+    [8, 8, 8, 8, 8, 8, 8, 8, 8, 6].map((rating, i) =>
+      withLineup((i < 7 ? win : loss)(daysAgo(10 - i)), [
+        { player: ALPHA, rating },
+      ]),
+    ),
+  );
   await page.goto("/analysis");
   const alpha = playerRow(page, ALPHA.name).getByRole("cell");
   await expect(alpha.nth(0)).toHaveText("–");

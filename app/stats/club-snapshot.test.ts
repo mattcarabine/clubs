@@ -11,25 +11,20 @@ describe("summariseClubSnapshots", () => {
     expect(summariseClubSnapshots([])).toBeNull();
   });
 
-  it("reads the latest record and streaks", () => {
+  it("reads the latest record and skill rating", () => {
     const summary = summariseClubSnapshots([
-      point(0, { wins: 1, ties: 0, losses: 0, wstreak: 1 }),
+      point(0, { wins: 1, ties: 0, losses: 0 }),
       point(5, {
         wins: 55,
         ties: 18,
         losses: 39,
-        wstreak: 2,
-        unbeatenstreak: 3,
         skillRating: 1632,
       }),
     ]);
     expect(summary).toMatchObject({
-      takenAt: new Date(Date.UTC(2026, 9, 17, 12, 5)),
       wins: 55,
       draws: 18,
       losses: 39,
-      winStreak: 2,
-      unbeatenStreak: 3,
       skillRating: 1632,
     });
   });
@@ -41,7 +36,6 @@ describe("summariseClubSnapshots", () => {
       point(10, { skillRating: 1620, wins: 3 }),
       point(15, { skillRating: 1608 }),
     ]);
-    expect(summary?.skillRatingTrend).toEqual([1600, 1620, 1608]);
     expect(summary?.skillRatingChange).toBe(-12);
   });
 
@@ -50,9 +44,7 @@ describe("summariseClubSnapshots", () => {
     expect(summary).toMatchObject({
       skillRating: null,
       skillRatingChange: null,
-      skillRatingTrend: [],
       wins: null,
-      winStreak: null,
     });
   });
 });

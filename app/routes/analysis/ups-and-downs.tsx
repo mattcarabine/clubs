@@ -1,7 +1,8 @@
 /**
- * Analysis's "Over time" (ADR 0008, from Trends): the Division EA has had us
- * in (CLUBS-108) and its Skill Rating, each time they changed. Both are EA's
- * own numbers, so they ignore the filters. `toDivisionSteps` runs in the
+ * Analysis's "Ups and downs" (CLUBS-110), which leads the page: where EA has
+ * us now, then its Skill Rating (CLUBS-59) and Division (CLUBS-108) each time
+ * they changed. All of it is EA's own numbers and includes Matches from before
+ * tracking began, so it ignores the filters. `toDivisionSteps` runs in the
  * loader, so dates are formatted once, in London time, on the server.
  */
 import {
@@ -10,17 +11,25 @@ import {
   LineChart,
   LondonTime,
   SectionHeading,
+  type StatDelta,
+  StatGrid,
+  StatTile,
   StepChart,
   type StepChartPoint,
   type StepMarker,
 } from "~/components";
 import { formatLondonShortDate } from "~/lib/london-time";
-import { formatCount, formatSigned } from "~/lib/number-format";
-import type { UnlistedDay } from "~/stats";
+import {
+  formatCount,
+  formatOptional,
+  formatSigned,
+  NO_VALUE,
+} from "~/lib/number-format";
+import type { ClubSnapshotSummary, UnlistedDay } from "~/stats";
 import type { DivisionMove, DivisionStep } from "~/stats/division-history";
 import { type DivisionNumber, divisionName } from "~/stats/divisions";
 
-export interface SkillRatingView {
+interface SkillRatingView {
   labels: string[];
   values: number[];
   /** Matches EA counted but never listed (CLUBS-90), by London day, oldest first. */
@@ -57,24 +66,78 @@ export function toDivisionSteps(
   });
 }
 
-export function OverTimeSection({
+export function UpsAndDownsSection({
+  club,
+  division,
   divisionSteps,
   skillRating,
 }: {
+  /** EA's club totals; null before the first Poll that has them. */
+  club: ClubSnapshotSummary | null;
+  /** Null until EA's season leaderboard says. */
+  division: DivisionNumber | null;
   divisionSteps: StepChartPoint[];
   skillRating: SkillRatingView;
 }) {
+  // One reading draws no line, and its number is in the tiles already.
+  const divisionMoved = divisionSteps.length > 1;
+  const sideBySide = divisionMoved && skillRating.values.length > 1;
   return (
-    <section aria-label="Over time" className="flex flex-col gap-6">
+    <section aria-label="Ups and downs" className="mb-8 flex flex-col gap-3">
       <SectionHeading
-        title="Over time"
-        subtitle="Our ups and downs, in EA's own numbers. The filters don't change these."
+        title="Ups and downs"
+        subtitle="Where we are now and how we got here, in EA's own numbers. The filters don't change these."
       />
-      {/* One reading draws no line, and the Season snapshot names it already. */}
-      {divisionSteps.length > 1 && <DivisionChart steps={divisionSteps} />}
-      <SkillRatingSection skillRating={skillRating} />
+      {club && <CurrentNumbers club={club} division={division} />}
+      <div className={`grid gap-3 ${sideBySide ? "lg:grid-cols-2" : ""}`}>
+        <SkillRatingSection skillRating={skillRating} />
+        {divisionMoved && <DivisionChart steps={divisionSteps} />}
+      </div>
     </section>
   );
+}
+
+function CurrentNumbers({
+  club,
+  division,
+}: {
+  club: ClubSnapshotSummary;
+  division: DivisionNumber | null;
+}) {
+  return (
+    <StatGrid columns={3}>
+      <StatTile
+        label="Skill rating"
+        value={formatOptional(club.skillRating)}
+        featured
+        delta={skillRatingDelta(club.skillRatingChange)}
+      />
+      <StatTile
+        label="Now in"
+        value={
+          // Smaller on phones, so "Division 4" stays on one line.
+          <span className="whitespace-nowrap text-4xl sm:text-5xl">
+            {division ? divisionName(division) : NO_VALUE}
+          </span>
+        }
+      />
+      <StatTile
+        label="Won, drawn, lost"
+        value={[club.wins, club.draws, club.losses]
+          .map(formatOptional)
+          .join("-")}
+      />
+    </StatGrid>
+  );
+}
+
+/** The skill rating's last move, or nothing when it has not moved. */
+function skillRatingDelta(change: number | null): StatDelta | undefined {
+  if (change === null || change === 0) return undefined;
+  return {
+    text: `${formatSigned(change)} since last change`,
+    tone: change > 0 ? "positive" : "negative",
+  };
 }
 
 function DivisionChart({ steps }: { steps: StepChartPoint[] }) {
@@ -103,7 +166,7 @@ function SkillRatingSection({ skillRating }: { skillRating: SkillRatingView }) {
         />
       ) : (
         <ChartFrame
-          title={`Skill rating now ${skillRating.values.at(-1)}`}
+          title="Skill rating"
           subtitle={skillRatingChange(skillRating.values)}
         >
           {skillRating.values.length > 1 ? (

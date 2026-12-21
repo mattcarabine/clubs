@@ -137,24 +137,6 @@ export function minutesPlayed(secondsPlayed: number): number {
   return Math.floor(secondsPlayed / 60);
 }
 
-/** The window for the rolling Win % line on the Analysis page. */
-export const ROLLING_WIN_WINDOW = 10;
-
-/**
- * Win % over the last `window` Matches at each point of a run of Outcomes
- * (oldest first). Early points cover what is available, so the line starts
- * at the first Match.
- */
-export function rollingWinPercentage(
-  outcomes: readonly Outcome[],
-  window = ROLLING_WIN_WINDOW,
-): number[] {
-  return rollingAverage(
-    outcomes.map((o) => (o === "W" ? 100 : 0)),
-    window,
-  ).map((value) => value ?? 0);
-}
-
 /** One per-Match value and how much it counts, e.g. a per-90 weighted by how long the Match ran. */
 export interface WeightedValue {
   value: number;

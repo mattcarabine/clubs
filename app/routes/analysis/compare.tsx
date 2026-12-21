@@ -1,20 +1,17 @@
 /**
  * "Compare to" on Analysis (CLUBS-60): the control that writes `?vs=`, and
  * the comparison it turns on: the headline figures for both periods with
- * their changes in words, and Win % by kick-off and by day side by side.
+ * their changes in words.
  */
 import { useSearchParams } from "react-router";
 
 import {
   ChangeArrow,
-  ChartFrame,
-  ChartLegend,
   Chip,
   ChipGroup,
   EmptyState,
   ScrollRail,
   SectionHeading,
-  WinRateCompareChart,
 } from "~/components";
 import {
   formatCount,
@@ -63,7 +60,6 @@ export function ComparisonSection({
   comparison: PeriodComparisonView;
 }) {
   const { currentLabel, previousLabel, previousPlayed, figures } = comparison;
-  const sides = { current: currentLabel, previous: previousLabel };
   return (
     <section aria-label="Comparison" className="flex flex-col gap-4">
       <SectionHeading
@@ -76,45 +72,11 @@ export function ComparisonSection({
           description="There is nothing to compare with yet. Pick another period, or check back once there are matches in it."
         />
       ) : (
-        <>
-          <dl className="grid grid-cols-2 gap-1.5 sm:gap-3 lg:grid-cols-4">
-            {figures.map((figure) => (
-              <FigureTile key={figure.id} figure={figure} />
-            ))}
-          </dl>
-          <div className="grid gap-4 lg:grid-cols-2 lg:gap-x-6">
-            {(
-              [
-                [
-                  "By time of night",
-                  "Win % by time of night",
-                  comparison.byKickoff,
-                ],
-                ["By day", "Win % by day of the week", comparison.byDay],
-              ] as const
-            ).map(([title, label, buckets]) => (
-              <ChartFrame
-                key={title}
-                title={title}
-                legend={
-                  <ChartLegend
-                    mark="box"
-                    entries={[
-                      { id: "current", label: currentLabel },
-                      { id: "previous", label: previousLabel },
-                    ]}
-                  />
-                }
-              >
-                <WinRateCompareChart
-                  label={`${label}, compared`}
-                  buckets={buckets}
-                  sides={sides}
-                />
-              </ChartFrame>
-            ))}
-          </div>
-        </>
+        <dl className="grid grid-cols-2 gap-1.5 sm:gap-3 lg:grid-cols-4">
+          {figures.map((figure) => (
+            <FigureTile key={figure.id} figure={figure} />
+          ))}
+        </dl>
       )}
     </section>
   );

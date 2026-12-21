@@ -20,9 +20,9 @@ import {
   MatchScoreBar,
   PageHeader,
   PERFORMER_COLUMNS,
+  RecordStrip,
   RouteError,
   SectionHeading,
-  SessionRecord,
 } from "~/components";
 import { getDb } from "~/db/client";
 import { formatLondonTimeSpan } from "~/lib/london-time";
@@ -102,7 +102,7 @@ export default function Session({ loaderData }: Route.ComponentProps) {
         aria-label="Record"
         className="mb-8 flex flex-col gap-3 border-sound-700 border-t-2 bg-shale-900 p-4"
       >
-        <SessionRecord record={record} />
+        <RecordStrip record={record} />
         <FormGuide results={outcomes} size="md" />
       </section>
 

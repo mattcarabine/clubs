@@ -1,5 +1,5 @@
 import { formatPercentage } from "~/lib/number-format";
-import type { SplitBucket } from "~/stats/trends";
+import type { SplitBucket } from "~/stats/outcome-split";
 
 import { BarChart } from "./bar-chart";
 
@@ -10,8 +10,8 @@ type WinRateBarChartProps = {
 };
 
 /**
- * Win % by bucket (a weekday, a kick-off time, a Session place) on a fixed
- * 0 to 100 scale, with each bucket's Matches played in brackets.
+ * Win % by bucket (e.g. how strong the Opponent was) on a fixed 0 to 100
+ * scale, with each bucket's Matches played in brackets.
  */
 export function WinRateBarChart({ label, buckets }: WinRateBarChartProps) {
   return (

@@ -3,16 +3,23 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
+import type { Page } from "@playwright/test";
+
 import type { AddMatchBody } from "./fake-ea/control.ts";
 import { leaderboardWithGamesPlayed } from "./support/leaderboard.ts";
 import { draw, loss, OUR_CLUB_ID, win } from "./support/match-builders.ts";
 import { expect, test } from "./support/test.ts";
 
-// CLUBS-13: the Trends charts, now on /analysis (CLUBS-59). Each test serves only the Matches it adds, so the
+// CLUBS-13: what is left of the Trends charts, on /analysis (CLUBS-59):
+// line-ups, and EA's Skill Rating and Division under "Ups and downs". Each test serves only the Matches it adds, so the
 // recorded fixtures never leak into the buckets being checked.
 test.beforeEach(async ({ fakeEa }) => {
   await fakeEa.setPayload("clubs/matches", [], "leagueMatch");
 });
+
+function upsAndDowns(page: Page) {
+  return page.getByRole("region", { name: "Ups and downs" });
+}
 
 test("shows a line-up of 4 Squad Members who played 3 Matches together, with its W/D/L", async ({
   page,
@@ -60,7 +67,7 @@ test("with one skill rating reading there is no chart yet", async ({
 
   await page.goto("/analysis");
   const section = page.getByRole("region", { name: "Skill rating" });
-  await expect(section.getByText("Now 1632")).toBeVisible();
+  await expect(upsAndDowns(page)).toContainText("1632");
   await expect(
     section.getByText("The line starts once EA's rating changes."),
   ).toBeVisible();
@@ -80,7 +87,7 @@ test("charts both club Snapshots' skill ratings", async ({
   await page.goto("/analysis");
 
   const section = page.getByRole("region", { name: "Skill rating" });
-  await expect(section.getByText("Now 1632")).toBeVisible();
+  await expect(upsAndDowns(page)).toContainText("+32 since last change");
   await expect(
     section
       .getByRole("table", { name: "Skill rating over time" })
@@ -97,7 +104,7 @@ test("says when EA counted a match it never listed", async ({
   await triggerPoll();
   await page.goto("/analysis");
   const section = page.getByRole("region", { name: "Skill rating" });
-  await expect(section.getByText("Now 1600")).toBeVisible();
+  await expect(section).toBeVisible();
   await expect(section.getByText(/never listed/)).toHaveCount(0);
 
   // EA counts a game and moves the rating, but lists no Match for it.
@@ -105,7 +112,6 @@ test("says when EA counted a match it never listed", async ({
   await triggerPoll();
 
   await page.goto("/analysis");
-  await expect(section.getByText("Now 1627")).toBeVisible();
   await expect(
     section.getByText(
       /^EA counted 1 match it never listed, so it is missing from this site: 1 on \w{3} \d{1,2} \w{3} \(rating \+27\)\.$/,
@@ -113,57 +119,10 @@ test("says when EA counted a match it never listed", async ({
   ).toBeVisible();
 });
 
-test("respects the FilterBar's Match Types", async ({
-  page,
-  fakeEa,
-  triggerPoll,
-}) => {
-  await fakeEa.addMatch(win());
-  await fakeEa.addMatch(
-    loss({ matchType: "playoffMatch", goalsFor: 0, goalsAgainst: 4 }),
-  );
-  await triggerPoll();
-
-  const results = page.getByRole("region", { name: "Results" });
-  await page.goto("/analysis");
-  await expect(
-    results.getByText("2 matches: 1 won, 0 drawn, 1 lost."),
-  ).toBeVisible();
-
-  await page.goto("/analysis?types=league");
-  await expect(
-    results.getByText("1 Match: 1 won, 0 drawn, 0 lost."),
-  ).toBeVisible();
-});
-
 test("says what will fill the page before any Matches", async ({ page }) => {
   await page.goto("/analysis");
   await expect(page.getByText("Not enough matches yet")).toBeVisible();
   await expect(page.getByText("No skill rating yet")).toBeVisible();
-});
-
-test("charts no points total; the other Results charts stay", async ({
-  page,
-  fakeEa,
-  triggerPoll,
-}) => {
-  await fakeEa.addMatch(win());
-  await fakeEa.addMatch(loss());
-  await triggerPoll();
-  await page.goto("/analysis");
-
-  const results = page.getByRole("region", { name: "Results" });
-  await expect(results.getByText("Run of results")).toBeVisible();
-  await expect(
-    results.getByRole("slider", { name: "Cumulative goal difference" }),
-  ).toBeVisible();
-  await expect(page.getByText(/Cumulative points/)).toHaveCount(0);
-  await expect(
-    page.getByRole("slider", { name: "Cumulative points" }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("slider", { name: /Goals per match/ }),
-  ).toBeVisible();
 });
 
 test("has no horizontal page scroll, down to a 375px phone", async ({
@@ -206,30 +165,7 @@ test("has no horizontal page scroll, down to a 375px phone", async ({
   }
 });
 
-test("with too few Matches for the Outcome Split, the Win % charts by kick-off and day still show", async ({
-  page,
-  fakeEa,
-  triggerPoll,
-}) => {
-  await fakeEa.addMatch(win({ playedAt: new Date("2025-10-21T19:00:00Z") })); // Tue 20:00 BST
-  await fakeEa.addMatch(loss({ playedAt: new Date("2025-10-28T22:30:00Z") })); // Tue 22:30 GMT
-  await triggerPoll();
-  await page.goto("/analysis");
-
-  await expect(page.getByText("Not enough matches yet")).toBeVisible();
-  const circumstances = page.getByRole("region", { name: "Circumstances" });
-  await expect(
-    circumstances.getByRole("list", { name: "Win % by day of the week" }),
-  ).toHaveText(/Tue \(2\)\s*50%/);
-  await expect(
-    page.getByRole("list", { name: "Win % by time of night" }),
-  ).toHaveCount(1);
-  await expect(
-    page.getByRole("region", { name: "Squad Members", exact: true }),
-  ).toHaveCount(0);
-});
-
-test("Over time ignores the filters and says so", async ({
+test("the Skill Rating line ignores the filters and says so", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -242,10 +178,11 @@ test("Over time ignores the filters and says so", async ({
 
   for (const path of ["/analysis", "/analysis?range=7d&types=playoff"]) {
     await page.goto(path);
-    const overTime = page.getByRole("region", { name: "Over time" });
-    await expect(overTime).toContainText("The filters don't change these");
+    await expect(upsAndDowns(page)).toContainText(
+      "The filters don't change these",
+    );
     await expect(
-      overTime
+      upsAndDowns(page)
         .getByRole("table", { name: "Skill rating over time" })
         .getByRole("cell"),
     ).toHaveText(["1600", "1632"]);
@@ -274,10 +211,12 @@ test("the division chart shows each move, from EA's own numbers", async ({
   };
   const chart = page.getByRole("table", { name: "Division over time" });
 
-  // One reading is no history: the Season snapshot names the Division.
+  // One reading is no history: its tile names the Division.
   await poll(5, 5, 0);
   await page.goto("/analysis");
-  await expect(page.getByRole("region", { name: "Over time" })).toBeVisible();
+  await expect(
+    upsAndDowns(page).getByText("Division 4", { exact: true }),
+  ).toBeVisible();
   await expect(chart).toHaveCount(0);
 
   await poll(12, 4, 0);
@@ -305,9 +244,7 @@ test("the division chart shows each move, from EA's own numbers", async ({
     ]);
   }
   await expect(
-    page
-      .getByRole("region", { name: "Season snapshot" })
-      .getByText("Division 5", { exact: true }),
+    upsAndDowns(page).locator("dl").getByText("Division 5", { exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("main")).not.toContainText(/campaign/i);
 });
@@ -326,7 +263,7 @@ test("/trends redirects to Analysis, keeping the filter", async ({ page }) => {
   await page.goto("/trends?types=league");
   await expect(page).toHaveURL(/\/analysis\?types=league$/);
   await expect(page.locator("h1")).toHaveText("Analysis");
-  await expect(page.getByRole("region", { name: "Over time" })).toBeVisible();
+  await expect(upsAndDowns(page)).toBeVisible();
 });
 
 /** The recorded `clubs/overallStats` payload with a different skill rating. */

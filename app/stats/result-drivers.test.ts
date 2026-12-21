@@ -46,8 +46,11 @@ function match(
   };
 }
 
-/** Shots that vary a little, so the stat has a spread to measure against. */
+/** Three shot counts that vary a little, so the stat has a spread to measure against. */
 const around = (shots: number) => [shots - 1, shots, shots + 1];
+
+/** The same over 12 Matches, enough a side for a Squad Member to be named. */
+const often = (shots: number) => [1, 2, 3, 4].flatMap(() => around(shots));
 
 function appearance(
   playerId: string,
@@ -130,11 +133,11 @@ describe("resultDrivers", () => {
     ];
     const apps = [
       // Steady either way.
-      ...around(3).map((shots) => appearance("1", "W", shots)),
-      ...around(3).map((shots) => appearance("1", "L", shots)),
+      ...often(3).map((shots) => appearance("1", "W", shots)),
+      ...often(3).map((shots) => appearance("1", "L", shots)),
       // All the difference is theirs.
-      ...around(9).map((shots) => appearance("2", "W", shots)),
-      ...around(3).map((shots) => appearance("2", "L", shots)),
+      ...often(9).map((shots) => appearance("2", "W", shots)),
+      ...often(3).map((shots) => appearance("2", "L", shots)),
     ];
     const shots = resultDrivers(matches, apps).win.find(
       (d) => d.id === "ours-shots",
@@ -148,6 +151,24 @@ describe("resultDrivers", () => {
     });
   });
 
+  it("never names someone on a small sample (CLUBS-110)", () => {
+    const matches = [
+      ...around(12).map((shots) => match("W", { shots })),
+      ...around(6).map((shots) => match("L", { shots })),
+    ];
+    const apps = [
+      // The biggest split by far, but from only 3 defeats.
+      ...often(12).map((shots) => appearance("1", "W", shots)),
+      ...around(2).map((shots) => appearance("1", "L", shots)),
+      ...often(9).map((shots) => appearance("2", "W", shots)),
+      ...often(7).map((shots) => appearance("2", "L", shots)),
+    ];
+    const shots = resultDrivers(matches, apps).win.find(
+      (d) => d.id === "ours-shots",
+    );
+    expect(shots?.player?.playerId).toBe("2");
+  });
+
   it("never names someone for changing Job (CLUBS-107)", () => {
     const matches = [
       ...around(12).map((shots) => match("W", { shots })),
@@ -156,10 +177,10 @@ describe("resultDrivers", () => {
     // 9 shots up front in Wins and 3 in defence in defeats is where they
     // played, not how. With no Job at all there is nothing to go by.
     const moved = [
-      ...around(9).map((shots) => appearance("1", "W", shots)),
-      ...around(3).map((shots) => appearance("1", "L", shots, "defence")),
-      ...around(9).map((shots) => appearance("2", "W", shots, null)),
-      ...around(3).map((shots) => appearance("2", "L", shots, null)),
+      ...often(9).map((shots) => appearance("1", "W", shots)),
+      ...often(3).map((shots) => appearance("1", "L", shots, "defence")),
+      ...often(9).map((shots) => appearance("2", "W", shots, null)),
+      ...often(3).map((shots) => appearance("2", "L", shots, null)),
     ];
     const shots = resultDrivers(matches, moved).win.find(
       (d) => d.id === "ours-shots",

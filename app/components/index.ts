@@ -17,7 +17,6 @@ export {
   ChoiceBars,
   ChoiceLegend,
 } from "./charts/choice-bars";
-export { GapBandChart, GapBandLegend } from "./charts/gap-band-chart";
 export { LineChart, type LineSeries } from "./charts/line-chart";
 export { MixBar } from "./charts/mix-bar";
 export { Sparkline } from "./charts/sparkline";
@@ -31,7 +30,6 @@ export {
   type StepMarker,
 } from "./charts/step-chart";
 export { WinRateBarChart } from "./charts/win-rate-bar-chart";
-export { WinRateCompareChart } from "./charts/win-rate-compare-chart";
 export { Chip, ChipGroup, chipClassName } from "./chip";
 export { ClubLeaders } from "./club-leaders";
 export { ClubRecords } from "./club-records";
@@ -79,6 +77,7 @@ export {
   usePopover,
 } from "./popover";
 export { RageQuitBadge } from "./rage-quit-badge";
+export { RecordStrip } from "./record-strip";
 export { BackLink, isNotFound, RouteError } from "./route-error";
 export {
   LINKED_ROW,
@@ -93,7 +92,7 @@ export {
   type ScoreBarStat,
 } from "./score-bar";
 export { ScrollRail } from "./scroll-rail";
-export { SessionHeader, SessionRecord } from "./session-header";
+export { SessionHeader } from "./session-header";
 export { LoadingState, Skeleton } from "./skeleton";
 export { type StatDelta, StatGrid, StatTile } from "./stat-tile";
 export { EstimateTag, SmallSampleTag, Tag } from "./tag";

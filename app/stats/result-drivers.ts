@@ -7,7 +7,6 @@
  * pattern in the Matches so far, not proof: the page says so. Pure.
  */
 import type { Job } from "~/lib/domain";
-import { isFormerSquadMember } from "~/roster";
 
 import { ballLost, ballWon, eventCounts } from "./event-stats";
 import { effectSize, type WeightedValue, weightedMean } from "./formulas";
@@ -57,10 +56,8 @@ export interface DriverPlayer {
   playerId: string;
   job: Job;
   name: string;
-  former: boolean;
   wins: string;
   dropped: string;
-  smallSample: boolean;
 }
 
 /** One reason we win, or one reason we lose. */
@@ -174,7 +171,9 @@ interface PlayerMatch {
 
 /**
  * The Squad Member and Job whose split of `metric` is biggest in the team's
- * direction (`sign` of the team's effect), or null when none is clear.
+ * direction (`sign` of the team's effect), or null when none is clear. Nobody
+ * is named on a small sample (CLUBS-110): with a few Matches either side, the
+ * biggest split is usually just the luckiest.
  */
 function standoutPlayer(
   metric: PerformanceMetric,
@@ -191,7 +190,8 @@ function standoutPlayer(
       if (sample) samples[outcomeSide(appearance.outcome)].push(sample);
     }
     const split = splitOf(metric, samples);
-    if (!split || Math.sign(split.effect) !== sign) continue;
+    if (!split || split.smallSample) continue;
+    if (Math.sign(split.effect) !== sign) continue;
     const strength = Math.abs(split.effect);
     if (strength < LEVEL_EFFECT || (best && strength <= best.strength)) {
       continue;
@@ -200,9 +200,7 @@ function standoutPlayer(
       playerId,
       name,
       job,
-      former: isFormerSquadMember(playerId),
       ...split.text,
-      smallSample: split.smallSample,
       strength,
     };
   }

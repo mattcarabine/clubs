@@ -11,7 +11,7 @@ import { against } from "./support/opponent.ts";
 import { OUR_RATING, type RatedMatch, recordRated } from "./support/ratings.ts";
 import { expect, test } from "./support/test.ts";
 
-// CLUBS-30: Win Chance from the Skill Rating gap, on the Match and Analysis pages.
+// CLUBS-30: Win Chance from the Skill Rating gap, on the Match page.
 
 test.beforeEach(async ({ fakeEa }) => {
   // Only the Matches each test adds, so every count is exact.
@@ -19,10 +19,6 @@ test.beforeEach(async ({ fakeEa }) => {
     await fakeEa.setPayload("clubs/matches", [], variant);
   }
 });
-
-function section(page: Page) {
-  return page.getByRole("region", { name: "Win chance", exact: true });
-}
 
 function matchNote(page: Page) {
   return page.getByRole("complementary", { name: "Win chance" });
@@ -39,7 +35,7 @@ async function matchChance(page: Page, matchId: string): Promise<number> {
   return Number(percent);
 }
 
-test("under 20 rated Matches the Elo estimate is used and labelled, with Wins against expected and unrated Matches counted out", async ({
+test("under 20 rated Matches the Elo estimate is used and labelled, and an unrated Match has none", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -54,32 +50,6 @@ test("under 20 rated Matches the Elo estimate is used and labelled, with Wins ag
     { gap: null, build: win({ matchId: "30009" }) },
   ]);
 
-  await page.goto("/analysis?types=league");
-  await expect(
-    section(page).getByText("Estimate", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    section(page).getByText(
-      "A rough estimate until we have 20 matches with both skill ratings (5 so far).",
-    ),
-  ).toBeVisible();
-  await expect(
-    section(page).getByText(
-      "1 match without skill ratings from before kick-off is left out.",
-    ),
-  ).toBeVisible();
-  await expect(
-    section(page).getByRole("region", { name: "Wins against expected" }),
-  ).toContainText("2 wins vs 2.0 expected");
-  // CLUBS-73: no Calibration list, since Results by rating gap shows the same.
-  await expect(section(page).getByText("Calibration")).toHaveCount(0);
-
-  // The FilterBar decides which Matches count: the Playoff Win at 50% too.
-  await page.goto("/analysis");
-  await expect(
-    section(page).getByRole("region", { name: "Wins against expected" }),
-  ).toContainText("3 wins vs 2.5 expected");
-
   await page.goto("/matches/30001");
   await expect(matchNote(page)).toContainText(
     "Win chance before kick-off: 50%",
@@ -91,83 +61,6 @@ test("under 20 rated Matches the Elo estimate is used and labelled, with Wins ag
   await page.goto("/matches/30009");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(matchNote(page)).toHaveCount(0);
-});
-
-// CLUBS-69: the chart groups Matches by rating gap, each band's Wins, draws
-// and defeats in the outcome colours against the Win % expected.
-test("Results by rating gap shows each band's Wins, draws and defeats against the Wins expected, following the FilterBar", async ({
-  page,
-  fakeEa,
-  triggerPoll,
-  isMobile,
-}) => {
-  await recordRated(fakeEa, triggerPoll, [
-    // Elo: −450 → 7%, −150 → 30%, 0 → 50%, 50 → 57%, 120 → 67%, 150 → 70%.
-    { gap: -450, build: loss() },
-    { gap: -150, build: win() },
-    { gap: -150, build: draw() },
-    { gap: 0, build: win() },
-    { gap: 50, build: draw() },
-    { gap: 120, build: win() },
-    { gap: 150, build: win({ matchType: "playoffMatch" }) },
-  ]);
-
-  await page.goto("/analysis");
-  const chart = section(page)
-    .getByRole("figure")
-    .filter({ hasText: "Results by rating gap" });
-  await expect(chart).toContainText("Results by rating gap");
-  for (const key of ["Win", "Draw", "Loss", "Expected Win %"]) {
-    await expect(chart.getByText(key, { exact: true }).first()).toBeVisible();
-  }
-  const rows = chart
-    .getByRole("table", { name: "Results by Skill Rating gap" })
-    .getByRole("row");
-  // Rating gap, played, won, drawn, lost, Wins expected; biggest underdog first.
-  await expect(rows).toHaveText([
-    "Rating gapPlayedWonDrawnLostWins expected",
-    "Under −30010010.1",
-    "−200 to −10021100.6",
-    "0 to +10021101.1",
-    "+100 to +20022001.4",
-  ]);
-  await expect(
-    chart.getByText("1 won, 1 drawn · 0.6 wins expected (30%)"),
-  ).toBeVisible();
-  await expect(
-    chart.getByText("2 won · 1.4 wins expected (68%)"),
-  ).toBeVisible();
-  // The outcome colours paint each band's bar, the Win share labelled where it fits.
-  await expect(chart.getByText("2W", { exact: true })).toHaveClass(/bg-win/);
-
-  // CLUBS-73: hovering a bar shows its expected and actual Win % (pointers
-  // only; touch reads the % in the words above).
-  if (!isMobile) {
-    const band = chart.locator("li").filter({ hasText: "+100 to +200" });
-    const tooltip = band.getByText("Expected Win %", { exact: true });
-    await expect(tooltip).toBeHidden();
-    await band.getByText("2W", { exact: true }).hover();
-    await expect(tooltip).toBeVisible();
-    await expect(tooltip.locator("..")).toContainText("68%");
-    await expect(band.getByText("Win %", { exact: true })).toBeVisible();
-  }
-
-  // CLUBS-73: the Wins against expected call-out leads, as wide as the chart.
-  const callout = await section(page)
-    .getByRole("region", { name: "Wins against expected" })
-    .boundingBox();
-  const chartBox = await chart.boundingBox();
-  expect(callout && chartBox && callout.y < chartBox.y).toBe(true);
-  expect(callout?.width).toBeCloseTo(chartBox?.width ?? 0, 0);
-
-  // The FilterBar decides which Matches count: no Playoff Win at +150.
-  await page.goto("/analysis?types=league");
-  await expect(
-    section(page)
-      .getByRole("table", { name: "Results by Skill Rating gap" })
-      .getByRole("row")
-      .last(),
-  ).toHaveText("+100 to +20011000.7");
 });
 
 test("Upsets either way are flagged in the score strip and the note, big ones with a banner", async ({
@@ -336,17 +229,6 @@ test("20 or more rated Matches fit a curve where a bigger gap gives a bigger cha
     ...at(300, 6, 5, "30202"),
   ]);
 
-  await page.goto("/analysis");
-  await expect(
-    section(page).getByText("Based on our 24 matches with both skill ratings."),
-  ).toBeVisible();
-  await expect(
-    section(page).getByText("Estimate", { exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    section(page).getByRole("table", { name: "Results by Skill Rating gap" }),
-  ).toHaveCount(1);
-
   const low = await matchChance(page, "30201");
   await expect(
     matchNote(page).getByText("Estimate", { exact: true }),
@@ -355,7 +237,7 @@ test("20 or more rated Matches fit a curve where a bigger gap gives a bigger cha
   expect(high).toBeGreaterThan(low);
 });
 
-test("the Win chance section and Match note fit the screen without horizontal page scroll", async ({
+test("the Match note fits the screen without horizontal page scroll", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -366,12 +248,10 @@ test("the Win chance section and Match note fit the screen without horizontal pa
     { gap: 40, build: draw() },
   ]);
 
-  for (const path of ["/analysis", "/matches/30301"]) {
-    await page.goto(path);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    const fits = await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
-    );
-    expect(fits, path).toBe(true);
-  }
+  await page.goto("/matches/30301");
+  await expect(matchNote(page)).toBeVisible();
+  const fits = await page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
+  );
+  expect(fits).toBe(true);
 });

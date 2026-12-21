@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { ourRecord } from "./support/analysis.ts";
 
 import { friendly, win, withLineup } from "./support/match-builders.ts";
 import { against } from "./support/opponent.ts";
@@ -154,11 +155,7 @@ test("a Friendly recorded by a Poll appears on no page and in no count", async (
   await page.goto("/");
   await expect(page.getByText("1 Match, newest first")).toBeVisible();
   await page.goto("/analysis");
-  await expect(
-    page
-      .getByRole("region", { name: "Results" })
-      .getByText("1 Match: 1 won, 0 drawn, 0 lost."),
-  ).toBeVisible();
+  await expect(ourRecord(page)).toContainText("Won 1, drawn 0, lost 0");
   await page.goto("/opponents");
   await expect(
     page

@@ -23,28 +23,23 @@ import {
 import { capitalise } from "~/lib/text";
 import { isFormerSquadMember } from "~/roster";
 
-import { isCountedAppearance, quitBy } from "./counted";
+import { isCountedAppearance } from "./counted";
 import {
   average,
   effectSize,
   per90,
   percentage,
-  rollingWinPercentage,
   standardScore,
   type WeightedValue,
   weightedMean,
   winPercentage,
   winRateEffectSize,
 } from "./formulas";
+import { isSmallJobSample, type JobCount } from "./jobs";
 import { type Consistency, consistency } from "./rating-context";
-import {
-  OPPONENT_STRENGTHS,
-  type OpponentStrength,
-  opponentStrength,
-} from "./skill-rating";
+import { OPPONENT_STRENGTHS, opponentStrength } from "./skill-rating";
 import type { SquadAppearance } from "./squad";
 import { groupBy, type PlayerTotals, summariseAppearances } from "./summaries";
-import type { SplitBucket } from "./trends";
 
 /** Each side needs this many Matches before the page, or any factor, is shown. */
 export const MIN_SPLIT_MATCHES = 3;
@@ -55,7 +50,7 @@ export const SMALL_SAMPLE_MATCHES = 10;
 /** The smallest Win-rate gap, in percentage points, that makes a Job outlier. */
 export const JOB_OUTLIER_GAP = 25;
 
-/** How many findings lead the page. */
+/** How many findings the write-ups are given. */
 export const TOP_FINDINGS = 5;
 
 /** Wins or Dropped Points (a Match drawn or lost). */
@@ -432,12 +427,6 @@ function winRecord(outcomes: readonly Outcome[]): WinRecord {
   };
 }
 
-/** A Win record as a labelled bar for `WinRateBarChart`. */
-export function winRateBucket(label: string, record: WinRecord): SplitBucket {
-  const { played, wins, winPercentage } = record;
-  return { label, played, wins, winPercentage: winPercentage ?? 0 };
-}
-
 /** The Matches in a group against every other Match. */
 export interface GroupSplit {
   group: WinRecord;
@@ -455,72 +444,51 @@ export function splitBy<T extends { outcome: Outcome }>(
   return { group: winRecord(group), rest: winRecord(rest) };
 }
 
-/** One bucket a factor sorts Matches into. */
-interface BucketOption {
-  id: string;
+/** Our Club's record in one group of Matches, as `WinRateBarChart` draws it. */
+export interface SplitBucket extends WinRecord {
+  /** "4 humans", "Stronger". */
   label: string;
+  winPercentage: number;
 }
 
-/** Buckets in the given order, skipping empty ones. */
-function buckets<T extends { outcome: Outcome }>(
-  matches: readonly T[],
-  order: readonly BucketOption[],
-  bucketOf: (match: T) => string,
-): SplitBucket[] {
-  const byBucket = groupBy(matches, bucketOf);
-  return order.flatMap(({ id, label }) => {
-    const group = byBucket.get(id);
-    return group
-      ? [winRateBucket(label, winRecord(group.map((m) => m.outcome)))]
-      : [];
-  });
-}
-
-/** Our full record over one group of Matches. */
-export interface ResultGroup<Id extends string = string> extends WinRecord {
-  id: Id;
-  label: string;
-  draws: number;
-  losses: number;
-}
-
-/** Groups with enough Matches to show, and the ones hidden for having too few. */
-export interface GroupedResults<G> {
+/** Our record by group, and the Matches it leaves out. */
+export interface GroupedResults {
   /** The groups with at least `MIN_SPLIT_MATCHES`, in the factor's order. */
-  groups: G[];
+  groups: SplitBucket[];
   /** Groups with too few Matches to show, and how many they have. */
-  hidden: { label: string; played: number }[];
+  hidden: Pick<SplitBucket, "label" | "played">[];
+  /** Matches in no group, because EA didn't send what they are grouped by. */
+  leftOut: number;
 }
 
 /**
- * Matches sorted into groups in the given order; Matches `groupOf` gives no
- * group are left out, and groups under `MIN_SPLIT_MATCHES` are hidden. Each
- * group keeps its Matches for any further roll-up.
+ * Matches sorted into groups in the given order. Matches `groupOf` gives no
+ * group are left out, and groups under `MIN_SPLIT_MATCHES` are hidden.
  */
-function groupResults<T extends { outcome: Outcome }, Id extends string>(
-  matches: readonly T[],
+function groupResults<Id extends string>(
+  matches: readonly SplitMatch[],
   order: readonly { id: Id; label: string }[],
-  groupOf: (match: T) => Id | null,
-): GroupedResults<ResultGroup<Id> & { matches: T[] }> {
+  groupOf: (match: SplitMatch) => Id | null,
+): GroupedResults {
   const byGroup = groupBy(matches, groupOf);
-  const result: GroupedResults<ResultGroup<Id> & { matches: T[] }> = {
+  const result: GroupedResults = {
     groups: [],
     hidden: [],
+    leftOut: byGroup.get(null)?.length ?? 0,
   };
   for (const { id, label } of order) {
-    const group = byGroup.get(id) ?? [];
-    if (group.length >= MIN_SPLIT_MATCHES) {
-      const outcomes = group.map((m) => m.outcome);
+    const { played, wins, winPercentage } = winRecord(
+      (byGroup.get(id) ?? []).map((m) => m.outcome),
+    );
+    if (played >= MIN_SPLIT_MATCHES) {
       result.groups.push({
-        id,
         label,
-        ...winRecord(outcomes),
-        draws: outcomes.filter((o) => o === "D").length,
-        losses: outcomes.filter((o) => o === "L").length,
-        matches: group,
+        played,
+        wins,
+        winPercentage: winPercentage ?? 0,
       });
-    } else if (group.length > 0) {
-      result.hidden.push({ label, played: group.length });
+    } else if (played > 0) {
+      result.hidden.push({ label, played });
     }
   }
   return result;
@@ -542,17 +510,7 @@ export function timeOfDay(playedAt: Date): (typeof TIME_OF_DAY)[number]["id"] {
   return "late";
 }
 
-/** Win % by kick-off time of day (London), earliest first, skipping empty times. */
-export function splitByTimeOfDay<
-  T extends { outcome: Outcome; playedAt: Date },
->(matches: readonly T[]): SplitBucket[] {
-  return buckets(matches, TIME_OF_DAY, (m) => timeOfDay(m.playedAt));
-}
-
-export const DAY_TYPES = [
-  { id: "weekday", label: "Weekday" },
-  { id: "weekend", label: "Weekend" },
-] as const;
+export const DAY_TYPES = [{ id: "weekday" }, { id: "weekend" }] as const;
 
 /** Weekday or weekend, by the London date. */
 export function dayType(playedAt: Date): (typeof DAY_TYPES)[number]["id"] {
@@ -578,7 +536,6 @@ export function sessionPlaceBucket(place: number): string {
 export interface WithWithout extends GroupSplit {
   playerId: string;
   name: string;
-  former: boolean;
 }
 
 /** A Squad Member in one Job, against every other Match. */
@@ -611,26 +568,20 @@ function splitByPlayed(
 }
 
 /**
- * Each Squad Member's Win % with and without them, most Matches first. A
- * Match they dropped out of is on neither side.
+ * Each Squad Member's Win % with and without them. A Match they dropped out
+ * of is on neither side.
  */
 export function withAndWithout(
   matches: readonly SplitMatch[],
   appearances: readonly PersonnelAppearance[],
 ): WithWithout[] {
-  return [...groupBy(appearances, (a) => a.playerId).entries()]
-    .map(([playerId, apps]) => {
-      const played = new Set(apps.map((a) => a.matchId));
-      return {
-        playerId,
-        name: apps[apps.length - 1].name,
-        former: isFormerSquadMember(playerId),
-        ...splitByPlayed(matches, playerId, played),
-      };
-    })
-    .sort(
-      (a, b) => b.group.played - a.group.played || a.name.localeCompare(b.name),
-    );
+  return [...groupBy(appearances, (a) => a.playerId).entries()].map(
+    ([playerId, apps]) => ({
+      playerId,
+      name: apps[apps.length - 1].name,
+      ...splitByPlayed(matches, playerId, new Set(apps.map((a) => a.matchId))),
+    }),
+  );
 }
 
 /**
@@ -665,10 +616,10 @@ function isSquadKnown(match: SplitMatch): boolean {
 }
 
 /** The squad sizes Matches were played with, fewest first, as buckets. */
-function squadSizes(matches: readonly SplitMatch[]): BucketOption[] {
+function squadSizes(matches: readonly SplitMatch[]): { id: string }[] {
   return [...new Set(matches.map((m) => m.squadSize))]
     .sort((a, b) => a - b)
-    .map((size) => ({ id: String(size), label: `${size} playing` }));
+    .map((size) => ({ id: String(size) }));
 }
 
 function squadSizeOf(match: SplitMatch): string {
@@ -753,85 +704,17 @@ function afterResultFinding({
 // ---------------------------------------------------------------------------
 // Opponent strength (CLUBS-29): bad nights or tough draws?
 
-/** The Outcome Split highlights each strength group shows, in table order: one club's stat each. */
-export const STRENGTH_HIGHLIGHTS = [
-  { id: "goals", label: "Goals per 90", club: "ours", metric: "goals" },
-  {
-    id: "conceded",
-    label: "Conceded per 90",
-    club: "opponent",
-    metric: "goals",
-  },
-  { id: "shots", label: "Shots per 90", club: "ours", metric: "shots" },
-  { id: "pass", label: "Pass completion", club: "ours", metric: "pass" },
-  { id: "rating", label: "Average rating", club: "ours", metric: "rating" },
-] as const satisfies readonly {
-  id: string;
-  label: string;
-  club: Club;
-  metric: string;
-}[];
-
-export type StrengthHighlightId = (typeof STRENGTH_HIGHLIGHTS)[number]["id"];
-
-/** Our record against one strength of Opponent, with its Outcome Split highlights. */
-export interface StrengthGroup extends ResultGroup<OpponentStrength> {
-  /** Formatted averages over the group's Matches, by highlight. */
-  highlights: Record<StrengthHighlightId, string>;
-}
-
-export interface ByStrength extends GroupedResults<StrengthGroup> {
-  /** Matches left out because either club's Skill Rating is missing. */
-  unrated: number;
-}
-
-/** Our rated Matches grouped by the Opponent's strength; groups under `MIN_SPLIT_MATCHES` are hidden. */
-export function byOpponentStrength(matches: readonly SplitMatch[]): ByStrength {
-  const rated = matches.filter((m) => m.ratingGap !== null);
-  const { groups, hidden } = groupResults(rated, OPPONENT_STRENGTHS, (m) =>
+/** Our Matches grouped by the Opponent's strength; those without both Skill Ratings are left out. */
+export function byOpponentStrength(
+  matches: readonly SplitMatch[],
+): GroupedResults {
+  return groupResults(matches, OPPONENT_STRENGTHS, (m) =>
     opponentStrength(m.ratingGap),
   );
-  return {
-    groups: groups.map(({ matches, ...group }) => ({
-      ...group,
-      highlights: strengthHighlights(matches),
-    })),
-    hidden,
-    unrated: matches.length - rated.length,
-  };
-}
-
-function strengthHighlights(
-  matches: readonly SplitMatch[],
-): Record<StrengthHighlightId, string> {
-  return Object.fromEntries(
-    STRENGTH_HIGHLIGHTS.map(({ id, club, metric }) => [
-      id,
-      clubAverage(metricById(metric), club, matches),
-    ]),
-  ) as Record<StrengthHighlightId, string>;
-}
-
-function metricById(id: string): PerformanceMetric {
-  const metric = PERFORMANCE_METRICS.find((m) => m.id === id);
-  if (!metric) throw new Error(`Unknown performance metric ${id}`);
-  return metric;
-}
-
-/** One club's formatted average for a stat over some Matches, weighted like the Outcome Split. */
-function clubAverage(
-  metric: PerformanceMetric,
-  club: Club,
-  matches: readonly SplitMatch[],
-): string {
-  const mean = weightedMean(
-    withoutNulls(matches.map((m) => sampleOf(metric, club, m))),
-  );
-  return mean === null ? NO_VALUE : metric.format(mean);
 }
 
 /** "Against Stronger Opponents we win 20% (5) vs 70% against Weaker (6)": the two most different groups shown. */
-function strengthFinding({ groups }: ByStrength): RankedFinding | null {
+function strengthFinding({ groups }: GroupedResults): RankedFinding | null {
   if (groups.length < 2) return null;
   const strongest = groups[0];
   const weakest = groups[groups.length - 1];
@@ -873,23 +756,19 @@ export const MUCH_HUMANS_GAP = 3;
 export const HUMANS_AGAINST_OURS = [
   {
     id: "much-fewer",
-    label: "Much fewer",
     phrase: `at least ${MUCH_HUMANS_GAP} fewer humans than us`,
   },
   {
     id: "slightly-fewer",
-    label: "Slightly fewer",
     phrase: `1–${MUCH_HUMANS_GAP - 1} fewer humans than us`,
   },
-  { id: "same", label: "Same", phrase: "as many humans as us" },
+  { id: "same", phrase: "as many humans as us" },
   {
     id: "slightly-more",
-    label: "Slightly more",
     phrase: `1–${MUCH_HUMANS_GAP - 1} more humans than us`,
   },
   {
     id: "much-more",
-    label: "Much more",
     phrase: `at least ${MUCH_HUMANS_GAP} more humans than us`,
   },
 ] as const;
@@ -908,78 +787,23 @@ export function humansAgainstOurs({
   return `${size}-${gap < 0 ? "fewer" : "more"}`;
 }
 
-/** "4 humans": the label of an exact count. */
-export function humansLabel(humans: number): string {
-  return formatCount(humans, "human", "humans");
-}
-
-/** Our record against one number of Opponent humans, with how often either side quit. */
-export interface HumansGroup<Id extends string = string>
-  extends ResultGroup<Id> {
-  /** DNFs we quit (DNF losses). */
-  weQuit: number;
-  /** 0 to 100 of the group's Matches. */
-  weQuitPercentage: number;
-  /** DNFs the Opponent quit (DNF Wins). */
-  theyQuit: number;
-  theyQuitPercentage: number;
-}
-
-export interface ByOpponentHumans {
-  /** By the exact count, fewest first. */
-  exact: GroupedResults<HumansGroup>;
-  /** By `HUMAN_BANDS`. */
-  bands: GroupedResults<HumansGroup<HumanBand>>;
-  /** By `HUMANS_AGAINST_OURS`. */
-  againstOurs: GroupedResults<HumansGroup<HumansAgainstOurs>>;
-  /** Matches left out because EA listed none of the Opponent's players. */
-  unknown: number;
-}
-
-/** Our Matches grouped by the Opponent's humans; groups under `MIN_SPLIT_MATCHES` are hidden. */
+/**
+ * Our Matches grouped by how many humans the Opponent fielded, fewest first;
+ * those EA listed none of its players for are left out.
+ */
 export function byOpponentHumans(
   matches: readonly SplitMatch[],
-): ByOpponentHumans {
-  const known = matches.filter((m) => m.opponentHumans > 0);
-  const counts = [...new Set(known.map((m) => m.opponentHumans))]
+): GroupedResults {
+  const counts = [...new Set(matches.map((m) => m.opponentHumans))]
+    .filter((humans) => humans > 0)
     .sort((a, b) => a - b)
-    .map((n) => ({ id: String(n), label: humansLabel(n) }));
-  return {
-    exact: withQuits(
-      groupResults(known, counts, (m) => String(m.opponentHumans)),
-    ),
-    bands: withQuits(
-      groupResults(known, HUMAN_BANDS, (m) => humanBand(m.opponentHumans)),
-    ),
-    againstOurs: withQuits(
-      groupResults(known, HUMANS_AGAINST_OURS, humansAgainstOurs),
-    ),
-    unknown: matches.length - known.length,
-  };
-}
-
-/** Each group's DNFs by the side that quit, in place of its Matches. */
-function withQuits<Id extends string>({
-  groups,
-  hidden,
-}: GroupedResults<ResultGroup<Id> & { matches: SplitMatch[] }>): GroupedResults<
-  HumansGroup<Id>
-> {
-  return {
-    groups: groups.map(({ matches, ...group }) => {
-      const quits = matches.map(quitBy);
-      const weQuit = quits.filter((q) => q === "us").length;
-      const theyQuit = quits.filter((q) => q === "opponent").length;
-      return {
-        ...group,
-        weQuit,
-        weQuitPercentage: percentage(weQuit, group.played) ?? 0,
-        theyQuit,
-        theyQuitPercentage: percentage(theyQuit, group.played) ?? 0,
-      };
-    }),
-    hidden,
-  };
+    .map((humans) => ({
+      id: String(humans),
+      label: formatCount(humans, "human", "humans"),
+    }));
+  return groupResults(matches, counts, (m) =>
+    m.opponentHumans > 0 ? String(m.opponentHumans) : null,
+  );
 }
 
 /** Each band, and each gap against our numbers, against the rest of the Matches with the Opponent's humans known. */
@@ -1104,7 +928,7 @@ function splitFinding(
 }
 
 /** Each bucket against the rest; a two-bucket factor gives one finding, not its mirror. */
-function bucketFindings<B extends BucketOption>(
+function bucketFindings<B extends { id: string }>(
   factor: Factor,
   idPrefix: string,
   matches: readonly SplitMatch[],
@@ -1138,20 +962,12 @@ export interface OutcomeSplit {
   ready: boolean;
   findings: Finding[];
   performance: PerformanceRow[];
-  withWithout: WithWithout[];
-  bySquadSize: SplitBucket[];
-  jobOutliers: JobOutlier[];
-  byTimeOfDay: SplitBucket[];
-  byDayType: SplitBucket[];
-  bySessionPlace: SplitBucket[];
   /** Win % after a Win against after Dropped Points, one per `AFTER_RESULT_SCOPES`. */
   afterResult: AfterResultSplit[];
-  /** Rated Matches by the Opponent's strength (CLUBS-29). */
-  byStrength: ByStrength;
-  /** Matches by the Opponent's humans (CLUBS-49). */
-  byHumans: ByOpponentHumans;
-  /** Win % over the last `ROLLING_WIN_WINDOW` Matches at each Match, oldest first. */
-  rollingWinPercentage: number[];
+  /** By the Opponent's strength (CLUBS-29). */
+  byStrength: GroupedResults;
+  /** By the Opponent's humans (CLUBS-49). */
+  byHumans: GroupedResults;
 }
 
 /**
@@ -1280,18 +1096,9 @@ export function outcomeSplit(
       ours: performance[i * 2].values,
       opponent: performance[i * 2 + 1].values,
     })),
-    withWithout: withWithoutRows,
-    bySquadSize: buckets(sized, sizes, squadSizeOf),
-    jobOutliers: outliers,
-    byTimeOfDay: splitByTimeOfDay(matches),
-    byDayType: buckets(matches, DAY_TYPES, (m) => dayType(m.playedAt)),
-    bySessionPlace: buckets(matches, SESSION_PLACES, (m) =>
-      sessionPlaceBucket(m.sessionPlace),
-    ),
     afterResult: afterResultSplits,
     byStrength: strength,
     byHumans: byOpponentHumans(matches),
-    rollingWinPercentage: rollingWinPercentage(outcomes),
   };
 }
 
@@ -1614,36 +1421,57 @@ export interface PlayerSplitRow extends PlayerOutcomeSplit {
   consistency: Consistency;
 }
 
+/** A Squad Member in a Job they have done too few times to judge. */
+export interface TooFewInJob extends JobCount {
+  name: string;
+}
+
+/** The per-player table, and who is left out of it. */
+export interface PlayerSplits {
+  /** Most Appearances first. */
+  rows: PlayerSplitRow[];
+  /** Under `SMALL_JOB_SAMPLE` Appearances in the Job; most first. */
+  tooFew: TooFewInJob[];
+}
+
 /**
- * A row for every Job each Squad Member did in the filtered Matches, most
- * Appearances first, so nothing sets a Match up front against one in midfield.
+ * A row for every Job each Squad Member did at least `SMALL_JOB_SAMPLE` times
+ * in the filtered Matches, so nothing sets a Match up front against one in
+ * midfield and nobody tops the table on a handful of Matches (CLUBS-110).
  * Appearances with no Job (`jobOf`) are left out.
  */
 export function playerSplits(
   appearances: readonly SquadAppearance[],
-): PlayerSplitRow[] {
-  return [...groupBy(appearances, (a) => `${a.playerId}:${a.job}`).values()]
-    .flatMap((apps) => {
-      const { playerId, name, job } = apps[apps.length - 1];
-      if (job === null) return [];
-      return {
-        playerId,
-        name,
-        job,
-        former: isFormerSquadMember(playerId),
-        ...playerOutcomeSplit(apps),
-        ...playerRatingProfile(apps),
-      };
-    })
-    .sort(
-      (a, b) =>
-        totalAppearances(b) - totalAppearances(a) ||
-        a.name.localeCompare(b.name),
-    );
+): PlayerSplits {
+  const splits: PlayerSplits = { rows: [], tooFew: [] };
+  const groups = [
+    ...groupBy(appearances, (a) => `${a.playerId}:${a.job}`).values(),
+  ].sort(
+    (a, b) =>
+      b.length - a.length || latest(a).name.localeCompare(latest(b).name),
+  );
+  for (const apps of groups) {
+    const { playerId, name, job } = latest(apps);
+    if (job === null) continue;
+    if (isSmallJobSample(apps.length)) {
+      splits.tooFew.push({ name, job, appearances: apps.length });
+      continue;
+    }
+    splits.rows.push({
+      playerId,
+      name,
+      job,
+      former: isFormerSquadMember(playerId),
+      ...playerOutcomeSplit(apps),
+      ...playerRatingProfile(apps),
+    });
+  }
+  return splits;
 }
 
-function totalAppearances({ wins, dropped }: PlayerOutcomeSplit): number {
-  return wins.appearances + dropped.appearances;
+/** A Squad Member's last Appearance, which carries their current name. */
+function latest(appearances: readonly SquadAppearance[]): SquadAppearance {
+  return appearances[appearances.length - 1];
 }
 
 /** One stat in a Squad Member's Outcome Split, as the profile panel and the per-player table show it. */

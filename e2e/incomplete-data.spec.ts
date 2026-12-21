@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
-
 import type { AddMatchBody } from "./fake-ea/control.ts";
+import { openEveryStat, ourRecord, whyWeWin } from "./support/analysis.ts";
 import {
   DROPPED_OUT,
   dnf,
@@ -133,11 +133,6 @@ function analysisShots(page: Page, table: string): Locator {
     .getByRole("cell");
 }
 
-/** The Analysis page's Outcome Split section. */
-function outcomeSplitSection(page: Page): Locator {
-  return page.getByRole("region", { name: "Outcome Split", exact: true });
-}
-
 // CLUBS-93: with the wiped stats restored (CLUBS-87), a side's stats in a
 // Match it rage quit count like any others.
 test("the Outcome Split counts our stats from a Match we rage quit", async ({
@@ -153,12 +148,11 @@ test("the Outcome Split counts our stats from a Match we rage quit", async ({
   ]);
 
   await page.goto("/analysis");
-  await expect(
-    page.getByRole("region", { name: "Top findings", exact: true }),
-  ).toContainText("3 wins and 3 draws and defeats");
+  await expect(ourRecord(page)).toContainText("Won 3, drawn 0, lost 3");
+  await openEveryStat(page);
   await expect(analysisShots(page, OUR_TABLE).nth(0)).toHaveText("10.0");
   await expect(analysisShots(page, OUR_TABLE).nth(1)).toHaveText("4.8");
-  await expect(outcomeSplitSection(page)).not.toContainText("rage quit");
+  await expect(whyWeWin(page)).not.toContainText("rage quit");
 });
 
 test("the Outcome Split counts the Opponent's stats from a Match they rage quit", async ({
@@ -178,6 +172,7 @@ test("the Outcome Split counts the Opponent's stats from a Match they rage quit"
   ]);
 
   await page.goto("/analysis");
+  await openEveryStat(page);
   // (6 + 6 + 6) shots over 225 minutes.
   await expect(analysisShots(page, OPPONENT_TABLE).nth(0)).toHaveText("7.2");
   await expect(analysisShots(page, OPPONENT_TABLE).nth(1)).toHaveText("9.0");

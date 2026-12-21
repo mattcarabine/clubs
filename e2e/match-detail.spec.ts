@@ -1,8 +1,9 @@
 // page.evaluate callbacks run in the browser, so they need DOM types.
 /// <reference lib="dom" />
-import type { Locator } from "@playwright/test";
 
+import type { Locator } from "@playwright/test";
 import type { AddMatchBody } from "./fake-ea/control.ts";
+import { openEveryStat, whyWeWin } from "./support/analysis.ts";
 import { lasting, loss, OUR_CLUB_ID, win } from "./support/match-builders.ts";
 import {
   bare,
@@ -185,6 +186,7 @@ test("Analysis sets what we do in wins against draws and defeats", async ({
   ]);
 
   await page.goto("/analysis");
+  await openEveryStat(page);
   const row = (label: string) =>
     page
       .getByRole("table", {
@@ -197,12 +199,11 @@ test("Analysis sets what we do in wins against draws and defeats", async ({
   await expect(row("Interceptions per 90").nth(1)).toHaveText("2.0");
   await expect(row("Ball lost per 90").nth(0)).toHaveText("10.0");
   await expect(row("Ball lost per 90").nth(1)).toHaveText("14.0");
-  const findings = page.getByRole("list", { name: "Top findings" });
-  await expect(findings).toContainText(
-    "In draws and defeats we make 4.0 fewer interceptions per 90 than in wins (2.0 vs 6.0)",
+  await expect(whyWeWin(page)).toContainText(
+    "In wins we make 4.0 more interceptions per 90 than in draws and defeats.",
   );
-  await expect(findings).toContainText(
-    "In draws and defeats we lose the ball 4.0 more times per 90 than in wins (14.0 vs 10.0)",
+  await expect(whyWeWin(page)).toContainText(
+    "In draws and defeats we lose the ball 4.0 more times per 90 than in wins.",
   );
 });
 
