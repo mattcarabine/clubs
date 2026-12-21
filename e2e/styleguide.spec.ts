@@ -36,7 +36,7 @@ test("every component section renders", async ({ page }) => {
       .getByText("Northside Athletic", { exact: true })
       .first(),
   ).toBeVisible();
-  // CLUBS-31: a hero for every result, and strips of 1 and 6 performers.
+  // CLUBS-31: a hero for every result.
   for (const result of [
     "Win",
     "Draw",
@@ -48,16 +48,12 @@ test("every component section renders", async ({ page }) => {
       section("score-bar").getByText(result, { exact: true }).first(),
     ).toBeVisible();
   }
-  const strips = section("top-performers").getByRole("region", {
-    name: "Top performers",
-  });
-  await expect(strips).toHaveCount(2);
-  await expect(strips.first().getByRole("listitem")).toHaveCount(1);
-  // A looping strip's second copy is hidden from the accessibility tree.
-  await expect(strips.nth(1).getByRole("listitem")).toHaveCount(6);
-  await expect(
-    section("ticker").getByRole("region", { name: "Latest" }),
-  ).toBeVisible();
+  // CLUBS-114: the lead scores and the list rows, one of each result.
+  for (const id of ["match-blocks", "match-rows"]) {
+    for (const word of ["Won", "Drew", "Lost"]) {
+      await expect(section(id).getByText(word, { exact: true })).toBeVisible();
+    }
+  }
   await expect(section("stat-tile").getByText("Win rate")).toBeVisible();
   await expect(
     section("charts").getByRole("img", { name: "Division over time" }),
@@ -66,11 +62,6 @@ test("every component section renders", async ({ page }) => {
     section("form-guide").getByRole("list", {
       name: "Form, oldest to newest: Win, Win, Draw, Loss, Win, Win",
     }),
-  ).toBeVisible();
-  // CLUBS-34: a whole Session, and one the filter narrowed.
-  await expect(section("session-header").getByText("60% won")).toBeVisible();
-  await expect(
-    section("session-header").getByText("1 of 3 Matches shown"),
   ).toBeVisible();
   await expect(section("player-chip").getByText("Kopite Kev")).toBeVisible();
   await expect(

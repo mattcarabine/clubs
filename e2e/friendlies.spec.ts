@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { ourRecord } from "./support/analysis.ts";
 
 import { friendly, win, withLineup } from "./support/match-builders.ts";
+import { matchList } from "./support/match-list.ts";
 import { against } from "./support/opponent.ts";
 import { overallTable } from "./support/squad-tables.ts";
 import { expect, test } from "./support/test.ts";
@@ -74,7 +75,7 @@ test("?types= ignores friendly", async ({ page, fakeEa, triggerPoll }) => {
   // Only friendly: as if there were no types at all.
   let res = await page.goto("/?types=friendly");
   expect(res?.status()).toBe(200);
-  await expect(page.getByText("2 Matches, newest first")).toBeVisible();
+  await expect(matchList(page).getByRole("listitem")).toHaveCount(2);
   await expect(matchTypeChip(page, "League")).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -87,7 +88,7 @@ test("?types= ignores friendly", async ({ page, fakeEa, triggerPoll }) => {
   // League and friendly: League only.
   res = await page.goto("/?types=league,friendly");
   expect(res?.status()).toBe(200);
-  await expect(page.getByText("1 Match, newest first")).toBeVisible();
+  await expect(page.getByText("1 match", { exact: true })).toBeVisible();
   await expect(matchTypeChip(page, "League")).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -153,7 +154,7 @@ test("a Friendly recorded by a Poll appears on no page and in no count", async (
 
   // Counts cover the League Match alone.
   await page.goto("/");
-  await expect(page.getByText("1 Match, newest first")).toBeVisible();
+  await expect(matchList(page).getByRole("listitem")).toHaveCount(1);
   await page.goto("/analysis");
   await expect(ourRecord(page)).toContainText("Won 1, drawn 0, lost 0");
   await page.goto("/opponents");

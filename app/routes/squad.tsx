@@ -17,10 +17,10 @@ import {
 } from "react-router";
 
 import {
+  buttonClassName,
   ChangeArrow,
   Chip,
   ColumnPicker,
-  chipClassName,
   DataTable,
   type DataTableColumn,
   EmptyState,
@@ -439,7 +439,7 @@ function CompareButton({
   const [searchParams] = useSearchParams();
   if (!ready) {
     return (
-      <button type="button" disabled className={chipClassName(false)}>
+      <button type="button" disabled className={buttonClassName()}>
         Compare
       </button>
     );
@@ -447,7 +447,7 @@ function CompareButton({
   return (
     <Link
       to={comparePath(searchParams, picked)}
-      className={`${chipClassName(true)} inline-flex items-center`}
+      className={buttonClassName("primary")}
     >
       Compare
     </Link>

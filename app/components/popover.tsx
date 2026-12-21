@@ -121,12 +121,12 @@ export function PopoverCaret({ className }: { className: string }) {
   );
 }
 
-/** A popover's green slanted strip label ("Dates", "Squad"), flush with its edge. */
-export function PopoverTab({ children }: { children: ReactNode }) {
+/** A popover's title ("Dates", "Squad"). */
+export function PopoverTitle({ children }: { children: ReactNode }) {
   return (
     <span
       aria-hidden
-      className="clip-slant-r mb-3 flex h-8 w-max items-center bg-rave pr-5 pl-3 font-display font-extrabold text-base text-shale-950 uppercase tracking-wide [--slant:0.6rem] sm:mt-4 sm:pl-4"
+      className="block px-3 pt-4 pb-2 font-bold text-ink text-lg leading-tight sm:px-4"
     >
       {children}
     </span>

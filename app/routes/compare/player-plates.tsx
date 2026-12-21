@@ -10,7 +10,7 @@ import {
   PlayerChip,
   Popover,
   PopoverCaret,
-  PopoverTab,
+  PopoverTitle,
   popoverTriggerProps,
   usePopover,
 } from "~/components";
@@ -146,7 +146,7 @@ function Switcher({
         label={`Choose the ${side === "A" ? "first" : "second"} Squad Member`}
       >
         <div className="pb-3 sm:w-80">
-          <PopoverTab>Squad</PopoverTab>
+          <PopoverTitle>Squad</PopoverTitle>
           <ul className="flex flex-col gap-1 px-3 sm:px-4">
             {members.map((m) => {
               const picked = m.playerId === value;

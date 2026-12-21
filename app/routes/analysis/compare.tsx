@@ -39,8 +39,8 @@ export function CompareControl({ active }: { active: boolean }) {
       { preventScrollReset: true },
     );
   return (
-    <div className="mb-8 border-shale-700 border-t-2 bg-shale-900">
-      <ScrollRail className="px-3 py-3 sm:px-4">
+    <div className="mb-8">
+      <ScrollRail>
         <ChipGroup label="Compare to">
           <Chip pressed={!active} onClick={() => choose(false)}>
             Nothing

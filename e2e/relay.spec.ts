@@ -3,6 +3,7 @@
  * polls it and pushes each Poll to the Worker (docs/adr/0007).
  */
 import { OUR_CLUB_ID, win } from "./support/match-builders.ts";
+import { leadSession } from "./support/match-list.ts";
 import { runTestRelay } from "./support/relay.ts";
 import { expect, test } from "./support/test.ts";
 
@@ -27,8 +28,8 @@ test("with the Worker's EA fetch disabled, one relay run puts the new Match on t
   expect(summary).toMatchObject({ status: "ok", failures: 0 });
 
   await page.goto("/");
-  await expect(
-    page.getByRole("region", { name: "Latest Match" }),
-  ).toContainText(`A Bloo Bloo 4, ${opponent} 0`);
+  const latest = leadSession(page).getByRole("listitem").last();
+  await expect(latest).toContainText("4–0");
+  await expect(latest).toContainText(opponent ?? "");
   await expect(page.getByText("Updated just now")).toBeVisible();
 });

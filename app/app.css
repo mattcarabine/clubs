@@ -50,28 +50,25 @@
   --color-series-3: #c95fa0;
   --color-series-4: #d46e22;
 
-  /* Type. Display is for numerals, team names and nav; sans for everything else. */
+  /* Type. Display is for the page title and scores; sans for everything else. */
   --font-sans: "Sofia Sans", ui-sans-serif, system-ui, sans-serif;
   --font-display:
     "Sofia Sans Extra Condensed", "Arial Narrow", ui-sans-serif, sans-serif;
 
-  /* Display sizes for scoreboard numerals; body sizes use Tailwind defaults. */
+  /* Running text, a touch over the browser's default. */
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.5;
+
+  /* Display sizes for scoreboard numerals; other sizes use Tailwind defaults. */
   --text-score: 3.5rem;
   --text-score--line-height: 1;
   --text-score-lg: 5rem;
   --text-score-lg--line-height: 1;
 
-  /* The broadcast slant: horizontal offset of an angled edge. */
+  /* The broadcast slant, kept for the lead scores: horizontal offset of an angled edge. */
   --slant: 0.75rem;
 
-  --animate-ticker: ticker var(--ticker-duration, 40s) linear infinite;
   --animate-shimmer: shimmer 1.6s ease-in-out infinite;
-
-  @keyframes ticker {
-    to {
-      transform: translateX(-50%);
-    }
-  }
 
   @keyframes shimmer {
     50% {
@@ -141,11 +138,11 @@
   }
 
   body {
-    @apply bg-shale-950 font-sans text-ink antialiased;
+    @apply bg-shale-950 font-sans text-body text-ink antialiased;
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-rave);
+    outline: 2px solid var(--color-ink);
     outline-offset: 2px;
   }
 }

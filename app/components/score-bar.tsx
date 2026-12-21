@@ -40,8 +40,8 @@ type ScoreBarProps = {
   stats?: ScoreBarStat[];
 };
 
-/** The hero's width cap, for anything that sits under it and should line up. */
-export const HERO_WIDTH = "mx-auto w-full max-w-[60rem]";
+/** The hero's width cap. */
+const HERO_WIDTH = "mx-auto w-full max-w-[60rem]";
 
 const STYLES = {
   hero: {

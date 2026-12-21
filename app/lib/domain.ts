@@ -9,6 +9,13 @@ export const OUTCOME_LABEL: Record<Outcome, string> = {
   L: "Loss",
 };
 
+/** An Outcome as what we did, beside a score: "Won", "Drew", "Lost". */
+export const OUTCOME_VERB: Record<Outcome, string> = {
+  W: "Won",
+  D: "Drew",
+  L: "Lost",
+};
+
 /**
  * The Match Types the app shows. EA also has Friendlies, which the Poll still
  * stores (ADR 0003) but no page, list, count or stat ever shows.

@@ -1,6 +1,7 @@
 // The design system. Import from "~/components"; see CLAUDE.md "Visual design".
 export { AiWriteup } from "./ai-writeup";
 export { AppShell, crestUrl, NAV_ITEMS } from "./app-shell";
+export { buttonClassName } from "./button";
 export { ChangeArrow } from "./change-arrow";
 export { BarChart, type BarDatum } from "./charts/bar-chart";
 export {
@@ -53,11 +54,12 @@ export { FormBadge } from "./form-badge";
 export { FormGuide } from "./form-guide";
 export { FormWatch } from "./form-watch";
 export { HeadToHeadBar, type HeadToHeadRecord } from "./head-to-head-bar";
-export { PageHeader, SectionHeading } from "./headings";
+export { PageHeader, PageTitle, SectionHeading } from "./headings";
 export { JobFilter, JobPicker } from "./job-picker";
 export { LastUpdatedBadge } from "./last-updated-badge";
 export { LondonTime } from "./london-time";
 export { MatchHeadline } from "./match-headline";
+export { MatchBlocks, MatchRow } from "./match-result";
 export { MatchScoreBar } from "./match-score-bar";
 export {
   MilestoneCard,
@@ -72,7 +74,7 @@ export {
   Popover,
   PopoverCaret,
   type PopoverState,
-  PopoverTab,
+  PopoverTitle,
   popoverTriggerProps,
   usePopover,
 } from "./popover";
@@ -86,13 +88,11 @@ export {
   useRowLink,
 } from "./row-link";
 export {
-  HERO_WIDTH,
   ScoreBar,
   type ScoreBarSide,
   type ScoreBarStat,
 } from "./score-bar";
 export { ScrollRail } from "./scroll-rail";
-export { SessionHeader } from "./session-header";
 export { LoadingState, Skeleton } from "./skeleton";
 export { type StatDelta, StatGrid, StatTile } from "./stat-tile";
 export { EstimateTag, SmallSampleTag, Tag } from "./tag";
@@ -102,8 +102,6 @@ export {
   TaleOfTheTape,
   type TapeRow,
 } from "./tale-of-the-tape";
-export { Ticker, type TickerItem } from "./ticker";
-export { TopPerformersStrip } from "./top-performers-strip";
 export { UPSET_FILL, UpsetBadge, upsetLabel } from "./upset-badge";
 export {
   StandingWord,

@@ -1,15 +1,19 @@
 import type { ComponentProps, ReactNode } from "react";
 
-/** The slanted chip look, shared by toggles and the buttons beside them. */
+/**
+ * The look of a toggle: what is chosen is brighter, on a white rule. A button
+ * that does something, rather than showing what is chosen, is a
+ * `buttonClassName`.
+ */
 export function chipClassName(pressed: boolean): string {
   return [
-    "clip-slant min-h-9 shrink-0 whitespace-nowrap px-3.5 font-display font-bold text-base uppercase tracking-wide transition-colors [--slant:0.35rem]",
-    // clip-slant would cut off an outer focus ring, so draw it inside, in ink to show on rave too.
-    "focus-visible:-outline-offset-4 focus-visible:outline-ink",
+    "min-h-10 shrink-0 whitespace-nowrap border-b-2 px-3.5 font-semibold text-base transition-colors",
+    // The FilterBar's rail would cut off an outer focus ring, so draw it inside.
+    "focus-visible:-outline-offset-4",
     "disabled:cursor-not-allowed",
     pressed
-      ? "bg-rave text-shale-950"
-      : "bg-shale-800 text-ink-soft hover:bg-shale-700 hover:text-ink disabled:text-ink-muted disabled:hover:bg-shale-800",
+      ? "border-ink bg-shale-800 text-ink"
+      : "border-transparent bg-shale-900 text-ink-muted hover:bg-shale-800 hover:text-ink",
   ].join(" ");
 }
 
@@ -22,7 +26,7 @@ type ChipProps = Pick<
   children: ReactNode;
 };
 
-/** A slanted filter toggle button. */
+/** A toggle button, e.g. a filter. */
 export function Chip({ pressed, ...props }: ChipProps) {
   return (
     <button
@@ -35,16 +39,24 @@ export function Chip({ pressed, ...props }: ChipProps) {
 }
 
 type ChipGroupProps = {
-  /** The group's visible legend, which also names it for screen readers. */
+  /** The group's legend, which also names it for screen readers. */
   label: string;
+  /** For chips that explain themselves, e.g. "League" and "Playoff". */
+  hideLabel?: boolean;
   children: ReactNode;
 };
 
 /** A labelled row of chips: one filter in the FilterBar, or a control beside it. */
-export function ChipGroup({ label, children }: ChipGroupProps) {
+export function ChipGroup({ label, hideLabel, children }: ChipGroupProps) {
   return (
-    <fieldset className="shrink-0 sm:min-w-0 sm:shrink">
-      <legend className="mb-1.5 whitespace-nowrap text-ink-muted text-sm">
+    <fieldset className="relative shrink-0 sm:min-w-0 sm:shrink">
+      <legend
+        className={
+          hideLabel
+            ? "sr-only"
+            : "mb-1.5 whitespace-nowrap text-ink-muted text-sm"
+        }
+      >
         {label}
       </legend>
       {/* Relative, so sr-only text inside stays within the scrolling rail. */}

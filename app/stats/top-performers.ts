@@ -14,8 +14,6 @@ export interface PerformerInput {
   manOfTheMatch: boolean;
 }
 
-export type TopPerformer = PerformerInput;
-
 /**
  * The Man of the Match plus every scorer and assister, ordered MOTM first,
  * then goals, assists and rating. When nobody did any of that (a 0–0 with no
@@ -24,7 +22,7 @@ export type TopPerformer = PerformerInput;
  */
 export function topPerformers(
   appearances: readonly PerformerInput[],
-): TopPerformer[] {
+): PerformerInput[] {
   const ranked = [...appearances].sort(byContribution);
   const standouts = ranked.filter(
     (a) => a.manOfTheMatch || a.goals > 0 || a.assists > 0,

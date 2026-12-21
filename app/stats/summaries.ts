@@ -4,6 +4,7 @@
  * turn rows into the numbers pages show, through `formulas.ts`.
  */
 import type { Outcome, PositionGroup } from "~/lib/domain";
+import { capitalise } from "~/lib/text";
 
 import { isPlayedAppearance } from "./counted";
 import {
@@ -60,6 +61,23 @@ export function summariseRecord(
     winPercentage: winPercentage(outcomes),
     dnf: matches.filter((m) => m.dnf).length,
   };
+}
+
+/**
+ * A record as a sentence: "Won 2, drew 1, lost 3", leaving out whatever there
+ * was none of. Empty with no Matches.
+ */
+export function recordSentence({
+  wins,
+  draws,
+  losses,
+}: Pick<RecordSummary, "wins" | "draws" | "losses">): string {
+  const parts = [
+    wins > 0 && `won ${wins}`,
+    draws > 0 && `drew ${draws}`,
+    losses > 0 && `lost ${losses}`,
+  ].filter((part) => part !== false);
+  return capitalise(parts.join(", "));
 }
 
 /** One Appearance's stats, as stored. */

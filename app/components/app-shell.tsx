@@ -18,17 +18,15 @@ export const NAV_ITEMS = [
 
 type AppShellProps = {
   clubName: string;
-  /** Optional strip under the header, e.g. a <Ticker>. */
-  ticker?: ReactNode;
   children: ReactNode;
 };
 
 /**
- * Page chrome: crest lockup, primary nav, optional ticker, then the page. On
+ * Page chrome: crest lockup, primary nav, then the page. On
  * phones the nav is one row that scrolls sideways, its clipped edge fading,
  * and the current page's item is scrolled into view.
  */
-export function AppShell({ clubName, ticker, children }: AppShellProps) {
+export function AppShell({ clubName, children }: AppShellProps) {
   const [navRef, edges, nav] = useScrollFade<HTMLElement>();
   const { pathname } = useLocation();
   useEffect(() => {
@@ -40,13 +38,13 @@ export function AppShell({ clubName, ticker, children }: AppShellProps) {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-30 border-shale-700 border-b bg-shale-950/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-col gap-x-8 md:flex-row md:items-stretch">
+        <div className="mx-auto flex max-w-6xl flex-col gap-x-6 md:flex-row md:items-stretch">
           <NavLink
             to="/"
-            className="flex shrink-0 items-center gap-3 px-4 pt-3 pb-2 md:py-3"
+            className="flex shrink-0 items-center gap-3 px-4 pt-3 pb-1 md:py-3 md:pl-6"
           >
             <CrestMark />
-            <span className="font-display font-extrabold text-2xl text-ink uppercase italic leading-none tracking-wide">
+            <span className="font-bold text-ink text-lg leading-none">
               {clubName}
             </span>
           </NavLink>
@@ -56,7 +54,7 @@ export function AppShell({ clubName, ticker, children }: AppShellProps) {
             {...fadeAttributes(edges)}
             className="scroll-fade min-w-0 overflow-x-auto [scrollbar-width:none]"
           >
-            <ul className="flex h-full px-1 sm:px-2 md:px-0">
+            <ul className="flex h-full gap-4 px-4 md:px-0">
               {NAV_ITEMS.map((item) => (
                 <li key={item.to} className="flex">
                   <NavLink
@@ -64,11 +62,10 @@ export function AppShell({ clubName, ticker, children }: AppShellProps) {
                     end={item.to === "/"}
                     className={({ isActive }) =>
                       [
-                        "relative flex items-center whitespace-nowrap px-1.5 py-2.5 font-display font-bold text-base uppercase tracking-normal transition-colors sm:px-3 sm:text-lg sm:tracking-wide",
-                        "after:absolute after:inset-x-1.5 after:bottom-0 sm:after:inset-x-2 after:h-1 after:-skew-x-12 after:transition-colors",
+                        "flex items-center whitespace-nowrap border-y-[3px] border-t-transparent px-0.5 py-2 text-base transition-colors",
                         isActive
-                          ? "text-ink after:bg-rave"
-                          : "text-ink-muted after:bg-transparent hover:text-ink",
+                          ? "border-b-ink font-bold text-ink"
+                          : "border-b-transparent font-medium text-ink-muted hover:text-ink",
                       ].join(" ")
                     }
                   >
@@ -80,8 +77,7 @@ export function AppShell({ clubName, ticker, children }: AppShellProps) {
           </nav>
         </div>
       </header>
-      {ticker}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 md:px-6 md:py-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-6 md:py-12">
         {children}
       </main>
     </div>

@@ -15,9 +15,9 @@ import { data, Link, useSearchParams } from "react-router";
 import { latestWriteups, writeupHistory } from "~/ai/writeups";
 
 import {
+  buttonClassName,
   ChartFrame,
   ChartLegend,
-  chipClassName,
   EmptyState,
   FilterBar,
   FormBadge,
@@ -472,7 +472,7 @@ function CompareLink({ playerId }: { playerId: string }) {
   return (
     <Link
       to={comparePath(searchParams, [playerId])}
-      className={`${chipClassName(false)} inline-flex items-center`}
+      className={buttonClassName()}
     >
       Compare to…
     </Link>

@@ -4,6 +4,7 @@ import {
   type AppearanceStats,
   groupBy,
   type RecordInput,
+  recordSentence,
   summariseAppearances,
   summariseMatchSides,
   summariseRecord,
@@ -52,6 +53,22 @@ describe("summariseRecord", () => {
       winPercentage: null,
       dnf: 0,
     });
+  });
+});
+
+describe("recordSentence", () => {
+  it("leaves out what there was none of and starts with a capital", () => {
+    expect(recordSentence({ wins: 2, draws: 1, losses: 3 })).toBe(
+      "Won 2, drew 1, lost 3",
+    );
+    expect(recordSentence({ wins: 0, draws: 0, losses: 2 })).toBe("Lost 2");
+    expect(recordSentence({ wins: 1, draws: 0, losses: 1 })).toBe(
+      "Won 1, lost 1",
+    );
+  });
+
+  it("is empty with no Matches", () => {
+    expect(recordSentence({ wins: 0, draws: 0, losses: 0 })).toBe("");
   });
 });
 

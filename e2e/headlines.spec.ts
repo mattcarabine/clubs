@@ -28,7 +28,7 @@ function ogDescription(page: Page) {
     .getAttribute("content");
 }
 
-test("every Match in an ended Session gets a headline: on the Matches list and its hero, the Match page and the link preview", async ({
+test("every Match in an ended Session gets a headline: on the Matches page, the Match page and the link preview", async ({
   page,
   fakeEa,
   fakeAnthropic,
@@ -69,12 +69,6 @@ test("every Match in an ended Session gets a headline: on the Matches list and i
       new RegExp(`^${headlines[i]} · `),
     );
   }
-
-  // The lead Match is the newest.
-  await page.goto("/");
-  await expect(
-    page.getByRole("region", { name: "Latest Match" }).getByText(headlines[1]),
-  ).toBeVisible();
 });
 
 test("without a headline the score line shows on its own", async ({
@@ -94,22 +88,17 @@ test("without a headline the score line shows on its own", async ({
 
   await page.goto("/");
   const row = matchList(page).locator(`a[href="/matches/${matchId}"]`);
-  await expect(row).toContainText("A Bloo Bloo");
-  await expect(row.locator("p[title]")).toHaveCount(0);
+  // The score, the result, the Opponent and the time, with nothing between.
+  await expect(row).toHaveText(/^\d–\dWon.+\d{2}:\d{2}$/);
 
   await page.goto(`/matches/${matchId}`);
   await expect(page.getByRole("region", { name: "Score" })).toContainText(
     "A Bloo Bloo",
   );
   expect(await ogDescription(page)).toMatch(/^League · /);
-
-  await page.goto("/");
-  await expect(
-    page.getByRole("region", { name: "Latest Match" }),
-  ).toBeVisible();
 });
 
-test("at 375px a long headline is cut with an ellipsis, in full in its tooltip, and the page never scrolls sideways", async ({
+test("at 375px a long headline shows whole, and the page never scrolls sideways", async ({
   page,
   fakeEa,
   fakeAnthropic,
@@ -133,16 +122,15 @@ test("at 375px a long headline is cut with an ellipsis, in full in its tooltip, 
   await triggerPoll();
 
   await page.goto("/");
-  const headline = page.locator(`a[href="/matches/${matchId}"] p[title]`);
-  await expect(headline).toHaveAttribute("title", long);
+  const headline = page
+    .locator(`a[href="/matches/${matchId}"]`)
+    .getByText(long);
+  await expect(headline).toBeVisible();
   const cut = await headline.evaluate((el) => el.scrollWidth > el.clientWidth);
-  expect(cut).toBe(true);
+  expect(cut).toBe(false);
   await expectNoHorizontalScroll(page);
 
   await page.goto(`/matches/${matchId}`);
   await expect(page.getByText(long)).toBeVisible();
-  await expectNoHorizontalScroll(page);
-
-  await page.goto("/");
   await expectNoHorizontalScroll(page);
 });

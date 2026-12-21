@@ -4,16 +4,18 @@ import type { Page } from "@playwright/test";
 
 import {
   dnf,
+  draw,
+  loss,
   OUR_CLUB_ID,
   recordedLeagueMatches,
   win,
+  withLineup,
 } from "./support/match-builders.ts";
+import { leadSession, matchList } from "./support/match-list.ts";
 import { expect, test } from "./support/test.ts";
 
 // The home page at `/`: the Matches list (CLUBS-58, ADR 0008), led by the
-// latest Match and refreshing itself after a Poll (CLUBS-7, CLUBS-46).
-
-const CLUB_NAME = "A Bloo Bloo";
+// last Session (CLUBS-114) and refreshing itself after a Poll (CLUBS-7, CLUBS-46).
 
 /** The newest recorded Competitive Match, from Our Club's point of view. */
 function newestFixtureMatch() {
@@ -28,16 +30,12 @@ function newestFixtureMatch() {
   };
 }
 
+/** The latest Match: the last of the lead Session's, which run in the order they were played. */
 function latestMatch(page: Page) {
-  return page.getByRole("region", { name: "Latest Match" });
+  return leadSession(page).getByRole("listitem").last();
 }
 
-/** The ScoreBar's screen-reader sentence, e.g. "A Bloo Bloo 4, Bunch of bums 1". */
-function scoreLine(goalsFor: number, opponent: string, goalsAgainst: number) {
-  return `${CLUB_NAME} ${goalsFor}, ${opponent} ${goalsAgainst}`;
-}
-
-test("shows the latest Match's score and Opponent from the fixture", async ({
+test("opens on the last session, ending with the latest Match from the fixture", async ({
   page,
   triggerPoll,
 }) => {
@@ -45,60 +43,165 @@ test("shows the latest Match's score and Opponent from the fixture", async ({
   await page.goto("/");
 
   const { goalsFor, goalsAgainst, opponentName } = newestFixtureMatch();
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Matches" }),
-  ).toBeVisible();
-  const hero = latestMatch(page);
-  await expect(hero).toContainText(
-    scoreLine(goalsFor, opponentName, goalsAgainst),
+  // The title is the Session's record in words, never a zero.
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toHaveText(
+    /^(Won|Drew|Lost) [1-9]\d*(, (drew|lost) [1-9]\d*)*$/,
   );
-  await expect(hero).toContainText("League");
-  await expect(
-    hero.getByRole("link", { name: new RegExp(opponentName) }),
-  ).toHaveAttribute("href", /^\/matches\/\d+$/);
+  const latest = latestMatch(page);
+  await expect(latest).toContainText(`${goalsFor}–${goalsAgainst}`);
+  await expect(latest).toContainText(opponentName);
+  // League Matches are the norm, so nothing says so.
+  await expect(leadSession(page)).not.toContainText("League");
+  await expect(latest.getByRole("link")).toHaveAttribute(
+    "href",
+    /^\/matches\/\d+$/,
+  );
   await expect(page.getByText("Updated just now")).toBeVisible();
 });
 
-test("the top performers strip scrolls only when it does not fit", async ({
+test("the last session shows who played, best rated first, and is not listed again below", async ({
   page,
+  fakeEa,
   triggerPoll,
 }) => {
+  await fakeEa.setPayload("clubs/matches", [], "leagueMatch");
+  const hour = 3_600_000;
+  const KAB = { id: "914000001", name: "Kabeeble" };
+  const TREV = { id: "914000002", name: "Trevor" };
+  await fakeEa.addMatch(
+    win({
+      matchId: "914000000000001",
+      playedAt: new Date(Date.now() - 30 * hour),
+    }),
+  );
+  await fakeEa.addMatch(
+    withLineup(
+      loss({
+        matchId: "914000000000002",
+        playedAt: new Date(Date.now() - 25 * hour),
+      }),
+      [
+        { player: TREV, rating: 6.5 },
+        { player: KAB, goals: 1, rating: 8.4 },
+      ],
+    ),
+  );
   await triggerPoll();
-  const ticker = page.getByRole("region", { name: "Top performers" });
-  const scrolling = ticker.locator(".animate-ticker");
-
-  // A phone first: scrolling there proves the page has hydrated and measured.
-  await page.setViewportSize({ width: 375, height: 800 });
-  await page.goto("/");
-  await expect(scrolling).toHaveCount(1);
-
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(scrolling).toHaveCount(0);
-  await expect(ticker.getByText("tinbs_irl")).toBeVisible();
-});
-
-test("shows the latest Match's top performers above the Matches list", async ({
-  page,
-  triggerPoll,
-}) => {
-  await triggerPoll();
   await page.goto("/");
 
-  // In the recorded Match, tinbs_irl was Man of the Match and Loltown95 scored twice.
-  const ticker = page.getByRole("region", { name: "Top performers" });
-  await expect(ticker.getByText("tinbs_irl").first()).toBeAttached();
-  await expect(ticker.getByText(/Man of the Match/).first()).toBeAttached();
-  await expect(ticker.getByText(/2 goals, 1 assist/).first()).toBeAttached();
-
-  // The hero's Match also heads its Session in the list below.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lost 1");
+  const table = leadSession(page).getByRole("table", {
+    name: "Everyone who played, best rated first",
+  });
+  await expect(table.getByRole("rowheader")).toHaveText([KAB.name, TREV.name]);
+  // Played, Goals, Assists, Rating.
   await expect(
-    page.getByRole("region", { name: /^Session, / }).first(),
+    table.getByRole("row", { name: /^Kabeeble/ }).getByRole("cell"),
+  ).toHaveText(["1", "1", "0", "8.4"]);
+  await table.getByRole("link", { name: KAB.name }).click();
+  await expect(page).toHaveURL(`/players/${KAB.id}`);
+  await page.goBack();
+
+  // Each Match is on the page once.
+  await expect(page.locator('a[href="/matches/914000000000002"]')).toHaveCount(
+    1,
+  );
+  const earlier = page.getByRole("region", { name: /^Session, / });
+  await expect(earlier).toHaveCount(1);
+  await expect(
+    earlier.locator('a[href="/matches/914000000000001"]'),
   ).toBeVisible();
 
   const noSideScroll = await page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,
   );
   expect(noSideScroll).toBe(true);
+});
+
+test("changing the filter keeps it on screen, with its focus, as the last session goes", async ({
+  page,
+  fakeEa,
+  triggerPoll,
+}) => {
+  await fakeEa.addMatch(win({ matchType: "playoffMatch" }));
+  await triggerPoll();
+  await page.goto("/");
+  await expect(page.getByText("Updated just now")).toBeVisible();
+
+  const league = page.getByRole("button", { name: "League", exact: true });
+  await league.scrollIntoViewIfNeeded();
+  await league.focus();
+  for (const leads of [0, 1]) {
+    await page.keyboard.press("Enter");
+    await expect(leadSession(page)).toHaveCount(leads);
+    await expect(league).toBeInViewport();
+    await expect(league).toBeFocused();
+  }
+});
+
+test("green fills a win's score and nothing else, and every score says its result", async ({
+  page,
+  fakeEa,
+  triggerPoll,
+}) => {
+  await fakeEa.setPayload("clubs/matches", [], "leagueMatch");
+  const now = Date.now();
+  const at = (minutes: number) => new Date(now - minutes * 60_000);
+  // An earlier Session and the last one, each with every result.
+  for (const [i, start] of [600, 300].entries()) {
+    await fakeEa.addMatch(
+      win({ matchId: `91500000000000${i}1`, playedAt: at(start) }),
+    );
+    await fakeEa.addMatch(
+      draw({ matchId: `91500000000000${i}2`, playedAt: at(start - 20) }),
+    );
+    await fakeEa.addMatch(
+      loss({ matchId: `91500000000000${i}3`, playedAt: at(start - 40) }),
+    );
+  }
+  await triggerPoll();
+  await page.goto("/");
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Won 1, drew 1, lost 1",
+  );
+  const WIN = "rgb(122, 201, 67)";
+  for (const session of await matchList(page).all()) {
+    const matches = session.getByRole("listitem");
+    for (const [i, word] of ["Won", "Drew", "Lost"].entries()) {
+      const match = matches.nth(i);
+      await expect(match.getByText(word, { exact: true })).toBeVisible();
+      const greens = await match
+        .locator("*")
+        .evaluateAll(
+          (els, green) =>
+            els.filter((el) => getComputedStyle(el).backgroundColor === green)
+              .length,
+          WIN,
+        );
+      expect(greens, word).toBe(word === "Won" ? 1 : 0);
+    }
+  }
+});
+
+test("only a playoff is named, and a rage quit says who quit", async ({
+  page,
+  fakeEa,
+  triggerPoll,
+}) => {
+  await fakeEa.addMatch(win({ matchType: "playoffMatch" }));
+  await fakeEa.addMatch(dnf());
+  await triggerPoll();
+  await page.goto("/");
+
+  await expect(latestMatch(page)).toContainText(/\d{2}:\d{2}, they rage quit$/);
+  await expect(
+    leadSession(page)
+      .getByRole("listitem")
+      .filter({ hasText: /\d{2}:\d{2}, playoff$/ }),
+  ).toHaveCount(1);
+  await expect(page.getByRole("main")).not.toContainText("DNF");
 });
 
 test("clicking the latest Match opens its Match page", async ({
@@ -109,26 +212,11 @@ test("clicking the latest Match opens its Match page", async ({
   await page.goto("/");
 
   const { opponentName } = newestFixtureMatch();
-  await latestMatch(page).getByRole("link").first().click();
+  await latestMatch(page).getByRole("link").click();
   await expect(page).toHaveURL(/\/matches\/\d+$/);
   await expect(
     page.getByRole("heading", { level: 1, name: `v ${opponentName}` }),
   ).toBeVisible();
-});
-
-test("flags a rage quit on the latest Match", async ({
-  page,
-  fakeEa,
-  triggerPoll,
-}) => {
-  await fakeEa.addMatch(dnf());
-  await triggerPoll();
-  await page.goto("/");
-
-  await expect(
-    latestMatch(page).getByText("They rage quit", { exact: true }),
-  ).toBeVisible();
-  await expect(page.getByRole("main")).not.toContainText("DNF");
 });
 
 test("picks up a new result after 60s without a reload", async ({
@@ -139,24 +227,19 @@ test("picks up a new result after 60s without a reload", async ({
   await page.clock.install();
   await triggerPoll();
   await page.goto("/");
-  const { goalsFor, goalsAgainst, opponentName } = newestFixtureMatch();
-  await expect(latestMatch(page)).toContainText(
-    scoreLine(goalsFor, opponentName, goalsAgainst),
-  );
+  const { goalsFor, goalsAgainst } = newestFixtureMatch();
+  await expect(latestMatch(page)).toContainText(`${goalsFor}–${goalsAgainst}`);
   // Survives only if the page is not reloaded.
   await page.evaluate(() => {
     (window as unknown as { stayedOpen: boolean }).stayedOpen = true;
   });
 
-  // `win()` clones the newest recorded Match, so the Opponent is the same.
   await fakeEa.addMatch(win({ goalsFor: 7, goalsAgainst: 0 }));
   await triggerPoll();
-  await expect(latestMatch(page)).not.toContainText(
-    scoreLine(7, opponentName, 0),
-  );
+  await expect(latestMatch(page)).not.toContainText("7–0");
 
   await page.clock.fastForward("01:00");
-  await expect(latestMatch(page)).toContainText(scoreLine(7, opponentName, 0));
+  await expect(latestMatch(page)).toContainText("7–0");
   expect(
     await page.evaluate(
       () => (window as unknown as { stayedOpen?: boolean }).stayedOpen,
@@ -210,12 +293,12 @@ test("shows a friendly empty state with an empty database", async ({
 }) => {
   await page.goto("/");
 
-  await expect(page.getByText("No Matches", { exact: true })).toBeVisible();
-  await expect(latestMatch(page)).toHaveCount(0);
+  await expect(page.getByText("No matches", { exact: true })).toBeVisible();
+  await expect(leadSession(page)).toHaveCount(0);
   await expect(page.getByText(/Updated/)).toHaveCount(0);
 });
 
-test("a filtered or later page has no hero, only the list", async ({
+test("a filtered page has no lead session, only the list", async ({
   page,
   triggerPoll,
 }) => {
@@ -225,7 +308,10 @@ test("a filtered or later page has no hero, only the list", async ({
   await expect(
     page.getByRole("region", { name: /^Session, / }).first(),
   ).toBeVisible();
-  await expect(latestMatch(page)).toHaveCount(0);
+  await expect(leadSession(page)).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Matches" }),
+  ).toBeVisible();
 });
 
 test("the old Matches and Sessions addresses redirect home, keeping the filter", async ({
@@ -261,7 +347,7 @@ test("the nav is the four tabs of ADR 0008, and Opponent pages still load by URL
   );
 
   // A Match page still links to its Opponent, and the list still loads.
-  await latestMatch(page).getByRole("link").first().click();
+  await latestMatch(page).getByRole("link").click();
   await page.getByRole("link", { name: /^Head-to-head with / }).click();
   await expect(page).toHaveURL(/\/opponents\/\d+$/);
   await page.goto("/opponents");

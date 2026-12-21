@@ -20,7 +20,7 @@ import {
   formatSignedDecimal,
   NO_VALUE,
 } from "~/lib/number-format";
-import { capitalise } from "~/lib/text";
+import { capitalise, uncapitalise } from "~/lib/text";
 import { isFormerSquadMember } from "~/roster";
 
 import { isCountedAppearance } from "./counted";
@@ -1051,7 +1051,7 @@ export function outcomeSplit(
           TIME_OF_DAY,
           (m) => timeOfDay(m.playedAt),
           ({ label }) => ({
-            group: `kicking off ${lowerFirst(label)}`,
+            group: `kicking off ${uncapitalise(label)}`,
             rest: "at other times",
             counts: ["then", "at other times"],
           }),
@@ -1543,7 +1543,3 @@ export const PLAYER_SPLIT_STATS: readonly PlayerSplitStat[] = [
     format: formatPercentage,
   },
 ];
-
-function lowerFirst(text: string): string {
-  return text.charAt(0).toLowerCase() + text.slice(1);
-}

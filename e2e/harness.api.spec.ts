@@ -5,6 +5,7 @@
 import { EA_BROWSER_HEADERS } from "../app/ea/client.ts";
 import { OPPONENT_RATINGS_VARIANT } from "../app/ea/endpoints.ts";
 import { win } from "./support/match-builders.ts";
+import { leadSession } from "./support/match-list.ts";
 import {
   E2E_INSTANCE,
   FAKE_ANTHROPIC_URL,
@@ -42,9 +43,7 @@ test("a Poll against the recorded league matches stores them and the pages rende
   expect(JSON.parse(league?.body ?? "[]")).toHaveLength(10);
 
   await page.goto("/");
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Matches" }),
-  ).toBeVisible();
+  await expect(leadSession(page)).toBeVisible();
 });
 
 test("the Worker only talks to the fake EA upstream, with the Chrome header set", async ({
