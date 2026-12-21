@@ -31,7 +31,7 @@ function appearance(
     dnf: false,
     teammateDroppedOut: false,
     positionGroup: "Midfielder",
-    job: "deep-midfield",
+    job: "defensive-midfield",
     goals: 0,
     assists: 0,
     shots: 0,
@@ -50,7 +50,7 @@ function appearance(
   };
 }
 
-/** A in m1..m5 (3 in deep midfield, then 2 up front, losing m5); B in m3..m6, all up front. */
+/** A in m1..m5 (3 in defensive midfield, then 2 up front, losing m5); B in m3..m6, all up front. */
 const A = [
   appearance("m1"),
   appearance("m2"),
@@ -92,18 +92,18 @@ describe("comparableJobs", () => {
       comparableJobs([
         {
           playerId: "1",
-          appearances: [...did("forward", 9), ...did("deep-midfield", 4)],
+          appearances: [...did("forward", 9), ...did("defensive-midfield", 4)],
         },
         {
           playerId: "2",
           appearances: [
             ...did("forward", 1),
-            ...did("deep-midfield", 8),
+            ...did("defensive-midfield", 8),
             ...did("defence", 5),
           ],
         },
       ]),
-    ).toEqual(["deep-midfield", "forward"]);
+    ).toEqual(["defensive-midfield", "forward"]);
   });
 });
 
@@ -142,7 +142,7 @@ describe("compareSides", () => {
       jobs,
       job,
     } = compareSides(inputs(), "all", RATINGS);
-    // B has only been up front, so A's deep midfield is not on offer.
+    // B has only been up front, so A's defensive midfield is not on offer.
     expect(jobs).toEqual(["forward"]);
     expect(job).toBe("forward");
     expect(a.totals.appearances).toBe(2);

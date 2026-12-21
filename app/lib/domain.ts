@@ -44,7 +44,7 @@ export const POSITION_GROUP_ABBR: Record<PositionGroup, string> = {
 export type Job =
   | "forward"
   | "attacking-midfield"
-  | "deep-midfield"
+  | "defensive-midfield"
   | "defence"
   | "goalkeeper";
 
@@ -52,18 +52,18 @@ export type Job =
 export const JOBS = [
   "forward",
   "attacking-midfield",
-  "deep-midfield",
+  "defensive-midfield",
   "defence",
   "goalkeeper",
 ] as const satisfies readonly Job[];
 
 /** A Job in the words a page needs. */
 export interface JobWords {
-  /** Its heading, chip and table label: "Deep midfield". */
+  /** Its heading, chip and table label: "Defensive midfield". */
   label: string;
-  /** Where in a sentence: "their matches in deep midfield". */
+  /** Where in a sentence: "their matches in defensive midfield". */
   where: string;
-  /** Who does it: "a typical opposing deep midfielder". */
+  /** Who does it: "a typical opposing defensive midfielder". */
   player: string;
 }
 
@@ -74,10 +74,10 @@ export const JOB_WORDS: Record<Job, JobWords> = {
     where: "in attacking midfield",
     player: "attacking midfielder",
   },
-  "deep-midfield": {
-    label: "Deep midfield",
-    where: "in deep midfield",
-    player: "deep midfielder",
+  "defensive-midfield": {
+    label: "Defensive midfield",
+    where: "in defensive midfield",
+    player: "defensive midfielder",
   },
   defence: { label: "Defence", where: "in defence", player: "defender" },
   goalkeeper: { label: "In goal", where: "in goal", player: "goalkeeper" },
@@ -86,6 +86,11 @@ export const JOB_WORDS: Record<Job, JobWords> = {
 /** A Job's label, or what a table calls Appearances with none. */
 export function jobLabel(job: Job | null): string {
   return job === null ? "Unknown" : JOB_WORDS[job].label;
+}
+
+/** " in defensive midfield", to follow "12 matches"; nothing for every Job together. */
+export function inJobWords(job: Job | null): string {
+  return job === null ? "" : ` ${JOB_WORDS[job].where}`;
 }
 
 /** Hot form or Cold form: a Squad Member's last 5 ratings well above or below their usual. */

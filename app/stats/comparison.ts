@@ -50,9 +50,7 @@ export function isSmallSample(matches: number): boolean {
   return matches > 0 && matches < SMALL_SAMPLE;
 }
 
-/**
- * One side's input: a Squad Member's filtered Appearances, oldest first.
- */
+/** One side's input: a Squad Member's filtered Appearances, oldest first. */
 export interface ComparisonSideInput {
   playerId: string;
   appearances: readonly SquadAppearance[];
@@ -127,8 +125,7 @@ export function comparableJobs(inputs: readonly ComparisonSideInput[]): Job[] {
  * both did it, or else the first of `comparableJobs`. "All jobs", or two who
  * never did the same one, counts every Appearance. "Played together" keeps
  * the Shared Matches among a side's own, whatever the other did in them; the
- * shared record covers every Shared Match.
- * `ratings` is every Squad Member's in the filtered Matches, for Above team
+ * shared record covers every Shared Match. `ratings` is every Squad Member's in the filtered Matches, for Above team
  * and the Rating link.
  */
 export function compareSides(

@@ -4,7 +4,7 @@
  *
  *   ?types=league&range=30d&season=2
  *   ?from=2026-10-05&to=2026-10-12
- *   ?job=deep-midfield
+ *   ?job=defensive-midfield
  *   ?campaign=current|previous|3
  *
  * Defaults (Competitive Matches, DNF included, all dates, all Seasons, no

@@ -69,10 +69,10 @@ test("a Squad Member with five Appearances gets a summary of how they play, with
     summary.getByRole("heading", { name: "Player summary" }),
   ).toBeVisible();
   await expect(summary).toContainText(
-    /Fake paragraphs for deep-midfield \(reply \d+\)\./,
+    /Fake paragraphs for defensive-midfield \(reply \d+\)\./,
   );
   await expect(summary).toContainText(
-    `How ${KAB.name} plays in deep midfield, from every match on record. The filters don't change this.`,
+    `How ${KAB.name} plays in defensive midfield, from every match on record. The filters don't change this.`,
   );
   await expect(summary.getByRole("button")).toHaveCount(0);
   await expect(page.getByRole("main")).not.toContainText(AI_LABEL);
@@ -109,12 +109,12 @@ test("a Squad Member gets a summary for each job they have done five times, and 
   const jobs = page.getByRole("group", { name: "Job", exact: true });
   await expect(jobs.getByRole("button")).toHaveText([
     "Up front",
-    "Deep midfield",
+    "Defensive midfield",
     "Defence",
   ]);
 
-  await page.goto(`/players/${KAB.id}?job=deep-midfield`);
-  await expect(summary).toContainText(/Fake paragraphs for deep-midfield/);
+  await page.goto(`/players/${KAB.id}?job=defensive-midfield`);
+  await expect(summary).toContainText(/Fake paragraphs for defensive-midfield/);
   await expect(summary).not.toContainText(/Fake paragraphs for forward/);
 
   // Nothing is written about a job done twice.

@@ -1,8 +1,8 @@
 /**
  * A Comparison's URL format (CLUBS-20): which two Squad Members and which
  * Matches ("All matches" or "Played together"). Lives in the URL next to the
- * filter (whose Job applies to both sides) and source, so a
- * Comparison can be shared:
+ * filter (whose Job applies to both sides) and source, so a Comparison can be
+ * shared:
  *
  *   /compare?players=256171605,380993182&scope=together
  *
@@ -92,8 +92,9 @@ export function canonicalComparisonParams(
 
 /**
  * The compare page for these Squad Members, opened from a page with the
- * global filter in `from` (the Squad table, a profile). The filter and the source
- * carry over; a Job picked there does not, since the two may not share it.
+ * global filter in `from` (the Squad table, a profile). The filter and the
+ * source carry over; a Job picked there does not, since the two may not share
+ * it.
  */
 export function comparePath(
   from: URLSearchParams,

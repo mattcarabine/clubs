@@ -1,11 +1,11 @@
 /**
  * Player summaries (CLUBS-94): a short description of how a Squad Member
  * plays, from every recorded Match rather than one week (the coaching notes
- * are the weekly view), one for each Job they have done enough
- * of (CLUBS-107). One call per Squad Member covers them all, and only once a London
- * week they played in is over (released like the coaching notes, Monday
- * 09:00 London): the version is the week of their latest Appearance, so
- * someone who has not played since keeps the summary they have.
+ * are the weekly view), one for each Job they have done enough of
+ * (CLUBS-107). One call per Squad Member covers them all, and only once a
+ * London week they played in is over (released like the coaching notes,
+ * Monday 09:00 London): the version is the week of their latest Appearance,
+ * so someone who has not played since keeps the summary they have.
  */
 import { latestCoachingWeek } from "~/lib/coaching-week";
 import { JOB_WORDS, JOBS, type Job } from "~/lib/domain";
@@ -70,7 +70,7 @@ export const playerSummaryWriter: AiWriter<SummarySubject> = {
   },
 };
 
-const INSTRUCTIONS = `Write a player summary for the Squad Member in the data: how they play, from every Match on record. The data has one entry per job they have done regularly: up front, attacking midfield, deep midfield, defence or in goal.
+const INSTRUCTIONS = `Write a player summary for the Squad Member in the data: how they play, from every Match on record. The data has one entry per job they have done regularly: up front, attacking midfield, defensive midfield, defence or in goal.
 - "summaries": one per job in the data, using its "job". Each has "paragraphs": two or three short paragraphs of two to four plain sentences each. First the kind of player they are in that job and what they bring. Then what they give away or do little of. A third only when something else stands out, such as where they shoot from, how they pass or where they win the ball.
 - With more than one job, each summary stands alone and reads differently: a reader sees one at a time. Say what changes when they do it.
 - This describes their style over the long run, not their form: nothing about this week, lately, or any one Match.
@@ -103,10 +103,10 @@ export function playerSummaryTask(
 const isJob = (value: unknown): value is Job => JOBS.includes(value as Job);
 
 /**
- * One write-up per Job, keyed `playerSummaryKey`, or none unless
- * the reply has exactly one summary for each Job in the input, each 1
- * to `MAX_PARAGRAPHS` paragraphs within `MAX_PARAGRAPH_LENGTH`. Exported
- * for unit tests.
+ * One write-up per Job, keyed `playerSummaryKey`, or none unless the
+ * reply has exactly one summary for each Job in the input, each 1 to
+ * `MAX_PARAGRAPHS` paragraphs within `MAX_PARAGRAPH_LENGTH`. Exported for
+ * unit tests.
  */
 export function playerSummaryWriteups(
   output: unknown,

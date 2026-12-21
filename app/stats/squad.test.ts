@@ -95,7 +95,7 @@ describe("squadTables", () => {
 
   it("adds each Squad Member up once, and lists them in every Job they did", () => {
     const { overall, jobs } = squadTables([
-      did("1", "deep-midfield", { goals: 1 }),
+      did("1", "defensive-midfield", { goals: 1 }),
       did("1", "forward", { goals: 2 }),
       did("1", "forward", { goals: 3 }),
       did("2", "forward", { assists: 1 }),
@@ -110,7 +110,7 @@ describe("squadTables", () => {
     ]);
     expect(overall[0].jobs).toEqual([
       { job: "forward", appearances: 2 },
-      { job: "deep-midfield", appearances: 1 },
+      { job: "defensive-midfield", appearances: 1 },
     ]);
     expect(
       jobs.map(({ job, rows }) => [
@@ -125,7 +125,7 @@ describe("squadTables", () => {
           ["2", 1, 0],
         ],
       ],
-      ["deep-midfield", [["1", 1, 1]]],
+      ["defensive-midfield", [["1", 1, 1]]],
     ]);
   });
 });

@@ -29,7 +29,7 @@ test.beforeEach(async ({ fakeEa }) => {
 
 /**
  * 15 Matches a day apart. The first 10 are League Matches with everyone in
- * their usual job (Hot Hand in deep midfield); the last 5 are Playoff Matches,
+ * their usual job (Hot Hand in defensive midfield); the last 5 are Playoff Matches,
  * with Hot Hand at `hotRecentPos`. New Boy misses the first Match, so has
  * only 9 before the last 5.
  */

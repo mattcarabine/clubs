@@ -8,10 +8,10 @@ import {
   bare,
   KABEEBLE,
   lineup,
-  lineupCell,
   playing,
   TINBS,
 } from "./support/match-events.ts";
+import { memberCell } from "./support/squad-tables.ts";
 import { expect, test } from "./support/test.ts";
 
 // CLUBS-87: the real score of a Rage Quit, the stats EA wipes when a player
@@ -93,8 +93,8 @@ test("a player who left early gets their goals, assists, shots and passes back",
 
   await page.goto(`/matches/${match.match.matchId}`);
   const ours = lineup(page, "A Bloo Bloo");
-  await expect(await lineupCell(ours, "Kabeeble", "G")).toHaveText("2");
-  await expect(await lineupCell(ours, "Kabeeble", "A")).toHaveText("1");
+  await expect(await memberCell(ours, "Kabeeble", "G")).toHaveText("2");
+  await expect(await memberCell(ours, "Kabeeble", "A")).toHaveText("1");
   await expect(
     ours.getByRole("row").filter({ hasText: "Kabeeble" }),
   ).not.toContainText("Rage quit");
@@ -132,6 +132,6 @@ test("a player whose minutes EA lost still played", async ({
     .filter({ hasText: "tinbs_irl" });
   await expect(row).not.toContainText("Rage quit");
   await expect(
-    await lineupCell(lineup(page, "A Bloo Bloo"), "tinbs_irl", "G"),
+    await memberCell(lineup(page, "A Bloo Bloo"), "tinbs_irl", "G"),
   ).toHaveText("1");
 });

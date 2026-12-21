@@ -31,7 +31,7 @@ function appearance(
   overrides: Partial<EventAppearance> = {},
 ): EventAppearance {
   return {
-    job: "deep-midfield",
+    job: "defensive-midfield",
     secondsPlayed: FULL_MATCH,
     redCards: 0,
     events,
@@ -274,8 +274,8 @@ describe("standing", () => {
 
 describe("yardstickTotals", () => {
   const opponents = jobTotals([
-    appearance({ "6": 4 }, { job: "deep-midfield" }),
-    appearance({ "6": 2 }, { job: "deep-midfield" }),
+    appearance({ "6": 4 }, { job: "defensive-midfield" }),
+    appearance({ "6": 2 }, { job: "defensive-midfield" }),
     appearance({ "6": 9 }, { job: "defence" }),
     appearance({ "6": 50 }, { job: null }),
   ]);
@@ -290,7 +290,7 @@ describe("yardstickTotals", () => {
 
   it("weights each Job by the time spent in it", () => {
     const own = [
-      appearance({}, { job: "deep-midfield" }),
+      appearance({}, { job: "defensive-midfield" }),
       appearance({}, { job: "defence" }),
     ];
     const yardstick = yardstickTotals(own, opponents);

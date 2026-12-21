@@ -27,12 +27,12 @@ describe("parseStatsFilter", () => {
   it("reads every field", () => {
     expect(
       parseStatsFilter(
-        params("types=playoff,league&dnf=0&range=30d&job=deep-midfield"),
+        params("types=playoff,league&dnf=0&range=30d&job=defensive-midfield"),
       ),
     ).toEqual({
       matchTypes: ["League", "Playoff"],
       dates: { kind: "preset", preset: "30d" },
-      job: "deep-midfield",
+      job: "defensive-midfield",
     });
   });
 

@@ -11,7 +11,7 @@ import {
 import { expect, test } from "./support/test.ts";
 
 // CLUBS-9: the Squad page at /squad. CLUBS-107: one overall table, then one
-// for each job. Everyone in these specs plays in deep midfield, as recorded.
+// for each job. Everyone in these specs plays in defensive midfield, as recorded.
 
 /** Squad Members that exist only in these specs. */
 const ALPHA = { id: "900000001", name: "Alpha Striker" };
@@ -277,7 +277,7 @@ test("the table scrolls inside itself on a 375px phone", async ({
   // The table is wider than the phone and scrolls in its own region,
   // with the name column pinned.
   const region = page.getByRole("region", {
-    name: "Squad members in deep midfield",
+    name: "Squad members in defensive midfield",
     exact: true,
   });
   const scrolls = await region.evaluate(

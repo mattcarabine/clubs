@@ -28,7 +28,7 @@ function appearance(overrides: Partial<SquadAppearance> = {}): SquadAppearance {
     dnf: false,
     teammateDroppedOut: false,
     positionGroup: "Midfielder",
-    job: "deep-midfield",
+    job: "defensive-midfield",
     goals: 0,
     assists: 0,
     shots: 0,

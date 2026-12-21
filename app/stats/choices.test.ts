@@ -133,24 +133,24 @@ describe("choiceBreakdown", () => {
     {
       playerId: "a",
       name: "Ada",
-      // Up front mostly, with some deep midfield as two Build Types.
+      // Up front mostly, with some defensive midfield as two Build Types.
       jobs: [
         did("forward", counts(40, 80, 200, 80)),
-        did("deep-midfield", counts(20, 60, 80, 40)),
-        did("deep-midfield", counts(20, 60, 80, 40)),
+        did("defensive-midfield", counts(20, 60, 80, 40)),
+        did("defensive-midfield", counts(20, 60, 80, 40)),
       ],
     },
     {
       playerId: "b",
       name: "Bo",
-      jobs: [did("deep-midfield", counts(30, 90, 200, 80))],
+      jobs: [did("defensive-midfield", counts(30, 90, 200, 80))],
     },
     { playerId: "c", name: "Cy", jobs: [did("defence", counts(1, 1, 1, 1))] },
   ];
-  // Opposing forwards take a good or best option 25% of the time, deep midfielders 35%.
+  // Opposing forwards take a good or best option 25% of the time, defensive midfielders 35%.
   const opponents = [
     did("forward", counts(40, 60, 220, 80)),
-    did("deep-midfield", counts(40, 100, 180, 80)),
+    did("defensive-midfield", counts(40, 100, 180, 80)),
   ];
 
   it("adds every Squad Member in every Job into Our Club's mix", () => {
@@ -160,7 +160,7 @@ describe("choiceBreakdown", () => {
   });
 
   it("lists a Squad Member in every Job they did, against the opposing humans in it", () => {
-    // Up front Ada's 30% is 5 points up. In deep midfield her 40% is 5 up and
+    // Up front Ada's 30% is 5 points up. In defensive midfield her 40% is 5 up and
     // Bo's 30% is 5 down. Cy has too few choices to list, so defence has no-one.
     expect(choiceBreakdown(players, opponents)?.jobs).toMatchObject([
       {
@@ -171,7 +171,7 @@ describe("choiceBreakdown", () => {
         ],
       },
       {
-        job: "deep-midfield",
+        job: "defensive-midfield",
         yardstick: { goodOrBest: 35 },
         players: [
           { name: "Ada", mix: { total: 400, goodOrBest: 40 }, edge: 5 },

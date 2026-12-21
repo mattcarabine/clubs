@@ -55,7 +55,7 @@ function bestFirstItems(
 /**
  * Influence (CLUBS-85), the lead of a profile: how much of what the team
  * does comes from this Squad Member, what they add and what they give away
- * beside a typical opponent in their position, and what goes with winning.
+ * beside a typical opponent in the same job, and what goes with winning.
  * Figures only: there is no score.
  */
 export function Influence({ name, events, against }: InfluenceProps) {

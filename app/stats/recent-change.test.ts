@@ -202,7 +202,7 @@ describe("formIndicator", () => {
   const did = (job: Job | null, ratings: (number | null)[]) =>
     ratings.map((rating) => ({ rating, job }));
   const ratings = (usual: number[], last5: number[]) =>
-    did("deep-midfield", [...usual, ...last5]);
+    did("defensive-midfield", [...usual, ...last5]);
   const repeat = (count: number, rating: number) =>
     Array<number>(count).fill(rating);
 
@@ -241,7 +241,7 @@ describe("formIndicator", () => {
   it("skips unrated Appearances in both averages", () => {
     const apps = [
       ...ratings(repeat(10, 7), []),
-      ...did("deep-midfield", [null]),
+      ...did("defensive-midfield", [null]),
       ...ratings([], repeat(4, 8)),
     ];
     expect(formIndicator(apps)).toMatchObject({
@@ -252,12 +252,12 @@ describe("formIndicator", () => {
   });
 
   it("never reads a change of Job as a change of form (CLUBS-107)", () => {
-    // 8.5 up front and 6.5 in deep midfield are both their usual.
+    // 8.5 up front and 6.5 in defensive midfield are both their usual.
     const settled = [
       ...did("forward", repeat(12, 8.5)),
-      ...did("deep-midfield", repeat(12, 6.5)),
+      ...did("defensive-midfield", repeat(12, 6.5)),
     ];
-    const moved = [...settled, ...did("deep-midfield", repeat(5, 6.5))];
+    const moved = [...settled, ...did("defensive-midfield", repeat(5, 6.5))];
     expect(formIndicator(moved)).toBeNull();
     expect(hasFormBaseline(moved)).toBe(true);
     // Better than usual in each, whatever the average of the two.
@@ -265,7 +265,7 @@ describe("formIndicator", () => {
       formIndicator([
         ...settled,
         ...did("forward", [9.5, 9.5]),
-        ...did("deep-midfield", [7.5, 7.5, 7.5]),
+        ...did("defensive-midfield", [7.5, 7.5, 7.5]),
       ]),
     ).toMatchObject({ status: "hot", text: "Last 5: 8.3 avg vs 7.3 usual" });
   });

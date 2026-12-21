@@ -1,8 +1,8 @@
 /**
  * What player summaries are written from (CLUBS-94): one Squad Member's
  * style over every recorded Match up to the end of a London week, once for
- * each Job they have done enough of, as the profile's Influence
- * and "How they play" show it.
+ * each Job they have done enough of, as the profile's Influence and "How
+ * they play" show it.
  */
 import { and, count, eq, max } from "drizzle-orm";
 
@@ -39,16 +39,16 @@ export interface PlayerSummarySubject {
   weekStart: CalendarDate;
 }
 
-/** The subject of one Job's summary: "935000001/deep-midfield". */
+/** The subject of one Job's summary: "935000001/defensive-midfield". */
 export function playerSummaryKey(playerId: string, job: Job): string {
   return `${playerId}/${job}`;
 }
 
 /**
  * Every Squad Member with `MIN_SUMMARY_APPEARANCES` in a Job up to the
- * end of `week`, in ID order, each as of the week they last played
- * in: so new summaries are due only after a week they played. One query,
- * counted in SQL: it runs on every Poll.
+ * end of `week`, in ID order, each as of the week they last played in: so new
+ * summaries are due only after a week they played. One query, counted in SQL:
+ * it runs on every Poll.
  */
 export async function playerSummarySubjects(
   db: Db,
@@ -145,8 +145,8 @@ export interface PlayerSummaryBrief {
 
 /**
  * One Squad Member's brief as of the end of the week starting `weekStart`,
- * or null when no Job has Match Events to describe by then. Two
- * queries. `nameFor` shapes the name, e.g. for a prompt.
+ * or null when no Job has Match Events to describe by then. Two queries.
+ * `nameFor` shapes the name, e.g. for a prompt.
  */
 export async function getPlayerSummaryBrief(
   db: Db,

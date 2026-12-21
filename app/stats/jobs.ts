@@ -15,7 +15,7 @@ import { groupBy } from "./summaries";
 
 /**
  * Midfielders with this Build Type and above play attacking midfield, those
- * below it deep midfield (the owner's cut, checked against what opposing
+ * below it defensive midfield (the owner's cut, checked against what opposing
  * midfielders with each type do: docs/adr/0010). EA names none of them.
  */
 export const ATTACKING_BUILD_TYPE = 9;
@@ -39,7 +39,7 @@ export function jobOf(
   if (buildType === null) return null;
   return buildType >= ATTACKING_BUILD_TYPE
     ? "attacking-midfield"
-    : "deep-midfield";
+    : "defensive-midfield";
 }
 
 /** Fewer Appearances than this in a Job are marked "Small sample". */

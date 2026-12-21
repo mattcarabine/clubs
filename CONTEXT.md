@@ -77,7 +77,7 @@ A figure worked out from a Squad Member's Match Events over a set of Appearances
 _Avoid_: Hidden stat, advanced stat, metric
 
 **Yardstick**:
-What an Event Stat is set against: the same figure for the opposing humans in the same Job, over the same minutes. On the page it is "a typical opposing deep midfielder".
+What an Event Stat is set against: the same figure for the opposing humans in the same Job, over the same minutes. On the page it is "a typical opposing defensive midfielder".
 _Avoid_: Benchmark, baseline (that is a Squad Member's own earlier Appearances), league average
 
 **Influence**:
@@ -99,7 +99,7 @@ The coarse position EA reports for an Appearance: Goalkeeper, Defender, Midfield
 EA's `archetypeid`, a whole number for the kind of player someone set up for a Match. EA names none of them. It splits midfield into two Jobs.
 
 **Job**:
-What a player did in one Match: up front, attacking midfield, deep midfield, defence or in goal. It is their Position Group, with a Midfielder of Build Type 9 or more in attacking midfield and 8 or less in deep midfield (CLUBS-107, ADR 0010). Squad Members change Jobs from Match to Match, so their stats are kept per Job and set against others doing the same one; only Appearances, goals, assists and man of the match are ever added up across Jobs. A Midfielder with no Build Type has no Job and counts only in that overall line.
+What a player did in one Match: up front, attacking midfield, defensive midfield, defence or in goal. It is their Position Group, with a Midfielder of Build Type 9 or more in attacking midfield and 8 or less in defensive midfield (CLUBS-107, ADR 0010). Squad Members change Jobs from Match to Match, so their stats are kept per Job and set against others doing the same one; only Appearances, goals, assists and man of the match are ever added up across Jobs. A Midfielder with no Build Type has no Job and counts only in that overall line.
 _Avoid_: Main position, position, role, archetype, GK/DEF/MID/FWD
 
 **Rage Quit**:

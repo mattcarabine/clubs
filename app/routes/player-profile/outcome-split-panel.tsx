@@ -21,8 +21,7 @@ type OutcomeSplitPanelProps = {
 /**
  * "Wins vs draws and defeats" (CLUBS-25): the Squad Member's stats in Wins
  * beside the same stats in Dropped Points, over the Appearances the profile
- * counts.
- * The profile shows it only when there are Appearances to split.
+ * counts. The profile shows it only when there are Appearances to split.
  */
 export function OutcomeSplitPanel({
   split,

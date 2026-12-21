@@ -14,10 +14,10 @@ import {
 const apps = (...jobs: (Job | null)[]) => jobs.map((job, id) => ({ id, job }));
 
 describe("jobOf", () => {
-  it("splits midfielders by Build Type: 9 and up attack, 8 and below sit deep", () => {
+  it("splits midfielders by Build Type: 9 and up attack, 8 and below defend", () => {
     expect(ATTACKING_BUILD_TYPE).toBe(9);
-    expect(jobOf("Midfielder", 8)).toBe("deep-midfield");
-    expect(jobOf("Midfielder", 5)).toBe("deep-midfield");
+    expect(jobOf("Midfielder", 8)).toBe("defensive-midfield");
+    expect(jobOf("Midfielder", 5)).toBe("defensive-midfield");
     expect(jobOf("Midfielder", 9)).toBe("attacking-midfield");
     expect(jobOf("Midfielder", 13)).toBe("attacking-midfield");
   });
@@ -38,10 +38,16 @@ describe("jobCounts", () => {
   it("lists the Jobs done, most Appearances first, ties up front first", () => {
     expect(
       jobCounts(
-        apps("defence", "deep-midfield", null, "forward", "deep-midfield"),
+        apps(
+          "defence",
+          "defensive-midfield",
+          null,
+          "forward",
+          "defensive-midfield",
+        ),
       ),
     ).toEqual([
-      { job: "deep-midfield", appearances: 2 },
+      { job: "defensive-midfield", appearances: 2 },
       { job: "forward", appearances: 1 },
       { job: "defence", appearances: 1 },
     ]);
@@ -57,17 +63,17 @@ describe("inJob", () => {
 });
 
 describe("chosenJob", () => {
-  const offered: Job[] = ["deep-midfield", "forward"];
+  const offered: Job[] = ["defensive-midfield", "forward"];
 
   it("is the one picked when it is on offer, or else the first", () => {
     expect(chosenJob(offered, "forward")).toBe("forward");
-    expect(chosenJob(offered, undefined)).toBe("deep-midfield");
-    expect(chosenJob(offered, "goalkeeper")).toBe("deep-midfield");
+    expect(chosenJob(offered, undefined)).toBe("defensive-midfield");
+    expect(chosenJob(offered, "goalkeeper")).toBe("defensive-midfield");
     expect(chosenJob([], "forward")).toBeNull();
   });
 
   it('counts every Job for "all" only where the page allows it', () => {
-    expect(chosenJob(offered, ALL_JOBS)).toBe("deep-midfield");
+    expect(chosenJob(offered, ALL_JOBS)).toBe("defensive-midfield");
     expect(chosenJob(offered, ALL_JOBS, { allowAll: true })).toBeNull();
   });
 });

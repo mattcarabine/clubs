@@ -26,7 +26,7 @@ function appearance(
     dnf: false,
     teammateDroppedOut: false,
     positionGroup: "Midfielder",
-    job: "deep-midfield",
+    job: "defensive-midfield",
     goals: 0,
     assists: 0,
     shots: 0,
@@ -82,8 +82,8 @@ describe("coachingBriefs", () => {
     const briefs = coachingBriefs(
       [
         appearance("2026-10-01T19:00:00Z", { job: "forward" }),
-        appearance("2026-10-13T19:00:00Z", { job: "deep-midfield" }),
-        appearance("2026-10-14T19:00:00Z", { job: "deep-midfield" }),
+        appearance("2026-10-13T19:00:00Z", { job: "defensive-midfield" }),
+        appearance("2026-10-14T19:00:00Z", { job: "defensive-midfield" }),
       ],
       WEEK,
       (name) => name.toUpperCase(),
@@ -91,7 +91,7 @@ describe("coachingBriefs", () => {
     const [brief] = briefs;
     expect(brief.name).toBe("KABEEBLE");
     expect(brief.byJob.map((b) => [b.job, b.totals.appearances])).toEqual([
-      ["deep-midfield", 2],
+      ["defensive-midfield", 2],
       ["forward", 1],
     ]);
     expect(brief.outcomeSplit.wins.appearances).toBe(3);
@@ -108,7 +108,7 @@ describe("coachingBriefs", () => {
     );
     const midfield = Array.from({ length: 6 }, (_, i) =>
       appearance(`2026-10-13T${19 + (i % 4)}:${10 + i}:00Z`, {
-        job: "deep-midfield",
+        job: "defensive-midfield",
         rating: 6,
       }),
     );
@@ -117,7 +117,7 @@ describe("coachingBriefs", () => {
     // the goals and ratings they had as a forward are not the yardstick.
     expect(brief.jobsInWeek).toMatchObject([
       {
-        job: "deep-midfield",
+        job: "defensive-midfield",
         weekTotals: { appearances: 6 },
         recentChanges: { ready: false },
       },
@@ -126,7 +126,10 @@ describe("coachingBriefs", () => {
     expect(brief.formReady).toBe(false);
     // The whole record is still there for the coach to read.
     expect(brief.allTime.appearances).toBe(26);
-    expect(brief.byJob.map((b) => b.job)).toEqual(["forward", "deep-midfield"]);
+    expect(brief.byJob.map((b) => b.job)).toEqual([
+      "forward",
+      "defensive-midfield",
+    ]);
   });
 
   it("has an entry for each Job done in the week, most Appearances first", () => {
@@ -145,7 +148,7 @@ describe("coachingBriefs", () => {
         j.weekTotals.goals,
       ]),
     ).toEqual([
-      ["deep-midfield", 2, 0],
+      ["defensive-midfield", 2, 0],
       ["forward", 1, 3],
     ]);
     // One line still adds the whole week up.

@@ -11,25 +11,25 @@ export function overallTable(page: Page): Locator {
   return page.getByRole("table", { name: "Squad members", exact: true });
 }
 
-/** One Job's table. The recorded line-up's midfielder sits deep. */
-export function jobTable(page: Page, job: Job = "deep-midfield"): Locator {
+/** One Job's table. The recorded line-up's midfielder is a defensive one. */
+export function jobTable(page: Page, job: Job = "defensive-midfield"): Locator {
   return page.getByRole("table", {
     name: `Squad members ${JOB_WORDS[job].where}`,
     exact: true,
   });
 }
 
-/** One Squad Member's row in one of these tables. */
-export function memberRow(table: Locator, name: string): Locator {
+/** The row of any table whose row header matches `name`, e.g. a Squad Member's. */
+export function memberRow(table: Locator, name: string | RegExp): Locator {
   return table.locator("tbody tr").filter({
     has: table.page().getByRole("rowheader", { name: new RegExp(name) }),
   });
 }
 
-/** One Squad Member's cell in the column with this header. */
+/** That row's cell in the column with this header. */
 export async function memberCell(
   table: Locator,
-  name: string,
+  name: string | RegExp,
   header: string,
 ): Promise<Locator> {
   const headers = await table.getByRole("columnheader").allTextContents();

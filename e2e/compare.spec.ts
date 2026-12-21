@@ -478,7 +478,7 @@ test("both sides count a job they have each done (CLUBS-107)", async ({
   fakeEa,
   triggerPoll,
 }) => {
-  // Alpha: 3 in deep midfield, 2 up front. Bravo: 4 up front.
+  // Alpha: 3 in defensive midfield, 2 up front. Bravo: 4 up front.
   await recordMatches(fakeEa, triggerPoll, [
     [
       { player: ALPHA, pos: "midfielder" },

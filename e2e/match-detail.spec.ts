@@ -9,13 +9,13 @@ import {
   type Events,
   KABEEBLE,
   lineup,
-  lineupCell,
   OPPONENT_ID,
   playing,
   THEIR_MIDFIELDER,
   TINBS,
 } from "./support/match-events.ts";
 import { daysAgo, record } from "./support/record.ts";
+import { memberCell } from "./support/squad-tables.ts";
 import { expect, test } from "./support/test.ts";
 
 // CLUBS-86: Match Events on the Match page, Compare and Analysis.
@@ -129,7 +129,7 @@ test("line-ups show yellow cards and switch to each player's detail", async ({
   await expect(row("Loltown95").getByRole("img")).toHaveCount(0);
 
   // The basics by default; Detail swaps the columns on both line-ups.
-  await expect(await lineupCell(ours, "Kabeeble", "G")).toBeVisible();
+  await expect(await memberCell(ours, "Kabeeble", "G")).toBeVisible();
   const views = page.getByRole("group", { name: "Line-up stats to show" });
   await views.getByRole("button", { name: "Detail" }).click();
   for (const [header, value] of [
@@ -141,14 +141,14 @@ test("line-ups show yellow cards and switch to each player's detail", async ({
     ["Lost", "5"],
     ["Fls", "1"],
   ]) {
-    await expect(await lineupCell(ours, "Kabeeble", header)).toHaveText(value);
+    await expect(await memberCell(ours, "Kabeeble", header)).toHaveText(value);
   }
   // Phones have no hover, so the short headers are spelled out underneath.
   await expect(page.getByRole("region", { name: "Line-ups" })).toContainText(
     "OnT: shots on target, Thr: through balls",
   );
   // A player EA sent no detail for shows dashes, not zeroes.
-  await expect(await lineupCell(ours, "Loltown95", "OnT")).toHaveText("–");
+  await expect(await memberCell(ours, "Loltown95", "OnT")).toHaveText("–");
   await expect(
     lineup(page, "Bunch of bums").getByRole("columnheader", { name: "OnT" }),
   ).toBeVisible();

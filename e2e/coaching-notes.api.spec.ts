@@ -125,19 +125,19 @@ test("the request carries the week's Appearances, Recent changes, form, stats pe
   for (const text of [
     `"name":"${KAB.name}"`,
     // The one Job they did this week (CLUBS-107).
-    '"jobsThisWeek":[{"job":"Deep midfield","totals":{"appearances":5,',
+    '"jobsThisWeek":[{"job":"Defensive midfield","totals":{"appearances":5,',
     // Recent changes (CLUBS-37), in the profile's own words.
     '"recentChanges":{"improving":[{"change":',
     `{"change":"${KAB.name}'s average rating is up 1.5 over the last 10 Appearances (7.5 vs 6.0)"`,
     // Hot form (CLUBS-40), in football words (CLUBS-48).
     '"form":"Well above their usual ratings: Last 5: 9.0 avg vs',
     // Stats by Job.
-    '"byJob":[{"job":"Deep midfield","appearances":20',
+    '"byJob":[{"job":"Defensive midfield","appearances":20',
     '{"job":"Up front","appearances":3',
     '"inWinsAgainstTheRest":{"inWins":',
     '"allTime":{"appearances":23',
     '"thisWeek":{"totals":{"appearances":5,',
-    '"job":"Deep midfield","minutes":',
+    '"job":"Defensive midfield","minutes":',
   ]) {
     expect(prompt).toContain(text);
   }
@@ -182,7 +182,7 @@ test("each Job a Squad Member did is judged against their usual in it (CLUBS-107
     '"recentChanges":"Not enough Appearances in this job yet to compare"',
     '"form":"Too few Matches in the jobs they did yet to say"',
     // The whole record is still there to read.
-    '"byJob":[{"job":"Deep midfield","appearances":15',
+    '"byJob":[{"job":"Defensive midfield","appearances":15',
     '{"job":"Up front","appearances":5',
   ]) {
     expect(prompt).toContain(text);

@@ -117,7 +117,7 @@ test("hiding a column from its header menu lasts across a reload", async ({
   // rather than back at the top of the page.
   await expect(
     page.getByRole("region", {
-      name: "Squad members in deep midfield",
+      name: "Squad members in defensive midfield",
       exact: true,
     }),
   ).toBeFocused();

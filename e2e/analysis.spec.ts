@@ -56,7 +56,7 @@ function tableRow(page: Page, table: string, name: string | RegExp) {
 async function rowFigures(
   page: Page,
   table: string,
-  name: string,
+  name: string | RegExp,
   headers: readonly string[],
 ) {
   const all = await page
@@ -352,7 +352,7 @@ test("a club's totals are not sampled in a Match one of its players dropped out 
   );
 });
 
-/** STAR up front in 3 Matches and in deep midfield in the rest, with these outcomes. */
+/** STAR up front in 3 Matches and in defensive midfield in the rest, with these outcomes. */
 async function recordPositions(
   fakeEa: Fake,
   triggerPoll: () => Promise<void>,
@@ -388,7 +388,7 @@ test("a job outlier appears when its thresholds are met", async ({
   const outliers = squad.getByRole("table", { name: "Job outliers" });
   await expect(outliers.getByRole("rowheader")).toHaveText([
     `${STAR.name} up front`,
-    `${STAR.name} in deep midfield`,
+    `${STAR.name} in defensive midfield`,
   ]);
   await expect(
     tableRow(page, "Job outliers", `${STAR.name} up front`).getByRole("cell"),
@@ -522,36 +522,28 @@ test("the Squad members table has a row for each job someone did (CLUBS-107)", a
   fakeEa,
   triggerPoll,
 }) => {
-  // Star: 3 up front, then 3 in deep midfield.
+  // Star: 3 up front, then 3 in defensive midfield.
   await recordPositions(fakeEa, triggerPoll, ["W", "W", "L"], ["L", "L", "W"]);
 
   await page.goto("/analysis");
-  const table = page.getByRole("table", {
-    name: "Squad Members in Wins against draws and defeats",
-  });
-  // Find the Played columns by header, since Swing and consistency lead the table.
-  const headers = await table.getByRole("columnheader").allTextContents();
-  // The first column is the row header, so data cells start one along.
-  const playedW = headers.findIndex((h) => h.trim() === "Played W") - 1;
-  const playedDl = headers.findIndex((h) => h.trim() === "Played D/L") - 1;
-  expect(playedW).toBeGreaterThanOrEqual(0);
-
-  const rows = (name: string) =>
-    table
-      .locator("tbody tr")
-      .filter({ has: page.getByRole("rowheader", { name: new RegExp(name) }) });
-  await expect(rows(STAR.name)).toHaveCount(2);
+  const table = "Squad Members in Wins against draws and defeats";
+  await expect(tableRow(page, table, STAR.name)).toHaveCount(2);
   for (const [job, wins, dropped] of [
     ["Up front", "2", "1"],
-    ["Deep midfield", "1", "2"],
+    ["Defensive midfield", "1", "2"],
   ]) {
-    const row = rows(STAR.name).filter({ hasText: job });
-    await expect(row.getByRole("cell").nth(playedW)).toHaveText(wins);
-    await expect(row.getByRole("cell").nth(playedDl)).toHaveText(dropped);
+    const [playedW, playedDl] = await rowFigures(
+      page,
+      table,
+      new RegExp(`${STAR.name}\\s*${job}`),
+      ["Played W", "Played D/L"],
+    );
+    await expect(playedW).toHaveText(wins);
+    await expect(playedDl).toHaveText(dropped);
   }
   // Rock only kept goal.
-  await expect(rows(ROCK.name)).toHaveCount(1);
-  await expect(rows(ROCK.name)).toContainText("In goal");
+  await expect(tableRow(page, table, ROCK.name)).toHaveCount(1);
+  await expect(tableRow(page, table, ROCK.name)).toContainText("In goal");
   // With and without counts every Match, whatever the job.
   await expectWithWithout(page, STAR.name, ["50%", "–", "–"]);
 });
@@ -594,8 +586,8 @@ test("the profile panel shows Wins against Dropped Points for one job", async ({
       .locator("tbody tr")
       .filter({ has: page.getByRole("rowheader", { name: "Appearances" }) })
       .getByRole("cell");
-  // In deep midfield: 1 Win, 2 losses.
-  await page.goto(`/players/${STAR.id}?job=deep-midfield`);
+  // In defensive midfield: 1 Win, 2 losses.
+  await page.goto(`/players/${STAR.id}?job=defensive-midfield`);
   await expect(apps()).toHaveText(["1", "2"]);
   // CLUBS-98: named in plain words, never "Dropped Points".
   await expect(

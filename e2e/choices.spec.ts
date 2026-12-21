@@ -11,12 +11,12 @@ import type { AddMatchBody } from "./fake-ea/control.ts";
 import { OUR_CLUB_ID, win } from "./support/match-builders.ts";
 import {
   bare,
-  type Events,
   KABEEBLE,
   OPPONENT_ID,
   playing,
   THEIR_MIDFIELDER,
   TINBS,
+  verdicts,
 } from "./support/match-events.ts";
 import { expect, test } from "./support/test.ts";
 
@@ -24,16 +24,6 @@ import { expect, test } from "./support/test.ts";
 const LOLTOWN = "274963432";
 /** The opposing forward in the Match every built one clones. */
 const THEIR_FORWARD = "1004605223836";
-
-/** EA's verdicts as Match Events, best first. */
-function verdicts(
-  best: number,
-  good: number,
-  none: number,
-  poor: number,
-): Events {
-  return { 177: best, 176: good, 175: none, 182: poor };
-}
 
 /** What puts a midfielder in attacking midfield. */
 const ATTACKING = { archetypeid: "10" };

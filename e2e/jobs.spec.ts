@@ -1,6 +1,6 @@
 /**
  * CLUBS-107: every match is judged by the job a squad member did in it (up
- * front, attacking midfield, deep midfield, defence or in goal), beside
+ * front, attacking midfield, defensive midfield, defence or in goal), beside
  * others doing the same job, with one overall line that adds everything up.
  */
 // page.evaluate callbacks run in the browser, so they need DOM types.
@@ -16,12 +16,13 @@ import {
 } from "./support/match-builders.ts";
 import {
   bare,
-  type Events,
   OPPONENT_ID,
   playing,
   THEIR_MIDFIELDER,
+  verdicts,
 } from "./support/match-events.ts";
 import { record } from "./support/record.ts";
+import { memberCell } from "./support/squad-tables.ts";
 import { expect, test } from "./support/test.ts";
 
 /** Squad Members that exist only in these specs. */
@@ -31,22 +32,12 @@ const KEEPER = { id: "900000023", name: "Keeper Only" };
 
 const HOUR = 60 * 60 * 1000;
 
-/** EA's verdicts on passes and shots as Match Events, best first. */
-function verdicts(
-  best: number,
-  good: number,
-  none: number,
-  poor: number,
-): Events {
-  return { 177: best, 176: good, 175: none, 182: poor };
-}
-
 /**
  * 18 Matches, oldest first. Mover: 12 up front (all Wins, a goal each, a good
- * or the best option with 20% of 100 choices), then 6 in deep midfield, Build
+ * or the best option with 20% of 100 choices), then 6 in defensive midfield, Build
  * Type 8 (3 Wins and 3 defeats, 2 goals each, 40%). Playmaker: attacking
- * midfield, Build Type 9, in the first 12, deep midfield in the last 6.
- * Keeper is in goal in all 18. The opposing midfielder sits deep and takes a
+ * midfield, Build Type 9, in the first 12, defensive midfield in the last 6.
+ * Keeper is in goal in all 18. The opposing midfielder is a defensive one and takes a
  * good or the best option with 30% of 300 choices in each.
  */
 function matches(): AddMatchBody[] {
@@ -113,22 +104,13 @@ function table(page: Page, name: string) {
 }
 
 /** The cell in `name`'s row and the column headed `header`. */
-async function cell(
+function cell(
   page: Page,
   tableName: string,
   name: string | RegExp,
   header: string,
 ) {
-  const headers = await table(page, tableName)
-    .getByRole("columnheader")
-    .allTextContents();
-  const index = headers.findIndex((h) => h.trim() === header);
-  expect(index, `column ${header}`).toBeGreaterThan(0);
-  return table(page, tableName)
-    .locator("tbody tr")
-    .filter({ has: page.getByRole("rowheader", { name }) })
-    .getByRole("cell")
-    .nth(index - 1);
+  return memberCell(table(page, tableName), name, header);
 }
 
 function tile(page: Page, region: string, label: string) {
@@ -151,16 +133,16 @@ test("the Squad page adds everyone up once, then lists them in every job they di
   );
   await expect(await cell(page, overall, /Moved Mover/, "G")).toHaveText("24");
   await expect(await cell(page, overall, /Moved Mover/, "Jobs")).toHaveText(
-    "Up front 12 · Deep midfield 6",
+    "Up front 12 · Defensive midfield 6",
   );
   await expect(await cell(page, overall, /Play Maker/, "Jobs")).toHaveText(
-    "Attacking midfield 12 · Deep midfield 6",
+    "Attacking midfield 12 · Defensive midfield 6",
   );
 
   await expect(page.getByRole("heading", { level: 3 })).toHaveText([
     "Up front",
     "Attacking midfield",
-    "Deep midfield",
+    "Defensive midfield",
     "In goal",
   ]);
   const upFront = "Squad members up front";
@@ -170,17 +152,17 @@ test("the Squad page adds everyone up once, then lists them in every job they di
   await expect(await cell(page, upFront, /Moved Mover/, "G")).toHaveText("12");
   await expect(table(page, upFront)).not.toContainText(PLAYMAKER.name);
 
-  // Build type 8 sits deep, 9 attacks.
-  const deep = table(page, "Squad members in deep midfield");
-  await expect(deep.getByRole("rowheader")).toHaveCount(2);
-  await expect(deep).toContainText("Small sample");
+  // Build type 8 is defensive, 9 attacking.
+  const defensive = table(page, "Squad members in defensive midfield");
+  await expect(defensive.getByRole("rowheader")).toHaveCount(2);
+  await expect(defensive).toContainText("Small sample");
   await expect(
     table(page, "Squad members in attacking midfield").getByRole("rowheader"),
   ).toHaveText([/Play Maker/]);
 
   // A row opens the profile on that job.
-  await deep.getByRole("link", { name: /Moved Mover/ }).click();
-  await expect(page).toHaveURL(`/players/${MOVER.id}?job=deep-midfield`);
+  await defensive.getByRole("link", { name: /Moved Mover/ }).click();
+  await expect(page).toHaveURL(`/players/${MOVER.id}?job=defensive-midfield`);
 });
 
 test("the stats to show apply to every job's table", async ({ page }) => {
@@ -188,7 +170,7 @@ test("the stats to show apply to every job's table", async ({ page }) => {
   for (const name of [
     "up front",
     "in attacking midfield",
-    "in deep midfield",
+    "in defensive midfield",
   ]) {
     await expect(
       table(page, `Squad members ${name}`).getByRole("columnheader", {
@@ -214,16 +196,16 @@ test("a profile sets their jobs side by side under one overall line", async ({
   await expect(table(page, jobs).getByRole("columnheader")).toHaveText([
     "Stat",
     "Up front",
-    "Deep midfield",
+    "Defensive midfield",
   ]);
   await expect(await cell(page, jobs, "Played", "Up front")).toHaveText("12");
-  await expect(await cell(page, jobs, "Played", "Deep midfield")).toHaveText(
-    "6Small sample",
-  );
+  await expect(
+    await cell(page, jobs, "Played", "Defensive midfield"),
+  ).toHaveText("6Small sample");
   await expect(await cell(page, jobs, "Win %", "Up front")).toHaveText("100%");
-  await expect(await cell(page, jobs, "Win %", "Deep midfield")).toHaveText(
-    "50%",
-  );
+  await expect(
+    await cell(page, jobs, "Win %", "Defensive midfield"),
+  ).toHaveText("50%");
 });
 
 test("the rest of a profile is one job at a time, kept in the address", async ({
@@ -234,22 +216,22 @@ test("the rest of a profile is one job at a time, kept in the address", async ({
   // What they have done most leads.
   await expect(jobChips(page).getByRole("button")).toHaveText([
     "Up front",
-    "Deep midfield",
+    "Defensive midfield",
   ]);
   await expectPicked(page, "Up front");
   await expect(tile(page, "Tracked totals", "Appearances")).toHaveText("12");
 
-  await pick(page, "Deep midfield", "deep-midfield");
-  await expectPicked(page, "Deep midfield");
+  await pick(page, "Defensive midfield", "defensive-midfield");
+  await expectPicked(page, "Defensive midfield");
   await expect(tile(page, "Tracked totals", "Appearances")).toHaveText("6");
   await expect(
     page.getByText(
-      "Everything from here on is their 6 matches in deep midfield.",
+      "Everything from here on is their 6 matches in defensive midfield.",
     ),
   ).toBeVisible();
   await expect(
     page.getByRole("region", { name: "Choices on the ball" }),
-  ).toContainText(/typical opposing deep midfielder/i);
+  ).toContainText(/typical opposing defensive midfielder/i);
   // The overall line never moves.
   await expect(tile(page, "Every match", "Played")).toHaveText("18");
   // Compare picks its own job: the two may not share this one.
@@ -281,12 +263,12 @@ test("Compare sets two squad members side by side in a job both have done", asyn
 }) => {
   await page.goto(`/compare?players=${MOVER.id},${PLAYMAKER.id}`);
   await expect(jobChips(page).getByRole("button")).toHaveText([
-    "Deep midfield",
+    "Defensive midfield",
     "All jobs",
   ]);
-  await expectPicked(page, "Deep midfield");
+  await expectPicked(page, "Defensive midfield");
   await expect(
-    page.getByText("Every match each played in deep midfield"),
+    page.getByText("Every match each played in defensive midfield"),
   ).toBeVisible();
 
   await pick(page, "All jobs", "all");
@@ -306,10 +288,10 @@ test("Analysis judges each job on its own", async ({ page }) => {
 
   const splits = "Squad Members in Wins against draws and defeats";
   await expect(
-    await cell(page, splits, /Moved Mover\s*Deep midfield/, "Played W"),
+    await cell(page, splits, /Moved Mover\s*Defensive midfield/, "Played W"),
   ).toHaveText("3");
   await expect(
-    await cell(page, splits, /Moved Mover\s*Deep midfield/, "Played D/L"),
+    await cell(page, splits, /Moved Mover\s*Defensive midfield/, "Played D/L"),
   ).toHaveText("3");
   await expect(
     await cell(page, splits, /Moved Mover\s*Up front/, "Played W"),
@@ -322,7 +304,7 @@ test("Analysis judges each job on its own", async ({ page }) => {
     }),
   ).toHaveCount(1);
 
-  // Up front no opponent compares; in deep midfield the opposing one does.
+  // Up front no opponent compares; in defensive midfield the opposing one does.
   const mover = page
     .getByRole("region", { name: "Choices on the ball" })
     .getByRole("listitem")
@@ -331,7 +313,7 @@ test("Analysis judges each job on its own", async ({ page }) => {
   await expect(
     mover.filter({
       hasText:
-        "40% good or best · 10 points above a typical opposing deep midfielder (30%)",
+        "40% good or best · 10 points above a typical opposing defensive midfielder (30%)",
     }),
   ).toHaveCount(1);
 });
@@ -374,7 +356,7 @@ test("the pages split by job fit a 375px phone", async ({ page }) => {
   for (const path of [
     "/squad",
     `/players/${MOVER.id}`,
-    `/players/${MOVER.id}?job=deep-midfield`,
+    `/players/${MOVER.id}?job=defensive-midfield`,
     `/compare?players=${MOVER.id},${PLAYMAKER.id}`,
     "/analysis",
   ]) {

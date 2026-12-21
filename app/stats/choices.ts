@@ -19,14 +19,15 @@
  * Read a ranking with care. Forwards get fewer good or best options than
  * midfielders (26% against 30%, ours and opponents' alike), so Analysis
  * ranks each Squad Member against the opposing humans doing the same Job
- * (CLUBS-101, CLUBS-107). And a Squad Member's share moved by up to 6 points between
- * two halves of 40 Matches each, as much as the gaps between them.
+ * (CLUBS-101, CLUBS-107). And a Squad Member's share moved by up to 6 points
+ * between two halves of 40 Matches each, as much as the gaps between them.
  *
  * Pure and client-safe.
  */
 import { JOBS, type Job } from "~/lib/domain";
 
 import type { EventCounts } from "./event-stats";
+import { inJob, type WithJob } from "./jobs";
 
 /** EA's four verdicts, best first: the order every bar and table uses. */
 export const CHOICE_VERDICTS = [
@@ -119,9 +120,7 @@ export function sumChoiceCounts(rows: readonly ChoiceCounts[]): ChoiceCounts {
 }
 
 /** One side's choices in one Job. */
-export interface JobChoices {
-  /** Null for Appearances whose Job is unclear. */
-  job: Job | null;
+export interface JobChoices extends WithJob {
   counts: ChoiceCounts;
 }
 
@@ -203,20 +202,18 @@ export function choiceBreakdown(
     club,
     opponents: mixOf(opponents),
     jobs: JOBS.flatMap((job) => {
-      const mixIn = (rows: readonly JobChoices[]) =>
-        mixOf(rows.filter((row) => row.job === job));
-      const theirs = mixIn(opponents);
+      const theirs = mixOf(inJob(opponents, job));
       const yardstick = theirs && !theirs.smallSample ? theirs : null;
-      const inJob = players.flatMap(({ playerId, name, jobs }) => {
-        const mix = mixIn(jobs);
+      const ours = players.flatMap(({ playerId, name, jobs }) => {
+        const mix = mixOf(inJob(jobs, job));
         if (!mix) return [];
         const edge =
           yardstick &&
           Math.round(mix.goodOrBest) - Math.round(yardstick.goodOrBest);
         return [{ playerId, name, mix, edge }];
       });
-      return inJob.length > 0
-        ? [{ job, yardstick, players: rankChoices(inJob) }]
+      return ours.length > 0
+        ? [{ job, yardstick, players: rankChoices(ours) }]
         : [];
     }),
   };

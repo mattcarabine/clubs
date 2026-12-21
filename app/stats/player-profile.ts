@@ -150,8 +150,8 @@ export async function getPlayerProfile(
   };
 }
 
-/** Each Job a Squad Member did, most Appearances first. Pure; exported for unit tests. */
-export function jobProfiles(
+/** Each Job a Squad Member did, most Appearances first. */
+function jobProfiles(
   own: readonly SquadAppearance[],
   yardstick: JobTotals,
 ): JobProfile[] {

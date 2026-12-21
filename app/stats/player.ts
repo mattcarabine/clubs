@@ -1,7 +1,7 @@
 /**
  * Pure roll-ups for one Squad Member's profile (CLUBS-10): the per-Match form
- * series, best Matches, and the EA build read out
- * of Snapshots (EA's totals are in `ea-totals.ts`). `player-profile.ts` feeds these from D1.
+ * series, best Matches, and the EA build read out of Snapshots (EA's totals
+ * are in `ea-totals.ts`). `player-profile.ts` feeds these from D1.
  */
 import { passPercentage, ROLLING_WINDOW, rollingAverage } from "./formulas";
 import { type SnapshotPoint, snapshotNumber } from "./snapshots";

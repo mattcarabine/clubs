@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { MAX_PARAGRAPH_LENGTH, playerSummaryWriteups } from "./player-summary";
 
-const JOBS = ["deep-midfield", "forward"] as const;
+const JOBS = ["defensive-midfield", "forward"] as const;
 
 function summary(job: string, paragraphs: unknown[] = ["Plays."]) {
   return { job, paragraphs };
@@ -14,7 +14,7 @@ describe("playerSummaryWriteups", () => {
       playerSummaryWriteups(
         {
           summaries: [
-            summary("deep-midfield", [
+            summary("defensive-midfield", [
               "Wins  the ball\nhigh.",
               "Gives it away.",
             ]),
@@ -27,7 +27,7 @@ describe("playerSummaryWriteups", () => {
     ).toEqual([
       {
         kind: "player-summary",
-        subjectKey: "7/deep-midfield",
+        subjectKey: "7/defensive-midfield",
         text: "Wins the ball high.\n\nGives it away.",
       },
       { kind: "player-summary", subjectKey: "7/forward", text: "Plays." },
@@ -39,27 +39,37 @@ describe("playerSummaryWriteups", () => {
     ["a missing Job", { summaries: [forward] }],
     [
       "a Job not in the input",
-      { summaries: [summary("deep-midfield"), forward, summary("defence")] },
+      {
+        summaries: [summary("defensive-midfield"), forward, summary("defence")],
+      },
     ],
     ["a Job twice", { summaries: [forward, forward] }],
-    ["no paragraphs", { summaries: [summary("deep-midfield", []), forward] }],
+    [
+      "no paragraphs",
+      { summaries: [summary("defensive-midfield", []), forward] },
+    ],
     [
       "four paragraphs",
-      { summaries: [summary("deep-midfield", ["a", "b", "c", "d"]), forward] },
+      {
+        summaries: [
+          summary("defensive-midfield", ["a", "b", "c", "d"]),
+          forward,
+        ],
+      },
     ],
     [
       "an empty paragraph",
-      { summaries: [summary("deep-midfield", ["a", " "]), forward] },
+      { summaries: [summary("defensive-midfield", ["a", " "]), forward] },
     ],
     [
       "a non-text paragraph",
-      { summaries: [summary("deep-midfield", ["a", 3]), forward] },
+      { summaries: [summary("defensive-midfield", ["a", 3]), forward] },
     ],
     [
       "a paragraph too long",
       {
         summaries: [
-          summary("deep-midfield", ["a".repeat(MAX_PARAGRAPH_LENGTH + 1)]),
+          summary("defensive-midfield", ["a".repeat(MAX_PARAGRAPH_LENGTH + 1)]),
           forward,
         ],
       },

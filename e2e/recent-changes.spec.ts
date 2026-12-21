@@ -182,7 +182,7 @@ test("changes stay inside one job, and follow the Match Type filter", async ({
     ),
   );
 
-  // Up front is no part of what changed in deep midfield, the job done most.
+  // Up front is no part of what changed in defensive midfield, the job done most.
   await page.goto(profile);
   await expect(changes(page, "Dropping off")).toHaveCount(0);
   await expect(

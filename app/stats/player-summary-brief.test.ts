@@ -19,11 +19,11 @@ describe("summaryJobs", () => {
     expect(
       summaryJobs([
         ...played("forward", MIN_SUMMARY_APPEARANCES),
-        ...played("deep-midfield", MIN_SUMMARY_APPEARANCES + 2),
+        ...played("defensive-midfield", MIN_SUMMARY_APPEARANCES + 2),
         ...played("defence", MIN_SUMMARY_APPEARANCES - 1),
         ...played(null, MIN_SUMMARY_APPEARANCES),
       ]),
-    ).toEqual(["deep-midfield", "forward"]);
+    ).toEqual(["defensive-midfield", "forward"]);
   });
 });
 
@@ -32,7 +32,7 @@ describe("summarySubjects", () => {
     const counts = [
       {
         playerId: "2",
-        job: "deep-midfield" as const,
+        job: "defensive-midfield" as const,
         played: MIN_SUMMARY_APPEARANCES,
         lastPlayedAt: at("2026-11-03T20:00:00"),
       },
@@ -72,7 +72,7 @@ describe("summarySubjects", () => {
   it("adds up a Job split over several rows, as Build Types split midfield", () => {
     const row = (played: number) => ({
       playerId: "4",
-      job: "deep-midfield" as const,
+      job: "defensive-midfield" as const,
       played,
       lastPlayedAt: at("2026-11-12T21:00:00"),
     });

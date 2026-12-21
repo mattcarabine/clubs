@@ -33,7 +33,7 @@ import {
   StatTile,
 } from "~/components";
 import { getDb } from "~/db/client";
-import { JOB_WORDS, JOBS, type Job } from "~/lib/domain";
+import { inJobWords, JOB_WORDS, JOBS } from "~/lib/domain";
 import { formatLondonShortDate } from "~/lib/london-time";
 import {
   formatCount,
@@ -148,6 +148,8 @@ export default function PlayerProfile({ loaderData }: Route.ComponentProps) {
   const latestBuild = build.at(-1) ?? null;
   // The Job everything under the picker counts; null when none is known.
   const counted = profile.countedJob;
+  const where = inJobWords(counted);
+  const coverage = `${formatCount(form.length, "match", "matches")}${where}`;
   const jobs = profile.jobs.map(({ job }) => job);
   // Who the yardstick is: opponents in the one Job counted.
   const against = counted
@@ -220,11 +222,11 @@ export default function PlayerProfile({ loaderData }: Route.ComponentProps) {
       {/* Not filtered, nor by Job: each week's notes cover that week's Competitive Matches. */}
       <CoachingNotes notes={coachingNotes} />
 
-      {jobs.length > 1 && counted && (
+      {jobs.length > 1 && (
         <div className="mt-10">
           <SectionHeading
             title={`More on ${member.name}`}
-            subtitle={`Everything from here on is their ${formatCount(totals.appearances, "match", "matches")} ${JOB_WORDS[counted].where}.`}
+            subtitle={`Everything from here on is their ${formatCount(totals.appearances, "match", "matches")}${where}.`}
           />
           <JobFilter jobs={jobs} value={counted} />
         </div>
@@ -264,7 +266,7 @@ export default function PlayerProfile({ loaderData }: Route.ComponentProps) {
             title="Influence"
             subtitle={
               events
-                ? `How much of what we do comes from ${member.name}, good and bad, over ${formatCount(events.appearances, "match", "matches")}${counted ? ` ${JOB_WORDS[counted].where}` : ""}`
+                ? `How much of what we do comes from ${member.name}, good and bad, over ${formatCount(events.appearances, "match", "matches")}${where}`
                 : undefined
             }
           />
@@ -291,7 +293,7 @@ export default function PlayerProfile({ loaderData }: Route.ComponentProps) {
           <section aria-label="Recent changes" className="mb-8">
             <SectionHeading
               title="Recent changes"
-              subtitle={`The last ${RECENT_WINDOW} Appearances against the ones before${counted ? `, ${JOB_WORDS[counted].where}` : ""}`}
+              subtitle={`The last ${RECENT_WINDOW} Appearances against the ones before${where && `,${where}`}`}
             />
             <RecentChangesPanel
               name={member.name}
@@ -337,7 +339,7 @@ export default function PlayerProfile({ loaderData }: Route.ComponentProps) {
             <div className="min-w-0 lg:col-span-2">
               <ChartFrame
                 title="Match rating"
-                subtitle={`${chartCoverage(form.length, counted)}, with the rolling 5-Match average`}
+                subtitle={`${coverage}, with the rolling 5-Match average`}
                 legend={<ChartLegend entries={RATING_SERIES} />}
               >
                 <LineChart
@@ -408,7 +410,7 @@ export default function PlayerProfile({ loaderData }: Route.ComponentProps) {
           <section aria-label="Wins vs draws and defeats" className="mb-8">
             <SectionHeading
               title="Wins vs draws and defeats"
-              subtitle={`${chartCoverage(form.length, counted)}, per 90 minutes`}
+              subtitle={`${coverage}, per 90 minutes`}
             />
             <OutcomeSplitPanel
               split={profile.outcomeSplit}
@@ -476,10 +478,4 @@ function CompareLink({ playerId }: { playerId: string }) {
       Compare to…
     </Link>
   );
-}
-
-/** The Matches the charts cover: "12 matches", or "2 matches up front" when one Job counts. */
-function chartCoverage(matchCount: number, counted: Job | null): string {
-  const matches = formatCount(matchCount, "match", "matches");
-  return counted ? `${matches} ${JOB_WORDS[counted].where}` : matches;
 }

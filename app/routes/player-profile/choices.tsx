@@ -11,7 +11,7 @@ type PlayerChoicesProps = {
 
 /**
  * "Choices on the ball" (CLUBS-100): how EA judged a Squad Member's passes
- * and shots, as shares, over a typical opponent in their position and Our
+ * and shots, as shares, over a typical opponent in the same job and Our
  * Club in the Matches they played.
  */
 /** The section's subtitle, naming only what the Squad Member is set beside. */

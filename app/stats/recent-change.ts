@@ -12,7 +12,7 @@
  * Hot and Cold form (CLUBS-40) use the same split: the average rating over
  * the last `FORM_WINDOW` Appearances, whatever the Jobs, each against the
  * Squad Member's usual in that same Job (CLUBS-107), so moving from up front
- * to deep midfield never makes anyone Cold.
+ * to defensive midfield never makes anyone Cold.
  *
  * Pure and client-safe, shared by the profile, the Squad table (and its
  * Form watch) and Compare.
@@ -392,11 +392,14 @@ function formReading(appearances: readonly FormAppearance[]) {
   });
   const recentAverage = average(pairs.map((p) => p.rating));
   const usual = average(pairs.map((p) => p.usual));
-  return pairs.length < MIN_FORM_MATCHES ||
+  if (
+    pairs.length < MIN_FORM_MATCHES ||
     recentAverage === null ||
     usual === null
-    ? null
-    : { recent: recentAverage, usual, counted: pairs.length };
+  ) {
+    return null;
+  }
+  return { recent: recentAverage, usual, counted: pairs.length };
 }
 
 /**

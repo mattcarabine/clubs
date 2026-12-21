@@ -52,7 +52,7 @@ export const MIN_SPLIT_MATCHES = 3;
 /** Findings with fewer Matches than this on either side are marked "Small sample". */
 export const SMALL_SAMPLE_MATCHES = 10;
 
-/** The smallest Win-rate gap, in percentage points, that makes a position outlier. */
+/** The smallest Win-rate gap, in percentage points, that makes a Job outlier. */
 export const JOB_OUTLIER_GAP = 25;
 
 /** How many findings lead the page. */
@@ -636,8 +636,7 @@ export function withAndWithout(
 /**
  * A Squad Member in one Job against every other Match (but none they dropped
  * out of), kept only with at least `MIN_SPLIT_MATCHES` on each side and a
- * Win-rate gap of at least `JOB_OUTLIER_GAP` points. Biggest gap
- * first.
+ * Win-rate gap of at least `JOB_OUTLIER_GAP` points. Biggest gap first.
  */
 export function jobOutliers(
   matches: readonly SplitMatch[],
@@ -1158,8 +1157,7 @@ export interface OutcomeSplit {
 /**
  * The Outcome Split of Our Club's Matches (oldest first) and Appearances.
  * The Appearances are every Squad Member's in those Matches: personnel
- * splits are about who played, so a Position Group selection never narrows
- * them.
+ * splits are about who played, so a picked Job never narrows them.
  */
 export function outcomeSplit(
   matches: readonly SplitMatch[],
@@ -1179,7 +1177,7 @@ export function outcomeSplit(
   const sizes = squadSizes(sized);
   const afterResultSplits = afterResult(matches);
   const strength = byOpponentStrength(matches);
-  // A Squad Member who only ever plays one Position Group would say the same
+  // A Squad Member who only ever does one Job would say the same
   // thing twice: once with and without them, once as an outlier.
   const withCounts = new Set(
     withWithoutRows.map((row) => `${row.playerId}:${row.group.played}`),
@@ -1550,7 +1548,7 @@ export interface PlayerOutcomeSplit {
 export function playerOutcomeSplit(
   appearances: readonly SquadAppearance[],
 ): PlayerOutcomeSplit {
-  const on = (side: "wins" | "dropped") =>
+  const on = (side: OutcomeSide) =>
     summariseAppearances(
       appearances.filter((a) => outcomeSide(a.outcome) === side),
     );

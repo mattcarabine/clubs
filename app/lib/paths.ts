@@ -7,6 +7,12 @@ export function playerPath(playerId: string): string {
   return `/players/${playerId}`;
 }
 
+/** The same profile, counting only one Job (`?job=`); null for whichever the page picks. */
+export function playerJobPath(playerId: string, job: Job | null): string {
+  const path = playerPath(playerId);
+  return job === null ? path : `${path}?job=${job}`;
+}
+
 /** The latest Poll's `PollState` as JSON (`app/routes/poll-state.ts`), for pages that refresh themselves. */
 export const POLL_STATE_PATH = "/api/poll-state";
 
@@ -21,10 +27,4 @@ export function seasonReviewPath(number: number): string {
 /** A Session's page, by its ID (its first Match's). */
 export function sessionPath(sessionId: string): string {
   return `/sessions/${sessionId}`;
-}
-
-/** The same profile, counting only one Job (`?job=`); null for whichever the page picks. */
-export function playerJobPath(playerId: string, job: Job | null): string {
-  const path = playerPath(playerId);
-  return job === null ? path : `${path}?job=${job}`;
 }

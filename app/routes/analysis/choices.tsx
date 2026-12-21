@@ -10,8 +10,8 @@ import type {
 
 /**
  * How a Squad Member's share of good or best options sits against a typical
- * opponent in the same Job: "3 points above a typical opposing deep
- * midfielder (30%)". Where the opponents made too few choices there to
+ * opponent in the same Job: "3 points above a typical opposing
+ * defensive midfielder (30%)". Where the opponents made too few choices there to
  * compare with, it says so.
  */
 function choiceEdgeWords(

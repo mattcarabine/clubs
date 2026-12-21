@@ -427,7 +427,7 @@ function PlayerSection({ split }: { split: OutcomeSplitData }) {
           />
         }
       />
-      <SquadSizeSplits split={split} />
+      <PersonnelSplits split={split} />
     </section>
   );
 }
@@ -437,7 +437,7 @@ function PlayerSection({ split }: { split: OutcomeSplitData }) {
  * of them, whatever the Job, beside Win % by how many played, then the Job
  * outliers when there are any.
  */
-function SquadSizeSplits({ split }: { split: OutcomeSplitData }) {
+function PersonnelSplits({ split }: { split: OutcomeSplitData }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2 lg:gap-x-6">
       <ChartFrame
@@ -512,14 +512,8 @@ function splitColumns<T extends GroupSplit>(
 }
 
 /** The Squad Member's name, marking a Former Squad Member. */
-function squadMemberColumn<
-  T extends { name: string; former: boolean },
->(): DataTableColumn<T> {
-  return {
-    id: "name",
-    header: "Squad member",
-    cell: (r) => (r.former ? `${r.name} (former)` : r.name),
-  };
+function memberName({ name, former }: { name: string; former: boolean }) {
+  return former ? `${name} (former)` : name;
 }
 
 const outlierColumns: DataTableColumn<JobOutlier>[] = [
@@ -577,7 +571,7 @@ const SWING_COLUMNS: DataTableColumn<PlayerSplitRow>[] = [
 
 /** Our Win % in every Match they played against every one they didn't, whatever the Job (CLUBS-78). */
 const WITH_WITHOUT_COLUMNS: DataTableColumn<WithWithout>[] = [
-  squadMemberColumn(),
+  { id: "name", header: "Squad member", cell: memberName },
   ...splitColumns<WithWithout>("with", "without"),
 ];
 
@@ -587,7 +581,7 @@ const memberInJobColumn: DataTableColumn<PlayerSplitRow> = {
   header: "Squad member",
   cell: (r) => (
     <span className="flex flex-col items-start">
-      {r.former ? `${r.name} (former)` : r.name}
+      {memberName(r)}
       <span className="font-normal text-ink-muted text-xs">
         {jobLabel(r.job)}
       </span>

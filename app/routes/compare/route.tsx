@@ -2,7 +2,7 @@
  * Compare (CLUBS-20): two Squad Members side by side as a broadcast tale of
  * the tape. Squad Member A is on the left in blue, B on the right in green.
  *
- *   /compare?players=A,B&scope=together&job=deep-midfield
+ *   /compare?players=A,B&scope=together&job=defensive-midfield
  *
  * Recorded mode shows the headline stats, both rating runs on one chart and
  * Our Club's record, over every Match each played or only their Shared
@@ -35,7 +35,7 @@ import {
   type TapeRow,
 } from "~/components";
 import { getDb } from "~/db/client";
-import { JOB_WORDS } from "~/lib/domain";
+import { inJobWords } from "~/lib/domain";
 import {
   formatCount,
   formatDecimal,
@@ -97,8 +97,7 @@ export async function loader({ request }: Route.LoaderArgs) {
           source: "recorded" as const,
           ...(await getComparison(db, filter, comparison)),
         };
-  // A repeated or unknown ID leaves its side to the picker: drop it from
-  // the URL.
+  // A repeated or unknown ID leaves its side to the picker: drop it from the URL.
   const canonical = canonicalComparisonParams(
     params,
     comparison,
@@ -169,11 +168,10 @@ function RecordedComparison(data: CompareDataFor<"recorded">) {
   const { sides, shared, comparison, link, players, jobs, job } = data;
   const twoSides = sides.length === 2;
   const scope = twoSides ? comparison.scope : "all";
-  // "…in deep midfield", or nothing when every Job counts.
-  const where = job ? ` ${JOB_WORDS[job].where}` : "";
+  const where = inJobWords(job);
   return (
     <>
-      <JobFilter jobs={jobs} value={job} allowAll={jobs.length > 0} />
+      <JobFilter jobs={jobs} value={job} allowAll />
       {twoSides && jobs.length === 0 && (
         <p data-testid="no-shared-job" className="mb-6 text-ink-soft text-sm">
           They haven't done the same job in these matches, so this sets

@@ -141,13 +141,13 @@ export function coachingBriefs(
       week: inWeek,
       weekTotals: summariseAppearances(inWeek),
       jobsInWeek: jobCounts(inWeek).map(({ job }) => {
-        const week = inJob(inWeek, job);
-        const all = inJob(upToWeekEnd, job);
+        const jobInWeek = inJob(inWeek, job);
+        const jobUpToWeekEnd = inJob(upToWeekEnd, job);
         return {
           job,
-          weekTotals: summariseAppearances(week),
-          recentChanges: recentChanges(all, name),
-          detail: detailOf(week, all),
+          weekTotals: summariseAppearances(jobInWeek),
+          recentChanges: recentChanges(jobUpToWeekEnd, name),
+          detail: detailOf(jobInWeek, jobUpToWeekEnd),
         };
       }),
       formIndicator: formIndicator(upToWeekEnd),

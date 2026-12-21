@@ -774,12 +774,12 @@ describe("jobOutliers", () => {
     const others = [match("L"), match("L"), match("W")]; // 33%
     const apps = [
       ...asForward.map((m) => appearance(m.matchId, "a", "forward")),
-      ...others.map((m) => appearance(m.matchId, "a", "deep-midfield")),
+      ...others.map((m) => appearance(m.matchId, "a", "defensive-midfield")),
     ];
     const outliers = jobOutliers([...asForward, ...others], apps);
     expect(outliers.map((o) => `${o.name} ${o.job}`)).toEqual([
       "Player a forward",
-      "Player a deep-midfield",
+      "Player a defensive-midfield",
     ]);
     expect(JOB_OUTLIER_GAP).toBe(25);
   });
@@ -791,7 +791,7 @@ describe("jobOutliers", () => {
     const left = many(3, () => match("W", { squadSize: 0, droppedOut: ["a"] }));
     const apps = [
       ...asForward.map((m) => appearance(m.matchId, "a", "forward")),
-      ...others.map((m) => appearance(m.matchId, "a", "deep-midfield")),
+      ...others.map((m) => appearance(m.matchId, "a", "defensive-midfield")),
     ];
     const outliers = jobOutliers([...asForward, ...others, ...left], apps);
     expect(outliers.map((o) => o.rest.played)).toEqual([3, 3]);

@@ -60,7 +60,7 @@ function section(page: Page, name: string) {
   return page.getByRole("region", { name, exact: true });
 }
 
-/** Their midfielder's Match Events, playing deep as Kabeeble does. */
+/** Their midfielder's Match Events, a defensive midfielder as Kabeeble is. */
 function opposing(match: AddMatchBody, events: Events) {
   return playing(match, OPPONENT_ID, THEIR_MIDFIELDER, events, {
     archetypeid: "5",
@@ -303,7 +303,7 @@ test("what they add and give away sits beside a typical opponent doing the same 
   triggerPoll,
 }) => {
   const match = bare(win());
-  // Kabeeble, in deep midfield: 4 interceptions, lost the ball 3 times.
+  // Kabeeble, in defensive midfield: 4 interceptions, lost the ball 3 times.
   playing(match, OUR_CLUB_ID, KABEEBLE, { 6: 4, 106: 3, 217: 3, 218: 1 });
   // Their midfielder: 2 interceptions, lost it 6 times.
   opposing(match, { 6: 2, 106: 6 });
@@ -316,7 +316,7 @@ test("what they add and give away sits beside a typical opponent doing the same 
     /Interceptions\s*4\.00/,
   );
   await expect(yardstick(adds, "interceptions")).toContainText(
-    "Typical opposing deep midfielder: 2.00",
+    "Typical opposing defensive midfielder: 2.00",
   );
   // Twice a typical opponent's is much better, and says so.
   await expect(yardstick(adds, "interceptions")).toContainText("Much better");
@@ -325,7 +325,7 @@ test("what they add and give away sits beside a typical opponent doing the same 
   const costs = section(page, "What they give away");
   await expect(yardstick(costs, "ballLost")).toContainText(/Ball lost\s*3\.00/);
   await expect(yardstick(costs, "ballLost")).toContainText(
-    "Typical opposing deep midfielder: 6.00",
+    "Typical opposing defensive midfielder: 6.00",
   );
   await expect(yardstick(costs, "ballLost")).toContainText("Much better");
 
@@ -398,7 +398,7 @@ test("a profile says how they give the ball away", async ({
   const cameOff = section(page, "Passes that came off");
   await expect(yardstick(cameOff, "short")).toContainText(/Short passes\s*80%/);
   await expect(yardstick(cameOff, "short")).toContainText(
-    "Typical opposing deep midfielder: 85%",
+    "Typical opposing defensive midfielder: 85%",
   );
   await expect(
     yardstick(cameOff, "short").getByText("Worse", { exact: true }),
