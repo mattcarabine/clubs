@@ -122,7 +122,7 @@ async function splitData(
 ) {
   const [summaries, totals, played, kickoffs] = await Promise.all([
     listMatches(db, filter, { ...scope, order: "oldest" }),
-    clubMatchTotals(db, matchScope(db, filter, scope)),
+    clubMatchTotals(db, matchScope(filter, scope)),
     squadAppearances(db, filter, { ...scope, withEvents: events }),
     listKickoffs(db),
   ]);
@@ -172,7 +172,7 @@ export async function getDroppedPointsReasons(
   match: Pick<MatchSummary, "matchId" | "outcome" | "dnf">,
 ): Promise<DroppedPointsReasons | null> {
   if (match.outcome === "W" || weQuit(match)) return null;
-  const baseline = matchScope(db, DEFAULT_STATS_FILTER);
+  const baseline = matchScope(DEFAULT_STATS_FILTER);
   const [summaries, totals] = await Promise.all([
     listMatches(db, DEFAULT_STATS_FILTER),
     // The baseline's totals and this Match's, which may be outside it, in one read.
@@ -202,10 +202,7 @@ export async function getSessionComparison(
   matchIds: readonly string[],
   sessions: readonly (readonly string[])[],
 ): Promise<SessionComparison> {
-  const totals = await clubMatchTotals(
-    db,
-    matchScope(db, DEFAULT_STATS_FILTER),
-  );
+  const totals = await clubMatchTotals(db, matchScope(DEFAULT_STATS_FILTER));
   // A Match outside the default filter (a Friendly) has no totals here.
   const performances = (ids: readonly string[]) =>
     ids.flatMap((id) => {

@@ -172,18 +172,17 @@ test("has no horizontal page scroll, down to a 375px phone", async ({
   triggerPoll,
   viewport,
 }) => {
-  // A tracked Season with a Promotion, so the Campaign panel, timeline and
-  // history all render.
-  await fakeEa.setPayload(
-    "currentSeasonLeaderboard/search",
-    leaderboardWithGamesPlayed(31),
-  );
-  await triggerPoll();
-  await fakeEa.setPayload(
-    "currentSeasonLeaderboard/search",
-    leaderboardWithGamesPlayed(0, { currentDivision: 5 }),
-  );
-  await triggerPoll();
+  // A promotion, so the Division chart draws too.
+  for (const [gamesPlayed, currentDivision] of [
+    [5, 6],
+    [9, 5],
+  ]) {
+    await fakeEa.setPayload(
+      "currentSeasonLeaderboard/search",
+      leaderboardWithGamesPlayed(gamesPlayed, { currentDivision }),
+    );
+    await triggerPoll();
+  }
   const start = Date.now();
   for (const [i, build] of [win, win, draw, win, loss].entries()) {
     await fakeEa.addMatch(
@@ -193,7 +192,7 @@ test("has no horizontal page scroll, down to a 375px phone", async ({
   await triggerPoll();
   await page.goto("/analysis");
   await expect(
-    page.getByRole("table", { name: "Campaign history" }),
+    page.getByRole("img", { name: "Division over time" }),
   ).toBeVisible();
 
   for (const width of [viewport?.width ?? 1440, 375]) {
@@ -251,6 +250,66 @@ test("Over time ignores the filters and says so", async ({
         .getByRole("cell"),
     ).toHaveText(["1600", "1632"]);
   }
+});
+
+// CLUBS-108: our ups and downs, from EA's own Division and relegation count.
+test("the division chart shows each move, from EA's own numbers", async ({
+  page,
+  fakeEa,
+  triggerPoll,
+}) => {
+  const poll = async (
+    gamesPlayed: number,
+    currentDivision: number,
+    relegations: number,
+  ) => {
+    await fakeEa.setPayload(
+      "currentSeasonLeaderboard/search",
+      leaderboardWithGamesPlayed(gamesPlayed, {
+        currentDivision,
+        relegations,
+      }),
+    );
+    await triggerPoll();
+  };
+  const chart = page.getByRole("table", { name: "Division over time" });
+
+  // One reading is no history: the Season snapshot names the Division.
+  await poll(5, 5, 0);
+  await page.goto("/analysis");
+  await expect(page.getByRole("region", { name: "Over time" })).toBeVisible();
+  await expect(chart).toHaveCount(0);
+
+  await poll(12, 4, 0);
+  await poll(20, 5, 1);
+  await poll(30, 4, 1);
+  // Old totals served again for one Poll: not a move.
+  await poll(26, 5, 1);
+  await poll(31, 4, 1);
+  // The season ends: EA moves us down without a relegation.
+  await poll(32, 6, 1);
+
+  for (const path of ["/analysis", "/analysis?range=7d&types=playoff"]) {
+    await page.goto(path);
+    await expect(chart.getByRole("cell")).toHaveText([
+      "Division 4",
+      "First reading",
+      "Division 3",
+      "Promotion",
+      "Division 4",
+      "Relegation",
+      "Division 3",
+      "Promotion",
+      "Division 5",
+      "Moved by EA as a season ended",
+    ]);
+  }
+  await expect(
+    page
+      .getByRole("region", { name: "Season snapshot" })
+      .getByText("Division 5", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("main")).not.toContainText(/campaign/i);
 });
 
 test("/trends answers 301 to /analysis with its query string", async ({

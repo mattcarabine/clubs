@@ -2,20 +2,16 @@
  * The global stats filter: which Matches every stat on a page counts. It
  * lives in the URL so a filtered view can be shared and survives a reload.
  *
- *   ?types=league&range=30d&season=2
+ *   ?types=league&range=30d
  *   ?from=2026-10-05&to=2026-10-12
  *   ?job=defensive-midfield
- *   ?campaign=current|previous|3
  *
- * Defaults (Competitive Matches, DNF included, all dates, all Seasons, no
- * Campaign, the page's own pick of Job) are left out of the URL, so an
- * unfiltered page has a clean address.
+ * Defaults (Competitive Matches, all dates, the page's own pick of Job) are
+ * left out of the URL, so an unfiltered page has a clean address.
  *
  * Adding a dimension: add a field to `StatsFilter` and `DEFAULT_STATS_FILTER`,
  * read it in `parseStatsFilter`, write it in `writeStatsFilter`, turn it into
- * SQL in `scope.ts`, and add a control to `FilterBar`. A dimension that needs
- * data the URL can't carry (a Campaign's kick-offs) is filled in by
- * `resolveStatsFilter`, which every loader calls.
+ * SQL in `scope.ts`, and add a control to `FilterBar`.
  */
 import { JOBS, type Job, type MatchType } from "~/lib/domain";
 import {
@@ -125,35 +121,6 @@ export function dateWindow(range: DateRange, now: Date): DateWindow {
   }
 }
 
-/**
- * `?campaign=`: the current Campaign, the one before it, or one by its
- * number (1 is the first tracked, as `findCampaign` counts them).
- */
-export type CampaignRef = "current" | "previous" | number;
-
-export const CAMPAIGN_REF_LABEL: Record<"current" | "previous", string> = {
-  current: "This Campaign",
-  previous: "Last Campaign",
-};
-
-/** The kick-offs of a Campaign's first and last Match, both included. */
-export interface CampaignKickoffs {
-  first: Date;
-  last: Date;
-}
-
-/**
- * A selected Campaign. The URL only names it; `resolveStatsFilter` (in
- * `campaigns-query.ts`) replays the Campaigns to find its kick-offs, or drops
- * the selection when no such Campaign exists. `matchScope` refuses an
- * unresolved one.
- */
-export interface CampaignSelection {
-  ref: CampaignRef;
-  /** Unset until resolved; null when the Campaign has no Matches yet. */
-  kickoffs?: CampaignKickoffs | null;
-}
-
 /** `?job=all`: every Job together. */
 export const ALL_JOBS = "all";
 
@@ -161,8 +128,6 @@ export interface StatsFilter {
   /** Never empty; always in `MATCH_TYPES` order. */
   matchTypes: readonly MatchType[];
   dates: DateRange;
-  /** One Season's number; absent means all Seasons. */
-  season?: number;
   /**
    * The Job a page about one or two Squad Members counts (CLUBS-107), or
    * "all" for every one together. Only a profile and Compare apply it, to
@@ -170,11 +135,6 @@ export interface StatsFilter {
    * pick. `matchScope` ignores it: it narrows Appearances, not Matches.
    */
   job?: Job | typeof ALL_JOBS;
-  /**
-   * One Campaign's Matches: League only, from its first Match to its last.
-   * Absent means no Campaign narrowing.
-   */
-  campaign?: CampaignSelection;
 }
 
 export const DEFAULT_STATS_FILTER: StatsFilter = {
@@ -188,17 +148,16 @@ export const FILTER_PARAMS = {
   range: "range",
   from: "from",
   to: "to",
-  season: "season",
   job: "job",
-  campaign: "campaign",
 } as const;
 
 /**
  * Parameters of old links, ignored and dropped on the next change: "Include
- * rage quits" (`?dnf=0`, CLUBS-91) and "Main position only"
- * (`?positions=all`, CLUBS-107).
+ * rage quits" (`?dnf=0`, CLUBS-91), "Main position only" (`?positions=all`,
+ * CLUBS-107), the Campaign (`?campaign=current`) and the Season (`?season=2`,
+ * both CLUBS-108).
  */
-const RETIRED_PARAMS = ["dnf", "positions"] as const;
+const RETIRED_PARAMS = ["dnf", "positions", "campaign", "season"] as const;
 
 /** Reset whenever the filter changes, since the old page may no longer exist. */
 const PAGE_PARAM = "page";
@@ -208,9 +167,7 @@ export function parseStatsFilter(params: URLSearchParams): StatsFilter {
   return {
     matchTypes: parseMatchTypes(params.get(FILTER_PARAMS.matchTypes)),
     dates: parseDates(params),
-    season: parseSeason(params.get(FILTER_PARAMS.season)),
     job: parseJob(params.get(FILTER_PARAMS.job)),
-    campaign: parseCampaign(params.get(FILTER_PARAMS.campaign)),
   };
 }
 
@@ -250,17 +207,7 @@ export function writeStatsFilter(
     FILTER_PARAMS.to,
     dates.kind === "custom" ? dates.to : null,
   );
-  setOrDelete(
-    next,
-    FILTER_PARAMS.season,
-    filter.season === undefined ? null : String(filter.season),
-  );
   setOrDelete(next, FILTER_PARAMS.job, filter.job ?? null);
-  setOrDelete(
-    next,
-    FILTER_PARAMS.campaign,
-    filter.campaign === undefined ? null : String(filter.campaign.ref),
-  );
   return next;
 }
 
@@ -268,9 +215,7 @@ export function isDefaultStatsFilter(filter: StatsFilter): boolean {
   return (
     sameMatchTypes(filter.matchTypes, DEFAULT_STATS_FILTER.matchTypes) &&
     filter.dates.kind === "all" &&
-    filter.season === undefined &&
-    filter.job === undefined &&
-    filter.campaign === undefined
+    filter.job === undefined
   );
 }
 
@@ -311,35 +256,6 @@ function parseDates(params: URLSearchParams): DateRange {
   const from = params.get(FILTER_PARAMS.from) ?? "";
   const to = params.get(FILTER_PARAMS.to) ?? "";
   return isCalendarRange(from, to) ? { kind: "custom", from, to } : ALL_DATES;
-}
-
-/** A positive Season number, or undefined (all Seasons) for anything else. */
-function parseSeason(raw: string | null): number | undefined {
-  return parsePositiveInteger(raw);
-}
-
-/** `current`, `previous` or a positive Campaign number; anything else means no Campaign. */
-function parseCampaign(raw: string | null): CampaignSelection | undefined {
-  if (raw === "current" || raw === "previous") return { ref: raw };
-  const number = parsePositiveInteger(raw);
-  return number === undefined ? undefined : { ref: number };
-}
-
-function parsePositiveInteger(raw: string | null): number | undefined {
-  return raw !== null && /^[1-9]\d*$/.test(raw) ? Number(raw) : undefined;
-}
-
-/**
- * Selects a Campaign, or none. A Campaign counts League Matches only, so
- * selecting one also narrows the Match Types to League, keeping the chips
- * truthful.
- */
-export function selectCampaign(
-  filter: StatsFilter,
-  ref: CampaignRef | undefined,
-): StatsFilter {
-  if (ref === undefined) return { ...filter, campaign: undefined };
-  return { ...filter, matchTypes: ["League"], campaign: { ref } };
 }
 
 /** The `types` param value, or null for the default Match Types. */

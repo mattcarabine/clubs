@@ -1,8 +1,7 @@
 /**
  * What we post to Discord. A Session (CLUBS-39, CLUBS-106) is its back page
  * as a picture, the write-up folded away under it and a button to its page,
- * or all of it as text when there is no picture; a Season Review (CLUBS-45)
- * is one embed. Pure, so they are unit tested.
+ * or all of it as text when there is no picture. Pure, so it is unit tested.
  *
  * Club names, persona names and the model's text all reach Discord, so each
  * is escaped (`discordText`) and the webhook pings nobody
@@ -14,17 +13,13 @@ import { formatCount, formatDecimal } from "~/lib/number-format";
 import { matchPath } from "~/lib/paths";
 import { siteUrl } from "~/lib/site";
 import { capitalise, clampText, paragraphs } from "~/lib/text";
-import type { Award } from "~/stats/awards";
-import { formatRecord, rageQuitAside } from "~/stats/link-preview";
+import { rageQuitAside } from "~/stats/link-preview";
 import type { MatchSummary } from "~/stats/matches";
 import { type PerformerTotals, sessionTopPerformer } from "~/stats/sessions";
 import type { RecordSummary } from "~/stats/summaries";
 import { goalsAndAssists } from "~/stats/top-performers";
 
 import type { WebhookFile } from "./webhook";
-
-/** The `sound-900` token in `app/app.css`, as Discord's integer colour. */
-const EMBED_COLOR = 0x0f3f7a;
 
 /**
  * Third-party or model text made inert in Discord: on one line, with every
@@ -39,9 +34,6 @@ export function discordText(text: string): string {
     .replace(/[\\*_~`|>#[\]()<:-]/g, "\\$&")
     .replace(/@/g, "@​");
 }
-
-/** Pings nobody, whatever the text says. */
-const NO_MENTIONS = { parse: [] as [] };
 
 /** The most text in one post: Discord refuses more than 4,000 characters over all its parts. */
 const MAX_POST_TEXT = 3_900;
@@ -240,7 +232,12 @@ function textPost(input: SessionPostInput, folds: boolean): SessionLayout {
 }
 
 function post(components: SessionPostBody["components"]): SessionPostBody {
-  return { flags: COMPONENTS_FLAG, allowed_mentions: NO_MENTIONS, components };
+  return {
+    flags: COMPONENTS_FLAG,
+    // Pings nobody, whatever the text says.
+    allowed_mentions: { parse: [] },
+    components,
+  };
 }
 
 function text(content: string): TextDisplay {
@@ -396,55 +393,4 @@ function fitLines(lines: readonly string[], room: number): string {
     length += line.length + 1;
   }
   return kept.join("\n");
-}
-
-/** The Season Review's post. */
-export interface WebhookBody {
-  allowed_mentions: { parse: [] };
-  embeds: [Embed];
-}
-
-interface Embed {
-  title: string;
-  url: string;
-  color: number;
-  description: string;
-  fields: { name: string; value: string }[];
-}
-
-/** How many Award winners a Season Review post names. */
-export const POSTED_AWARDS = 3;
-
-export interface SeasonReviewPostInput {
-  /** The review page, absolute. */
-  url: string;
-  number: number;
-  record: Pick<RecordSummary, "wins" | "draws" | "losses">;
-  /** In the review's order; the first `POSTED_AWARDS` are named. */
-  awards: readonly Pick<Award, "title" | "name" | "value" | "unit">[];
-}
-
-/**
- * The Discord post announcing a Season Review (CLUBS-45): "Season 3 Review
- * is in", the link, the recorded W-D-L and the first `POSTED_AWARDS`
- * Awards' winners. The page itself tells the story.
- */
-export function seasonReviewPostBody(
-  input: SeasonReviewPostInput,
-): WebhookBody {
-  return {
-    allowed_mentions: NO_MENTIONS,
-    embeds: [
-      {
-        title: `Season ${input.number} Review is in`,
-        url: input.url,
-        color: EMBED_COLOR,
-        description: `${formatRecord(input.record)}. The Awards, the best and worst of it, and a look at next Season.`,
-        fields: input.awards.slice(0, POSTED_AWARDS).map((award) => ({
-          name: award.title,
-          value: `${discordText(award.name)} · ${award.value} ${award.unit}`,
-        })),
-      },
-    ],
-  };
 }

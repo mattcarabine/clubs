@@ -8,7 +8,6 @@ import {
   parseStatsFilter,
   presetRange,
   type StatsFilter,
-  selectCampaign,
   statsFilterFromRequest,
   toggleMatchType,
   writeStatsFilter,
@@ -116,28 +115,10 @@ describe("parseStatsFilter", () => {
     ]);
   });
 
-  it("reads a Season, defaulting to all Seasons", () => {
-    expect(parseStatsFilter(params("season=2")).season).toBe(2);
-    for (const raw of ["", "0", "-1", "2.5", "current"]) {
-      expect(parseStatsFilter(params(`season=${raw}`)).season).toBeUndefined();
-    }
-  });
-
-  it("reads a Campaign: current, previous or a number, else none", () => {
-    expect(parseStatsFilter(params("campaign=current")).campaign).toEqual({
-      ref: "current",
-    });
-    expect(parseStatsFilter(params("campaign=previous")).campaign).toEqual({
-      ref: "previous",
-    });
-    expect(parseStatsFilter(params("campaign=3")).campaign).toEqual({
-      ref: 3,
-    });
-    for (const raw of ["", "0", "-1", "2.5", "latest"]) {
-      expect(
-        parseStatsFilter(params(`campaign=${raw}`)).campaign,
-      ).toBeUndefined();
-    }
+  it("ignores and drops the retired Campaign and Season (CLUBS-108)", () => {
+    const old = params("campaign=current&season=2");
+    expect(parseStatsFilter(old)).toEqual(DEFAULT_STATS_FILTER);
+    expect(writeStatsFilter(old, DEFAULT_STATS_FILTER).size).toBe(0);
   });
 
   it("reads a loader's request, ignoring the retired dnf parameter (CLUBS-91)", () => {
@@ -160,11 +141,10 @@ describe("writeStatsFilter", () => {
     const filter: StatsFilter = {
       matchTypes: ["Playoff"],
       dates: { kind: "preset", preset: "7d" },
-      season: 2,
       job: "forward",
     };
     expect(writeStatsFilter(params(""), filter).toString()).toBe(
-      "types=playoff&range=7d&season=2&job=forward",
+      "types=playoff&range=7d&job=forward",
     );
   });
 
@@ -209,60 +189,13 @@ describe("writeStatsFilter", () => {
         matchTypes: ["League"],
         dates: { kind: "custom", from: "2026-01-01", to: "2026-10-17" },
       },
-      { ...DEFAULT_STATS_FILTER, season: 3 },
+      { ...DEFAULT_STATS_FILTER, job: "defence" },
     ];
     for (const filter of filters) {
       expect(parseStatsFilter(writeStatsFilter(params(""), filter))).toEqual(
         filter,
       );
     }
-  });
-});
-
-describe("Campaign in the URL", () => {
-  it("writes the Campaign's ref, never its resolved kick-offs", () => {
-    const kickoffs = { first: new Date(0), last: new Date(1) };
-    expect(
-      writeStatsFilter(params(""), {
-        ...DEFAULT_STATS_FILTER,
-        campaign: { ref: "previous", kickoffs },
-      }).toString(),
-    ).toBe("campaign=previous");
-    expect(
-      writeStatsFilter(params("campaign=2"), {
-        ...DEFAULT_STATS_FILTER,
-        campaign: { ref: 2 },
-      }).toString(),
-    ).toBe("campaign=2");
-    expect(
-      writeStatsFilter(params("campaign=2"), DEFAULT_STATS_FILTER).size,
-    ).toBe(0);
-  });
-
-  it("is not the default filter", () => {
-    expect(
-      isDefaultStatsFilter({
-        ...DEFAULT_STATS_FILTER,
-        campaign: { ref: "current" },
-      }),
-    ).toBe(false);
-  });
-});
-
-describe("selectCampaign", () => {
-  it("narrows to League, since a Campaign counts League Matches only", () => {
-    expect(selectCampaign(DEFAULT_STATS_FILTER, "current")).toEqual({
-      ...DEFAULT_STATS_FILTER,
-      matchTypes: ["League"],
-      campaign: { ref: "current" },
-    });
-  });
-
-  it("clears the Campaign and keeps the Match Types", () => {
-    const selected = selectCampaign(DEFAULT_STATS_FILTER, 2);
-    const cleared = selectCampaign(selected, undefined);
-    expect(cleared.campaign).toBeUndefined();
-    expect(cleared.matchTypes).toEqual(["League"]);
   });
 });
 
@@ -274,7 +207,7 @@ describe("isDefaultStatsFilter", () => {
         matchTypes: ["Playoff", "League"],
       }),
     ).toBe(true);
-    expect(isDefaultStatsFilter({ ...DEFAULT_STATS_FILTER, season: 1 })).toBe(
+    expect(isDefaultStatsFilter({ ...DEFAULT_STATS_FILTER, job: "all" })).toBe(
       false,
     );
   });

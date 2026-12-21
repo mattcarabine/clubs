@@ -181,3 +181,27 @@ test("the FilterBar fits a 375px phone without horizontal page scroll", async ({
   );
   expect(fits).toBe(true);
 });
+
+// CLUBS-108: neither filter exists any more.
+for (const query of ["campaign=current", "season=1"]) {
+  test(`an old ?${query} link shows every Match, and changing a filter drops it`, async ({
+    page,
+    fakeEa,
+    triggerPoll,
+  }) => {
+    await fakeEa.addMatch(win());
+    await fakeEa.addMatch(win({ matchType: "playoffMatch" }));
+    await triggerPoll();
+
+    await page.goto(`/test/stats?${query}`);
+    await expect(tile(page, "Played")).toHaveText("2");
+    await expectPressed(page, "League", true);
+    await expectPressed(page, "Playoff", true);
+    const filters = page.getByRole("region", { name: "Stats filters" });
+    await expect(filters).not.toContainText(/season|campaign/i);
+
+    await filterButton(page, "Playoff").click();
+    await expect.poll(() => new URL(page.url()).search).toBe("?types=league");
+    await expect(tile(page, "Played")).toHaveText("1");
+  });
+}

@@ -424,7 +424,7 @@ export interface WinRecord {
   winPercentage: number | null;
 }
 
-export function winRecord(outcomes: readonly Outcome[]): WinRecord {
+function winRecord(outcomes: readonly Outcome[]): WinRecord {
   return {
     played: outcomes.length,
     wins: outcomes.filter((o) => o === "W").length,

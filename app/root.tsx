@@ -17,7 +17,7 @@ import { AppShell, crestUrl, isNotFound, PageHeader } from "~/components";
 import { getDb } from "~/db/client";
 import { pageMeta } from "~/lib/page-meta";
 import { SITE_NAME, THEME_COLOR } from "~/lib/site";
-import { countCampaigns, firstMatchDate, listSeasons } from "~/stats";
+import { firstMatchDate } from "~/stats";
 
 export const links: Route.LinksFunction = () => [
   { rel: "icon", href: crestUrl, type: "image/png" },
@@ -49,26 +49,17 @@ export function meta({ error, location }: Route.MetaArgs) {
 }
 
 export async function loader() {
-  const db = getDb(env.DB);
-  const [seasons, firstMatch] = await Promise.all([
-    listSeasons(db),
-    firstMatchDate(db),
-  ]);
   return {
-    /** How many Campaigns are tracked, for the FilterBar; 0 before tracking starts. */
-    campaignCount: await countCampaigns(db, seasons),
     clubName: env.EA_CLUB_NAME,
-    /** Season numbers, oldest first, for every page's FilterBar. */
-    seasons: seasons.map((season) => season.number),
     /** The FilterBar's date picker mutes the days before it. */
-    firstMatchDate: firstMatch,
+    firstMatchDate: await firstMatchDate(getDb(env.DB)),
   };
 }
 
 /**
  * The root's data changes only with a Poll, never with the filter, so a
  * navigation that only changes the search params (a FilterBar click) skips
- * it, and with it the Campaign replay.
+ * it.
  */
 export function shouldRevalidate({
   currentUrl,

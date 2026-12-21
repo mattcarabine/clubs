@@ -2,7 +2,6 @@ import { type ReactNode, useState } from "react";
 import {
   AiWriteup,
   BarChart,
-  CampaignPanel,
   ChartFrame,
   ChartLegend,
   ChoiceBars,
@@ -41,9 +40,6 @@ import {
   StatTile,
   StepChart,
   type StepChartPoint,
-  StoryCard,
-  StoryDeck,
-  type StoryDeckCard,
   Tag,
   Ticker,
   TopPerformersStrip,
@@ -81,15 +77,6 @@ export function meta({ location }: Route.MetaArgs) {
 }
 
 // Sample data only: every component here is fed by props, never by a query.
-const DIVISION_LEVELS = [
-  "Division 5",
-  "Division 4",
-  "Division 3",
-  "Division 2",
-  "Division 1",
-  "Elite",
-];
-
 /** Our club, a regular and a small sample. */
 const CHOICE_MIXES = [
   [62, 180, 430, 148],
@@ -153,12 +140,13 @@ const GAP_BANDS: GapBand[] = [
   },
 ];
 
+const DIVISION_LEVELS = ["Division 5", "Division 4", "Division 3"];
 const DIVISION_STEPS: StepChartPoint[] = [
-  { label: "1 Nov", level: 0, note: "Season start" },
+  { label: "1 Nov", level: 0, note: "First reading" },
   { label: "2 Nov", level: 1, marker: "up", note: "Promotion" },
   { label: "5 Nov", level: 2, marker: "up", note: "Promotion" },
   { label: "9 Nov", level: 1, marker: "down", note: "Relegation" },
-  { label: "12 Nov", level: 2, marker: "up", note: "Promotion" },
+  { label: "12 Nov", level: 0, marker: "reset", note: "Season reset" },
 ];
 
 const NOW = new Date("2026-10-17T21:30:00Z");
@@ -498,55 +486,6 @@ const SWATCHES = [
   ["ink-muted", "Ink muted"],
 ] as const;
 
-const SAMPLE_STORY: StoryDeckCard[] = [
-  {
-    id: "intro",
-    label: "Intro",
-    content: (
-      <StoryCard kicker="Season Review" title="Season 3" tone="club">
-        <p className="font-display font-bold text-ink text-xl uppercase tracking-wide">
-          Thu 1 Oct – Thu 12 Nov
-        </p>
-        <p>
-          Twelve Wins, two Promotions and one almighty wobble in Division 3.
-        </p>
-      </StoryCard>
-    ),
-  },
-  {
-    id: "record",
-    label: "Record",
-    content: (
-      <StoryCard
-        kicker="The record"
-        title="W12 D3 L6"
-        figure={21}
-        figureCaption="Matches"
-      >
-        <p>48 scored, 30 conceded.</p>
-      </StoryCard>
-    ),
-  },
-  {
-    id: "golden-boot",
-    label: "Golden Boot",
-    content: (
-      <StoryCard
-        kicker="Golden Boot"
-        title="Kopite Kev"
-        figure={14}
-        figureCaption="goals"
-      >
-        <p>
-          Fourteen goals in 19 Appearances, and a hat-trick against the Sparrows
-          nobody will let him forget.
-        </p>
-        <p className="text-ink-muted">in 19 Appearances</p>
-      </StoryCard>
-    ),
-  },
-];
-
 export default function Styleguide() {
   return (
     <div className="grid gap-12">
@@ -845,63 +784,6 @@ export default function Styleguide() {
         </div>
       </Section>
 
-      <Section id="story" title="StoryDeck and StoryCard">
-        <p className="mb-3 text-ink-muted text-sm">
-          The Season Review's cards. Tap or swipe on phones; scroll on desktop.
-          Focus the deck to step through it with the arrow keys.
-        </p>
-        <StoryDeck
-          label="Sample Season Review"
-          fill="panel"
-          cards={SAMPLE_STORY}
-        />
-      </Section>
-
-      <Section id="campaign-panel" title="CampaignPanel">
-        <div className="grid items-start gap-4 lg:grid-cols-2">
-          <CampaignPanel
-            division="Division 4"
-            progress={{
-              points: 7,
-              pointsTarget: 10,
-              chances: { left: 2, total: 3 },
-              league: ["W", "D", "L", "W"],
-              stage: { kind: "league" },
-            }}
-          />
-          <CampaignPanel
-            division="Division 2"
-            progress={{
-              points: 17,
-              pointsTarget: 17,
-              chances: { left: 3, total: 3 },
-              league: ["W", "W", "W", "D", "W", "W", "D"],
-              stage: {
-                kind: "promotion-series",
-                matches: 4,
-                winsNeeded: 4,
-                results: ["W", "W"],
-              },
-            }}
-          />
-          <CampaignPanel
-            division="Division 3"
-            progress={{
-              points: 5,
-              pointsTarget: 13,
-              chances: { left: 0, total: 3 },
-              league: ["L", "W", "D", "D", "L", "L"],
-              stage: { kind: "relegation-match", divisionBelow: "Division 4" },
-            }}
-          />
-          <CampaignPanel division="Division 2">
-            <p className="text-ink-soft text-sm">
-              Before tracking starts: the Division alone, with a note.
-            </p>
-          </CampaignPanel>
-        </div>
-      </Section>
-
       <Section id="player-chip" title="PlayerChip">
         <div className="flex flex-wrap gap-2">
           <PlayerChip
@@ -1129,16 +1011,17 @@ export default function Styleguide() {
               bands={GAP_BANDS}
             />
           </ChartFrame>
-          <ChartFrame
-            title="Division timeline"
-            subtitle="Each Season start, Promotion and Relegation"
-          >
+          <ChartFrame title="Our division" subtitle="Each move up and down">
             <StepChart
               label="Division over time"
               levels={DIVISION_LEVELS}
               points={DIVISION_STEPS}
               endLabel="Now"
-              markerLabels={{ up: "Promotion", down: "Relegation" }}
+              markerLabels={{
+                up: "Promotion",
+                down: "Relegation",
+                reset: "Season reset",
+              }}
             />
           </ChartFrame>
         </div>

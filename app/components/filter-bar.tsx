@@ -8,13 +8,10 @@ import {
 import type { loader as rootLoader } from "~/root";
 
 import {
-  CAMPAIGN_REF_LABEL,
-  type CampaignRef,
   type DateRange,
   MATCH_TYPES,
   parseStatsFilter,
   type StatsFilter,
-  selectCampaign,
   toggleMatchType,
   writeStatsFilter,
 } from "~/stats/filter";
@@ -42,11 +39,9 @@ type FilterBarProps = {
 };
 
 /**
- * The global stats filter: Match Types, rage quits, date range, Season and
- * Campaign. The Season picker lists the Seasons from the root loader, and
- * shows once there are two to choose between; the Campaign chips show once a
- * Campaign is tracked. Every change rewrites the URL, so the page's
- * loader reruns with the new filter and the view can be shared.
+ * The global stats filter: Match Types and date range. Every change rewrites
+ * the URL, so the page's loader reruns with the new filter and the view can
+ * be shared.
  *
  * With a `source`, it leads with the Recorded / EA totals toggle.
  *
@@ -57,7 +52,7 @@ export function FilterBar(props: FilterBarProps) {
   const [, setSearchParams] = useSearchParams();
   const pending = usePendingSearchParams();
   const filter = pending ? parseStatsFilter(pending) : props.filter;
-  const { seasons, firstMatchDate, campaignCount } = useRootFilterData();
+  const firstMatchDate = useFirstMatchDate();
   const source =
     pending && props.source !== undefined
       ? parseStatsSource(pending)
@@ -137,24 +132,6 @@ export function FilterBar(props: FilterBarProps) {
             onApply={setDates}
           />
         </ChipGroup>
-
-        {(seasons.length > 1 || filter.season !== undefined) && (
-          <ChipGroup label="Season">
-            <SeasonSelect
-              seasons={seasons}
-              value={filter.season}
-              onChange={(season) => updateFilter((f) => ({ ...f, season }))}
-            />
-          </ChipGroup>
-        )}
-
-        {(campaignCount > 0 || filter.campaign !== undefined) && (
-          <CampaignChips
-            campaignCount={campaignCount}
-            value={filter.campaign?.ref}
-            onChange={(ref) => updateFilter((f) => selectCampaign(f, ref))}
-          />
-        )}
       </ScrollRail>
     </section>
   );
@@ -162,85 +139,9 @@ export function FilterBar(props: FilterBarProps) {
 
 const RAIL_PADDING = "px-3 py-3 sm:px-4";
 
-/** What the root loader knows for every FilterBar: Season numbers (oldest first), the first Match's date and how many Campaigns there are. */
-function useRootFilterData() {
-  const root = useRouteLoaderData<typeof rootLoader>("root");
-  return {
-    seasons: root?.seasons ?? [],
-    firstMatchDate: root?.firstMatchDate ?? null,
-    campaignCount: root?.campaignCount ?? 0,
-  };
-}
-
-type CampaignChipsProps = {
-  campaignCount: number;
-  /** Undefined for no Campaign. */
-  value: CampaignRef | undefined;
-  onChange: (ref: CampaignRef | undefined) => void;
-};
-
-/**
- * "This Campaign" and, once there is one, "Last Campaign": pressing the
- * selected chip again clears it. A Campaign by number, from a shared link,
- * shows as its own chip.
- */
-function CampaignChips({ campaignCount, value, onChange }: CampaignChipsProps) {
-  const refs: CampaignRef[] =
-    campaignCount > 1 ? ["current", "previous"] : ["current"];
-  if (typeof value === "number") refs.push(value);
-  return (
-    <ChipGroup label="Campaign" title="League Matches only">
-      {refs.map((ref) => (
-        <Chip
-          key={ref}
-          pressed={value === ref}
-          onClick={() => onChange(value === ref ? undefined : ref)}
-        >
-          {typeof ref === "number"
-            ? `Campaign ${ref}`
-            : CAMPAIGN_REF_LABEL[ref]}
-        </Chip>
-      ))}
-    </ChipGroup>
-  );
-}
-
-type SeasonSelectProps = {
-  seasons: readonly number[];
-  /** Undefined for all Seasons. */
-  value: number | undefined;
-  onChange: (season: number | undefined) => void;
-};
-
-/** All Seasons, then each Season newest first, the latest marked current. */
-function SeasonSelect({ seasons, value, onChange }: SeasonSelectProps) {
-  const current = seasons.at(-1);
-  const known = new Set(seasons);
-  // A Season from a shared URL that this database has not detected still shows.
-  if (value !== undefined) known.add(value);
-  const options = [...known].sort((a, b) => b - a);
-  return (
-    <select
-      aria-label="Season"
-      value={value ?? ""}
-      onChange={(event) =>
-        onChange(event.target.value ? Number(event.target.value) : undefined)
-      }
-      className={[
-        "clip-slant min-h-9 cursor-pointer bg-shale-800 px-3.5 font-display font-bold text-base text-ink uppercase tracking-wide [--slant:0.35rem] hover:bg-shale-700",
-        "focus-visible:-outline-offset-4 focus-visible:outline-ink",
-      ].join(" ")}
-    >
-      <option value="">All Seasons</option>
-      {options.map((season) => (
-        <option key={season} value={season}>
-          {season === current
-            ? `Season ${season} (current)`
-            : `Season ${season}`}
-        </option>
-      ))}
-    </select>
-  );
+/** The first Match's date from the root loader, for the date picker. */
+function useFirstMatchDate() {
+  return useRouteLoaderData<typeof rootLoader>("root")?.firstMatchDate ?? null;
 }
 
 /** The search params of a navigation to this same page that is still loading, else null. */

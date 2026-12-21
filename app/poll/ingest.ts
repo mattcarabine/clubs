@@ -22,7 +22,6 @@ import {
   parseMatches,
   parseSnapshotEntries,
 } from "../ea/parse.ts";
-import { seasonStatements } from "./seasons.ts";
 
 /** A Raw Payload being stored by this Poll, with its assigned ID. */
 export interface StoredPayload {
@@ -60,14 +59,6 @@ export async function ingestPayloads(
     payloads,
     ourClubId,
     ourPlayers,
-  );
-  statements.push(
-    ...(await seasonStatements(
-      db,
-      snapshotRows,
-      ourClubId,
-      newMatches.map(({ match }) => match),
-    )),
   );
   if (snapshotRows.length)
     statements.push(bulkInsert(db, snapshots, snapshotRows));

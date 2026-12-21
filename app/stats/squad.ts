@@ -137,7 +137,7 @@ export async function squadAppearances(
       and(
         isOurAppearance,
         isCountedAppearanceSql,
-        matchScope(db, filter, scope),
+        matchScope(filter, scope),
         playerId ? eq(appearances.playerId, playerId) : undefined,
       ),
     )
@@ -207,7 +207,7 @@ export async function opponentEventAppearances(
         not(isOurAppearance),
         isPlayedAppearanceSql,
         isNotNull(appearances.events),
-        matchScope(db, filter, scope),
+        matchScope(filter, scope),
       ),
     );
   return rows.map(({ positionGroup, buildType, ...row }) => ({
@@ -256,7 +256,7 @@ export async function clubChoiceCounts(
     .from(appearances)
     .innerJoin(matches, eq(matches.matchId, appearances.matchId))
     .leftJoin(players, eq(players.playerId, appearances.playerId))
-    .where(and(isPlayedAppearanceSql, matchScope(db, filter, scope)))
+    .where(and(isPlayedAppearanceSql, matchScope(filter, scope)))
     .groupBy(squadMember, appearances.positionGroup, appearances.buildType);
   const squad = new Map<string, ClubChoiceCounts["players"][number]>();
   const opponents: JobChoices[] = [];

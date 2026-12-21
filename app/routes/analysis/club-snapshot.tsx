@@ -3,20 +3,34 @@ import {
   type StatDelta,
   StatGrid,
   StatTile,
+  Tag,
 } from "~/components";
 import { formatOptional } from "~/lib/number-format";
-import type { ClubSnapshotSummary } from "~/stats";
+import {
+  type ClubSnapshotSummary,
+  type DivisionNumber,
+  divisionName,
+} from "~/stats";
 
 /**
- * EA's own club totals as of the latest Poll (moved from Matchday, ADR 0008).
- * They include Matches from before tracking began, so the filters never apply.
+ * EA's own club totals as of the latest Poll and the Division it has us in
+ * now (moved from Matchday, ADR 0008). They include Matches from before
+ * tracking began, so the filters never apply.
  */
-export function ClubSnapshot({ club }: { club: ClubSnapshotSummary }) {
+export function ClubSnapshot({
+  club,
+  division,
+}: {
+  club: ClubSnapshotSummary;
+  /** Null until EA's season leaderboard says. */
+  division: DivisionNumber | null;
+}) {
   return (
     <section aria-label="Season snapshot" className="mb-8">
       <SectionHeading
         title="Season snapshot"
         subtitle="EA's own figures for this season. The filters don't change these."
+        aside={division && <Tag>{divisionName(division)}</Tag>}
       />
       <StatGrid>
         <StatTile

@@ -13,10 +13,9 @@ import { aiJobs, aiWriteups } from "~/db/schema";
  * (the Match report) and `headline` by the Match's; `club` (the State of the
  * club) by `CLUB_SUBJECT`; `coaching` (a Squad Member's coaching notes,
  * CLUBS-44) by the player ID, its job by the week; a `milestone` comment by
- * the Milestone's ID; `season-review` (CLUBS-45) by `seasonReviewKey`; a
- * `player-summary` (CLUBS-94) by `playerSummaryKey`, its job by the player ID;
- * the words on a Session's `back-page` (CLUBS-106) by `backPageKey`, its job
- * by the Session's ID.
+ * the Milestone's ID; a `player-summary` (CLUBS-94) by `playerSummaryKey`,
+ * its job by the player ID; the words on a Session's `back-page` (CLUBS-106)
+ * by `backPageKey`, its job by the Session's ID.
  */
 export type WriteupKind =
   | "session"
@@ -25,23 +24,11 @@ export type WriteupKind =
   | "club"
   | "coaching"
   | "milestone"
-  | "season-review"
   | "player-summary"
   | "back-page";
 
 /** The State of the club has one subject: Our Club. */
 export const CLUB_SUBJECT = "club";
-
-/** A Season Review's pieces: its intro, its outro and one citation per Award. */
-export type SeasonReviewPiece = "intro" | "outro" | `award/${string}`;
-
-/** The subject of one piece of Season `number`'s review: "3/intro", "3/award/golden-boot". */
-export function seasonReviewKey(
-  number: number,
-  piece: SeasonReviewPiece,
-): string {
-  return `${number}/${piece}`;
-}
 
 /** A back page's words: the giant headline, and the line under the score. */
 export type BackPagePiece = "splash" | "caption";

@@ -3,16 +3,13 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_STATS_FILTER, type StatsFilter } from "./filter";
 import {
   compareFigures,
-  compareOptions,
-  compareSide,
+  earlierSide,
   pairBuckets,
-  parseCompareRequest,
   previousRange,
-  writeCompareRequest,
+  wantsComparison,
 } from "./period-compare";
 import type { RecordSummary } from "./summaries";
 
-const TODAY = "2026-10-27";
 const NOW = new Date("2026-10-27T12:00:00Z");
 
 function filter(overrides: Partial<StatsFilter>): StatsFilter {
@@ -71,117 +68,46 @@ describe("previousRange", () => {
   });
 });
 
-describe("compareOptions", () => {
+describe("earlierSide", () => {
   it("compares the last 30 days with the 30 before them, never a year earlier", () => {
-    const options = compareOptions(
-      filter({ dates: { kind: "preset", preset: "30d" } }),
-      [1, 2],
-      TODAY,
+    const side = earlierSide(
+      filter({
+        dates: { kind: "preset", preset: "30d" },
+        matchTypes: ["League"],
+      }),
+      NOW,
     );
-    expect(options).toEqual({
-      kind: "period",
-      current: { from: "2026-09-28", to: "2026-10-27" },
-      previous: { from: "2026-08-29", to: "2026-09-27" },
+    expect(side?.filter).toEqual({
+      matchTypes: ["League"],
+      dates: { kind: "custom", from: "2026-08-29", to: "2026-09-27" },
     });
+    expect(side?.label).toMatch(/^30 days before \(/);
   });
 
   it("compares a custom range with the same number of days before it", () => {
-    expect(
-      compareOptions(
-        filter({
-          dates: { kind: "custom", from: "2026-10-05", to: "2026-10-12" },
-        }),
-        [],
-        TODAY,
-      ),
-    ).toMatchObject({ previous: { from: "2026-09-27", to: "2026-10-04" } });
-  });
-
-  it("offers the other Seasons, defaulting to the one before", () => {
-    expect(compareOptions(filter({ season: 3 }), [1, 2, 3], TODAY)).toEqual({
-      kind: "season",
-      season: 3,
-      others: [2, 1],
-    });
-    expect(compareOptions(filter({ season: 1 }), [1, 2], TODAY)).toMatchObject({
-      others: [2],
-    });
-    expect(
-      compareOptions(filter({ season: 2 }), [1, 2, 3, 4], TODAY),
-    ).toMatchObject({ others: [1, 3, 4] });
-    expect(
-      compareOptions(filter({ season: 4 }), [1, 2, 3, 4], TODAY),
-    ).toMatchObject({ others: [3, 1, 2] });
-  });
-
-  it("never compares a Campaign, All dates, or a lone Season", () => {
-    expect(
-      compareOptions(
-        filter({
-          dates: { kind: "preset", preset: "7d" },
-          campaign: { ref: "current" },
-        }),
-        [1, 2],
-        TODAY,
-      ),
-    ).toBeNull();
-    expect(compareOptions(DEFAULT_STATS_FILTER, [1, 2], TODAY)).toBeNull();
-    expect(compareOptions(filter({ season: 1 }), [1], TODAY)).toBeNull();
-  });
-});
-
-describe("compareSide", () => {
-  const weekly = filter({ dates: { kind: "preset", preset: "7d" } });
-
-  it("filters to the previous days and names them", () => {
-    const side = compareSide(
-      weekly,
-      compareOptions(weekly, [], TODAY),
-      "previous",
+    const side = earlierSide(
+      filter({
+        dates: { kind: "custom", from: "2026-10-05", to: "2026-10-12" },
+      }),
       NOW,
     );
     expect(side?.filter.dates).toEqual({
       kind: "custom",
-      from: "2026-10-14",
-      to: "2026-10-20",
+      from: "2026-09-27",
+      to: "2026-10-04",
     });
-    expect(side?.label).toMatch(/^7 days before \(/);
   });
 
-  it("filters to the picked Season, keeping the rest of the filter", () => {
-    const seasonal = filter({ season: 2, matchTypes: ["League"] });
-    const side = compareSide(
-      seasonal,
-      compareOptions(seasonal, [1, 2], TODAY),
-      1,
-      NOW,
-    );
-    expect(side?.filter).toMatchObject({ season: 1, matchTypes: ["League"] });
-    expect(side?.label).toBe("Season 1");
-  });
-
-  it("ignores a request the filter cannot meet", () => {
-    const seasonal = filter({ season: 2 });
-    const options = compareOptions(seasonal, [1, 2], TODAY);
-    expect(compareSide(seasonal, options, 7, NOW)).toBeNull();
-    expect(compareSide(seasonal, options, "previous", NOW)).toBeNull();
-    expect(
-      compareSide(weekly, compareOptions(weekly, [], TODAY), 1, NOW),
-    ).toBeNull();
-    expect(compareSide(seasonal, options, null, NOW)).toBeNull();
+  it("never compares All dates", () => {
+    expect(earlierSide(DEFAULT_STATS_FILTER, NOW)).toBeNull();
   });
 });
 
-describe("?vs=", () => {
-  it("round-trips previous and a Season, and drops anything else", () => {
-    for (const request of ["previous", 2] as const) {
-      const params = new URLSearchParams({
-        vs: writeCompareRequest(request) ?? "",
-      });
-      expect(parseCompareRequest(params)).toBe(request);
-    }
-    for (const raw of ["0", "-1", "two", "1.5", ""]) {
-      expect(parseCompareRequest(new URLSearchParams({ vs: raw }))).toBeNull();
+describe("wantsComparison", () => {
+  it("reads ?vs=prev, and ignores an old link's Season (CLUBS-108)", () => {
+    expect(wantsComparison(new URLSearchParams("vs=prev"))).toBe(true);
+    for (const query of ["", "vs=2", "vs="]) {
+      expect(wantsComparison(new URLSearchParams(query))).toBe(false);
     }
   });
 });

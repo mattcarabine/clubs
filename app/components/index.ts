@@ -1,11 +1,6 @@
 // The design system. Import from "~/components"; see CLAUDE.md "Visual design".
 export { AiWriteup } from "./ai-writeup";
 export { AppShell, crestUrl, NAV_ITEMS } from "./app-shell";
-export {
-  CampaignPanel,
-  type CampaignPanelProgress,
-  type CampaignPanelStage,
-} from "./campaign-panel";
 export { ChangeArrow } from "./change-arrow";
 export { BarChart, type BarDatum } from "./charts/bar-chart";
 export {
@@ -101,7 +96,6 @@ export { ScrollRail } from "./scroll-rail";
 export { SessionHeader, SessionRecord } from "./session-header";
 export { LoadingState, Skeleton } from "./skeleton";
 export { type StatDelta, StatGrid, StatTile } from "./stat-tile";
-export { StoryCard, StoryDeck, type StoryDeckCard } from "./story";
 export { EstimateTag, SmallSampleTag, Tag } from "./tag";
 export {
   leadingSide,

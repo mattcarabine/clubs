@@ -53,7 +53,7 @@ _Avoid_: Squad list, members list
 ### Matches
 
 **Match**:
-One completed game between Our Club and an Opponent, identified by EA's match ID. Its time (`played_at`, EA's `timestamp`) is when it **ended**, not when it kicked off (CLUBS-89): a full Match takes about 17 minutes of real time, and one cut short by a Rage Quit is stamped sooner after the Match before it. Code and docs still say "kick-off" for this time in places (the Session rule, a Season's start); read it as full time. On the page say when a match was "played".
+One completed game between Our Club and an Opponent, identified by EA's match ID. Its time (`played_at`, EA's `timestamp`) is when it **ended**, not when it kicked off (CLUBS-89): a full Match takes about 17 minutes of real time, and one cut short by a Rage Quit is stamped sooner after the Match before it. Code and docs still say "kick-off" for this time in places (the Session rule); read it as full time. On the page say when a match was "played".
 _Avoid_: Game, fixture, result
 
 **Match Type**:
@@ -132,33 +132,13 @@ _Avoid_: Slump, bad form
 The tier Our Club plays in: Elite, then Division 1 down to Division 5. EA's `currentDivision` maps 1 = Elite, 2 = Division 1 … 6 = Division 5.
 _Avoid_: League, tier, rank
 
-**Campaign**:
-A run of League Matches in one Division. It ends when Our Club reaches the Points Target (→ Promotion Series) or loses all its Chances (→ Relegation Match). Tracked from the first Season start the Poll detects, when every club restarts in Division 5 on 0 points.
-_Avoid_: In-game season, run, push (a Season is EA's ~6-week content season)
-
-**Points Target**:
-The Campaign points needed to reach a Promotion Series: 3 for a League Win, 1 for a draw. It differs per Division; Elite has none.
-_Avoid_: Threshold, goal
-
-**Chance**:
-One of 3 lives in a Campaign. Each League loss costs one. Division 5 has none to lose: Our Club can't be relegated from it.
-_Avoid_: Life, strike
-
-**Promotion Series**:
-The Matches after reaching the Points Target. Win enough and Our Club is promoted; otherwise a new Campaign starts in the same Division with a head start. Draws count as losses here.
-_Avoid_: Promotion matches, playoff
-
-**Relegation Match**:
-A one-off Match after losing all Chances. Lose it and Our Club is relegated; win it and the Chances reset.
-_Avoid_: Relegation battle, decider
-
 **Promotion** / **Relegation**:
-Moving up or down a Division.
+Moving up or down a Division. Only EA's own totals say when it happened: we never work it out from Matches.
 _Avoid_: Going up, going down
 
 **Playoffs**:
-EA's end-of-Season Matches (Match Type Playoff). Never part of a Campaign: once Our Club plays one, League Matches stop counting until the next Season starts.
-_Avoid_: Promotion Series, finals
+EA's end-of-Season Matches (Match Type Playoff).
+_Avoid_: Promotion matches, finals
 
 ### Comparisons
 
@@ -230,14 +210,6 @@ _Avoid_: Training week, gameweek
 **Player summary**:
 Two or three short paragraphs on how a Squad Member does one Job, from every recorded Match in it (their Event Stats beside the Yardstick, and their share of the team's work), on their profile. There is one for each Job they have 5 Appearances in; the profile shows the one for the Job it is counting. They are written together, and again only after a Coaching week the Squad Member played in. The Coaching notes are the weekly view; this is the lasting one.
 _Avoid_: Scouting report, bio
-
-**Season Review**:
-The story of one finished Season, told as a deck of cards: its record, Division journey, best and worst Matches, best Session, when we play, Nemesis and favourite Opponent, the Awards, and Write-ups to open and close it. Written once, on the Poll that sees the next Season start, and announced only by a Discord post with its link: nothing on the site links to it.
-_Avoid_: Wrapped, season summary, recap
-
-**Award**:
-A Season Review's prize for one Squad Member (Player of the Season, Golden Boot, Playmaker, Most Improved, Ever-present, Hot Streak), decided by a fixed rule with documented tie-breaks; its citation is a Write-up.
-_Avoid_: Trophy, badge, honour
 
 **The Gaff**:
 The sign-off on advice aimed at one Squad Member, such as their Coaching notes.

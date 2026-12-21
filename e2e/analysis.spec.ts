@@ -3,7 +3,6 @@
 import type { Page } from "@playwright/test";
 
 import type { AddMatchBody } from "./fake-ea/control.ts";
-import { leaderboardWithGamesPlayed } from "./support/leaderboard.ts";
 import {
   DROPPED_OUT,
   dnf,
@@ -475,22 +474,12 @@ test("each FilterBar dimension changes the results", async ({
 }) => {
   const summary = () => region(page, "Top findings").locator("p").first();
 
-  // Season 1: an old Win, 40 days ago. Season 2 starts at the second Poll,
-  // so every Match played before now is in Season 1.
+  // An old Win, 40 days ago.
   await fakeEa.addMatch(win(daysAgo(40)));
-  await fakeEa.setPayload(
-    "currentSeasonLeaderboard/search",
-    leaderboardWithGamesPlayed(31),
-  );
-  await triggerPoll();
-  await fakeEa.setPayload(
-    "currentSeasonLeaderboard/search",
-    leaderboardWithGamesPlayed(2),
-  );
   await triggerPoll();
 
   // 3 Wins and 3 losses in the last 10 days, then a Playoff loss and a DNF
-  // loss in Season 2.
+  // loss today.
   await record(fakeEa, triggerPoll, [
     ...basicSplit(),
     loss({ matchType: "playoffMatch", playedAt: new Date() }),
@@ -512,9 +501,6 @@ test("each FilterBar dimension changes the results", async ({
 
   await page.goto("/analysis?range=30d");
   await expect(summary()).toContainText("3 wins and 5 draws and defeats");
-
-  await page.goto("/analysis?season=2");
-  await expect(page.getByText("Not enough matches yet")).toBeVisible();
 });
 
 test("the Squad members table has a row for each job someone did (CLUBS-107)", async ({
@@ -831,6 +817,10 @@ test("EA's Season snapshot sits on Analysis, unchanged by the filters", async ({
     const snapshot = page.getByRole("region", { name: "Season snapshot" });
     await expect(snapshot).toContainText("1632");
     await expect(snapshot).toContainText("55-18-39");
+    // The recorded leaderboard's `currentDivision` is 3.
+    await expect(
+      snapshot.getByText("Division 2", { exact: true }),
+    ).toBeVisible();
   }
 
   await page.goto("/");

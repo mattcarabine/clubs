@@ -23,53 +23,34 @@ import {
 } from "~/lib/number-format";
 import {
   COMPARE_PARAM,
+  COMPARE_PREVIOUS,
   type ComparedFigure,
-  type CompareOptions,
-  type CompareRequest,
-  writeCompareRequest,
 } from "~/stats/period-compare";
 import type { PeriodComparisonView } from "~/stats/period-compare-query";
 
-/** The `?vs=` chips the filter allows: the days before, or each other Season. */
-export function CompareControl({
-  options,
-  active,
-}: {
-  options: CompareOptions;
-  active: CompareRequest;
-}) {
+/** The `?vs=` chips: compare with the days before, or with nothing. */
+export function CompareControl({ active }: { active: boolean }) {
   const [, setSearchParams] = useSearchParams();
-  const choose = (request: CompareRequest) =>
+  const choose = (compare: boolean) =>
     setSearchParams(
       (params) => {
         const next = new URLSearchParams(params);
-        const value = writeCompareRequest(request);
-        if (value === null) next.delete(COMPARE_PARAM);
-        else next.set(COMPARE_PARAM, value);
+        if (compare) next.set(COMPARE_PARAM, COMPARE_PREVIOUS);
+        else next.delete(COMPARE_PARAM);
         return next;
       },
       { preventScrollReset: true },
     );
-  const choices: { request: CompareRequest; label: string }[] =
-    options.kind === "period"
-      ? [{ request: "previous", label: "The days before" }]
-      : options.others.map((n) => ({ request: n, label: `Season ${n}` }));
   return (
     <div className="mb-8 border-shale-700 border-t-2 bg-shale-900">
       <ScrollRail className="px-3 py-3 sm:px-4">
         <ChipGroup label="Compare to">
-          <Chip pressed={active === null} onClick={() => choose(null)}>
+          <Chip pressed={!active} onClick={() => choose(false)}>
             Nothing
           </Chip>
-          {choices.map(({ request, label }) => (
-            <Chip
-              key={label}
-              pressed={active === request}
-              onClick={() => choose(request)}
-            >
-              {label}
-            </Chip>
-          ))}
+          <Chip pressed={active} onClick={() => choose(true)}>
+            The days before
+          </Chip>
         </ChipGroup>
       </ScrollRail>
     </div>

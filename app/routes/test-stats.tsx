@@ -26,7 +26,6 @@ import {
   type LeaderboardRow,
   listMatches,
   rageQuitLabel,
-  resolveStatsFilter,
   squadLeaderboard,
   statsFilterFromRequest,
 } from "~/stats";
@@ -49,7 +48,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     throw data("Not Found", { status: 404 });
   }
   const db = getDb(env.DB);
-  const filter = await resolveStatsFilter(db, statsFilterFromRequest(request));
+  const filter = statsFilterFromRequest(request);
   const [record, matches, leaderboard] = await Promise.all([
     clubRecord(db, filter),
     listMatches(db, filter, { limit: 20 }),

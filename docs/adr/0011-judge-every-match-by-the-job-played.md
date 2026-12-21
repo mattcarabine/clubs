@@ -9,7 +9,7 @@ Decisions (CLUBS-107):
 - **We store the Build Type, not the Job** (`appearances.build_type`), so moving the line is a code change with no migration. Old Matches are backfilled from their Raw Payloads (ADR 0003).
 - **One overall line adds the Jobs up**: Appearances, goals, assists and man of the match, with no rates or ratings, which mean different things in different Jobs.
 - **Write-ups follow the same rule.** The coach, the Session recap, the State of the club and the player summaries get each Squad Member's numbers per Job, and are told never to set one Job against another. Those already written stay as they are, bar the player summaries.
-- **Prizes are left alone.** A Session's top performer and the Season Review's Awards still rank everyone together by EA's match ratings, goals and the like: they name who had the best night or Season, not who is better at a Job.
+- **Prizes are left alone.** A Session's top performer still ranks everyone together by EA's match ratings, goals and the like: it names who had the best night, not who is better at a Job.
 - **Form crosses Jobs.** Hot and Cold compare each of the last 5 ratings with the Squad Member's usual in that same Job, so a move is never read as a dip.
 - **A midfielder with no Build Type has no Job.** They count in the overall line and nowhere else, rather than being guessed at.
 

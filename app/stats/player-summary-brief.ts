@@ -68,7 +68,7 @@ export async function playerSummarySubjects(
       and(
         isOurAppearance,
         isCountedAppearanceSql,
-        matchScope(db, DEFAULT_STATS_FILTER, {
+        matchScope(DEFAULT_STATS_FILTER, {
           playedBetween: {
             start: new Date(0),
             end: coachingWeekLastMoment(week),

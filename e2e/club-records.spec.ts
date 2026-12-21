@@ -38,7 +38,7 @@ test("the club records show the club's best and worst, linking to where each was
     "currentSeasonLeaderboard/search",
     leaderboardWithGamesPlayed(10, {
       currentDivision: 4,
-      stats: { bestDivision: 4 },
+      bestDivision: 4,
     }),
   );
   await triggerPoll();
@@ -95,7 +95,7 @@ test("the club records show the club's best and worst, linking to where each was
     "currentSeasonLeaderboard/search",
     leaderboardWithGamesPlayed(17, {
       currentDivision: 3,
-      stats: { bestDivision: 3 },
+      bestDivision: 3,
     }),
   );
   await triggerPoll();
