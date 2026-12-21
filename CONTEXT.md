@@ -184,11 +184,11 @@ The Write-up of a Session, written once it is over (more than 45 minutes after i
 _Avoid_: Session summary, night report
 
 **Back page**:
-The picture on a Session's Discord post, laid out as the back page of a made-up tabloid ("The Bloo Print") the morning after: the Splash over the lead Match's score, the star player and every result. The lead Match is the worst defeat when we lost more than we won, otherwise the biggest Win. It exists only on Discord, never on the site.
+The picture on a Session's Discord post, laid out as the back page of a made-up tabloid ("The Bloo Print") the morning after: the Splash over the lead Match's score, the star player and every result. The lead Match is the one the Splash is about; without a Splash it is the worst defeat when we lost more than we won, otherwise the biggest Win. It exists only on Discord, never on the site.
 _Avoid_: Front page, card, poster
 
 **Splash**:
-The Back page's giant headline: one to three words about the lead Match, written with the Session recap ("Flame-grilled!").
+The Back page's giant headline: one to three words, the best pun to be had from any of the Session's Matches, written with the Session recap ("Flame-grilled!").
 _Avoid_: Title, headline (a Match's own one-liner)
 
 **Match report**:

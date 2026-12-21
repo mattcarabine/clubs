@@ -35,11 +35,11 @@ export type BackPagePiece = "splash" | "caption";
 
 /**
  * The subject of one piece of a Session's back page: "93540000000001/splash".
- * Keyed by the Match they are about (`sessionLeadMatch`), so words never
- * stand beside another Match's score when a late one takes the lead.
+ * Keyed by the Match they are about, which the page leads on (CLUBS-109), so
+ * words never stand beside another Match's score.
  */
-export function backPageKey(leadMatchId: string, piece: BackPagePiece): string {
-  return `${leadMatchId}/${piece}`;
+export function backPageKey(matchId: string, piece: BackPagePiece): string {
+  return `${matchId}/${piece}`;
 }
 
 export interface Writeup {

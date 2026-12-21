@@ -176,12 +176,12 @@ interface LeadMatchInput {
 }
 
 /**
- * The Match a Session is remembered for, which leads its back page
- * (CLUBS-106): the worst defeat when we lost more than we won, otherwise the
- * biggest Win, or the highest-scoring draw when every Match was drawn. The
- * widest margin first, then the most goals, then the latest. A Rage Quit by
- * the side that was ahead has a margin against its result, so it comes last.
- * Null with no Matches.
+ * The Match a Session is remembered for (CLUBS-106), which leads its back page
+ * when there is no splash (CLUBS-109): the worst defeat when we lost more than
+ * we won, otherwise the biggest Win, or the highest-scoring draw when every
+ * Match was drawn. The widest margin first, then the most goals, then the
+ * latest. A Rage Quit by the side that was ahead has a margin against its
+ * result, so it comes last. Null with no Matches.
  */
 export function sessionLeadMatch<T extends LeadMatchInput>(
   matches: readonly T[],
