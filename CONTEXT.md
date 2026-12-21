@@ -200,6 +200,14 @@ _Avoid_: AI summary, generated text, insight
 The Write-up of a Session, written once it is over (more than 45 minutes after its last kick-off) and again only if a Match joins it later.
 _Avoid_: Session summary, night report
 
+**Back page**:
+The picture on a Session's Discord post, laid out as the back page of a made-up tabloid ("The Bloo Print") the morning after: the Splash over the lead Match's score, the star player and every result. The lead Match is the worst defeat when we lost more than we won, otherwise the biggest Win. It exists only on Discord, never on the site.
+_Avoid_: Front page, card, poster
+
+**Splash**:
+The Back page's giant headline: one to three words about the lead Match, written with the Session recap ("Flame-grilled!").
+_Avoid_: Title, headline (a Match's own one-liner)
+
 **Match report**:
 A few sentences on one Match, written with its Session recap.
 _Avoid_: Match summary

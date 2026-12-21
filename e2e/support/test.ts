@@ -37,6 +37,11 @@ interface HarnessFixtures {
   pollAt: Date | undefined;
   /** Runs one Poll as if the Worker had no `DISCORD_WEBHOOK_URL`. */
   triggerPollWithoutDiscord: () => Promise<void>;
+  /**
+   * `triggerPoll` with a fake Browser Run, so Session posts carry a picture:
+   * the HTML it was asked to draw. With `fail` it can't draw.
+   */
+  triggerPollWithBrowser: (options?: { fail?: boolean }) => Promise<void>;
   db: TestDb;
   /**
    * Stands in for EA's crest CDN in the browser, so pages never fetch from EA.
@@ -81,6 +86,18 @@ export const test = base.extend<HarnessFixtures>({
       const res = await request.get(
         `/__test/scheduled-without-discord${scheduledTimeQuery(pollAt)}`,
       );
+      expect(res.ok(), await res.text()).toBe(true);
+    });
+  },
+
+  triggerPollWithBrowser: async ({ request, pollAt }, use) => {
+    await use(async ({ fail = false } = {}) => {
+      const res = await request.get("/__test/scheduled-with-browser", {
+        params: {
+          ...(pollAt && { time: pollAt.getTime() }),
+          ...(fail && { fail: 1 }),
+        },
+      });
       expect(res.ok(), await res.text()).toBe(true);
     });
   },

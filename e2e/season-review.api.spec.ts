@@ -27,9 +27,12 @@ interface Embed {
 }
 
 function reviewPosts(posts: RecordedPost[]): Embed[] {
-  return posts
-    .map((post) => (post.body.embeds as Embed[])[0])
-    .filter((embed) => embed.title.includes("Review"));
+  return (
+    posts
+      // Session posts are made of components, not embeds.
+      .flatMap((post) => (post.body.embeds as Embed[] | undefined) ?? [])
+      .filter((embed) => embed.title.includes("Review"))
+  );
 }
 
 async function reviewJobs(db: { rows<T>(t: string): Promise<T[]> }) {

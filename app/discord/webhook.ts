@@ -1,23 +1,38 @@
 /**
  * One Discord webhook call. Never throws: a failure comes back with its
- * reason and, for a 429, how long Discord asked us to wait.
+ * reason, its status and, for a 429, how long Discord asked us to wait.
  */
 import { errorMessage } from "~/lib/text";
 
 export type WebhookResult =
   | { ok: true }
-  | { ok: false; error: string; retryAfterMs?: number };
+  | {
+      ok: false;
+      error: string;
+      /** Discord's answer; missing when the call itself failed. */
+      status?: number;
+      retryAfterMs?: number;
+    };
+
+/** A file sent with a post, which the body refers to as `attachment://<name>`. */
+export interface WebhookFile {
+  name: string;
+  content: Blob;
+}
 
 export async function postWebhook(
   url: string,
   body: unknown,
   timeoutMs: number,
+  file?: WebhookFile,
 ): Promise<WebhookResult> {
   try {
-    const res = await fetch(url, {
+    const target = new URL(url);
+    // Without this Discord drops the components from a webhook's post.
+    target.searchParams.set("with_components", "true");
+    const res = await fetch(target, {
       method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
+      ...payload(body, file),
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (res.ok) return { ok: true };
@@ -26,6 +41,7 @@ export async function postWebhook(
       ok: false,
       // Never the URL: it holds the webhook's token.
       error: `Discord answered ${res.status}: ${text.slice(0, 200)}`,
+      status: res.status,
       ...(res.status === 429 && {
         retryAfterMs: retryAfterMs(text, res.headers.get("retry-after")),
       }),
@@ -37,6 +53,21 @@ export async function postWebhook(
       error: errorMessage(error).replaceAll(url, "[webhook]"),
     };
   }
+}
+
+/** The body as JSON, or as a form when a file goes with it. */
+function payload(
+  body: unknown,
+  file: WebhookFile | undefined,
+): Pick<RequestInit, "headers" | "body"> {
+  const json = JSON.stringify(body);
+  if (!file) {
+    return { headers: { "content-type": "application/json" }, body: json };
+  }
+  const form = new FormData();
+  form.set("payload_json", json);
+  form.set("files[0]", file.content, file.name);
+  return { body: form };
 }
 
 /**

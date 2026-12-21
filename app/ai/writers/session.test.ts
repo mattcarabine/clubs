@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_PIECE_LENGTH,
   MAX_REPORT_LENGTH,
+  MAX_SPLASH_LENGTH,
   sessionWriteups,
 } from "./session";
 
@@ -42,6 +43,30 @@ describe("sessionWriteups", () => {
     expect(headline.kind).toBe("headline");
     expect(headline.text.length).toBeLessThanOrEqual(80);
     expect(headline.text).toMatch(/^Bloo Bloo collapse .*…$/);
+  });
+
+  it("stores the back page's splash and caption by Session (CLUBS-106)", () => {
+    const backPage = { splash: "Late\nshow!", caption: "Bloos nick it" };
+    expect(
+      sessionWriteups({ ...reply, backPage }, "m1", ids, true).slice(-2),
+    ).toEqual([
+      { kind: "back-page", subjectKey: "m1/splash", text: "Late show!" },
+      { kind: "back-page", subjectKey: "m1/caption", text: "Bloos nick it" },
+    ]);
+  });
+
+  it.each([
+    [
+      "too long a splash",
+      { splash: "x".repeat(MAX_SPLASH_LENGTH + 1), caption: "" },
+    ],
+    ["a blank splash", { splash: " ", caption: "Won it" }],
+    ["an extra field", { splash: "Get in!", caption: "Won it", more: 1 }],
+    ["plain text", "Get in!"],
+  ])("keeps the recap and drops a back page with %s", (_, backPage) => {
+    expect(sessionWriteups({ ...reply, backPage }, "m1", ids, true)).toEqual(
+      sessionWriteups(reply, "m1", ids, true),
+    );
   });
 
   it("takes nothing when a Match is missing its report, or a piece is blank (CLUBS-48)", () => {

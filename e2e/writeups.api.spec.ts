@@ -68,6 +68,8 @@ test("a Session over for 45 minutes gets one call: its recap, a report per Match
     ["match", ids[1]],
     ["headline", ids[1]],
     ["club", "club"],
+    ["back-page", `${ids[0]}/splash`],
+    ["back-page", `${ids[0]}/caption`],
   ]);
 
   const [job] = await db.rows<AiJobRow>("ai_jobs");
@@ -127,8 +129,8 @@ test("a long Session's recap and all its Match reports are stored, past D1's 100
   const written = (await db.rows<AiWriteupRow>("ai_writeups")).filter(
     (w) => w.job_id === latest?.id,
   );
-  // The recap, 22 Match reports and headlines, and the State of the club.
-  expect(written).toHaveLength(46);
+  // The recap, 22 Match reports and headlines, the State of the club and the back page's two pieces.
+  expect(written).toHaveLength(48);
 });
 
 test("a Session still within 45 minutes of its last kick-off gets no call yet", async ({
@@ -161,7 +163,7 @@ test("a further Poll with no new Matches makes no new call", async ({
   await triggerPoll();
   expect(await fakeAnthropic.requests()).toHaveLength(1);
   expect(await db.rows("ai_jobs")).toHaveLength(1);
-  expect(await db.rows("ai_writeups")).toHaveLength(6);
+  expect(await db.rows("ai_writeups")).toHaveLength(8);
 });
 
 test("a Match added to a finished Session rewrites that Session's recap only", async ({
@@ -216,6 +218,8 @@ test("a Match added to a finished Session rewrites that Session's recap only", a
     ["headline", older[1]],
     ["match", late],
     ["headline", late],
+    ["back-page", `${older[0]}/splash`],
+    ["back-page", `${older[0]}/caption`],
   ]);
 });
 
@@ -269,7 +273,7 @@ test("a failed call is written on the next Poll", async ({
   expect(await fakeAnthropic.requests()).toHaveLength(2);
   const [job] = await db.rows<AiJobRow>("ai_jobs");
   expect(job).toMatchObject({ status: "done", attempts: 2 });
-  expect(await db.rows("ai_writeups")).toHaveLength(4);
+  expect(await db.rows("ai_writeups")).toHaveLength(6);
 });
 
 test("backfill: past Sessions are written a few per Poll, newest first, once each", async ({

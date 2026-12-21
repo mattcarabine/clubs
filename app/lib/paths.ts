@@ -5,6 +5,11 @@ export function playerPath(playerId: string): string {
   return `/players/${playerId}`;
 }
 
+/** A Match's page. */
+export function matchPath(matchId: string): string {
+  return `/matches/${matchId}`;
+}
+
 /** The latest Poll's `PollState` as JSON (`app/routes/poll-state.ts`), for pages that refresh themselves. */
 export const POLL_STATE_PATH = "/api/poll-state";
 

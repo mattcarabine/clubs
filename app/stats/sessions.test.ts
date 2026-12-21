@@ -8,6 +8,7 @@ import {
   pageSessions,
   SESSION_GAP_MINUTES,
   sessionIdsByMatch,
+  sessionLeadMatch,
   sessionPlaces,
   sessionTopPerformer,
 } from "./sessions";
@@ -182,5 +183,48 @@ describe("sessionTopPerformer", () => {
     expect(
       sessionTopPerformer([row("Benched", { appearances: 0 })]),
     ).toBeNull();
+  });
+});
+
+describe("sessionLeadMatch", () => {
+  const match = (
+    outcome: "W" | "D" | "L",
+    goalsFor: number,
+    goalsAgainst: number,
+    time = "20:00",
+  ) => ({ outcome, goalsFor, goalsAgainst, playedAt: at(time) });
+
+  it("is the worst defeat when we lost more than we won", () => {
+    const worst = match("L", 2, 5);
+    expect(sessionLeadMatch([match("W", 5, 0), match("L", 0, 1), worst])).toBe(
+      worst,
+    );
+  });
+
+  it("is the biggest Win otherwise, level nights included", () => {
+    const best = match("W", 4, 1);
+    expect(
+      sessionLeadMatch([
+        match("L", 0, 9),
+        match("W", 1, 0),
+        best,
+        match("L", 0, 1),
+      ]),
+    ).toBe(best);
+  });
+
+  it("is the highest-scoring draw when nobody won", () => {
+    const draw = match("D", 3, 3);
+    expect(sessionLeadMatch([match("D", 0, 0), draw, match("D", 1, 1)])).toBe(
+      draw,
+    );
+  });
+
+  it("breaks a tie on margin by goals, then by the latest", () => {
+    const late = match("W", 4, 2, "21:00");
+    expect(
+      sessionLeadMatch([match("W", 2, 0), late, match("W", 4, 2, "20:30")]),
+    ).toBe(late);
+    expect(sessionLeadMatch([])).toBeNull();
   });
 });

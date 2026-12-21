@@ -4,12 +4,12 @@ import type { MatchSummary } from "~/stats/matches";
 import { summariseRecord } from "~/stats/summaries";
 
 import {
+  COMPONENT,
   discordText,
-  EMBED_COLOR,
-  EMBED_LIMITS,
+  type SessionLayout,
   type SessionPostInput,
   seasonReviewPostBody,
-  sessionPostBody,
+  sessionLayouts,
 } from "./message";
 import { retryAfterMs } from "./webhook";
 
@@ -37,7 +37,6 @@ function input(overrides: Partial<SessionPostInput> = {}): SessionPostInput {
   const matches = [match("m1", "W", [3, 1]), match("m2", "L", [0, 2])];
   return {
     url: "https://clubs.marabine.co.uk/sessions/m1",
-    clubName: "A Bloo Bloo",
     start: matches[0].playedAt,
     record: summariseRecord(matches),
     matches,
@@ -72,37 +71,113 @@ describe("discordText", () => {
   });
 });
 
-describe("sessionPostBody", () => {
-  it("is one embed: title, link, colour, recap lede, scorelines and the top performer, pinging nobody", () => {
-    const body = sessionPostBody(input());
-    expect(body.allowed_mentions).toEqual({ parse: [] });
-    const [embed] = body.embeds;
-    expect(embed.title).toMatch(/^Session · .* · W1 D0 L1$/);
-    expect(embed.url).toBe("https://clubs.marabine.co.uk/sessions/m1");
-    expect(embed.color).toBe(EMBED_COLOR);
-    expect(embed.description).toBe(
-      [
-        "What a night. Three goals.",
-        "",
-        "**W** A Bloo Bloo 3–1 Kebab Over6pack — Kabeeble the hero",
-        "**L** A Bloo Bloo 0–2 Kebab Over6pack",
-      ].join("\n"),
-    );
-    expect(embed.fields).toEqual([
-      { name: "Top performer", value: "Kabeeble · 3 G · 1 A" },
+describe("sessionLayouts", () => {
+  const picture = { png: new Blob(["png"]), alt: "The back page" };
+
+  /** Every `content`, `label` and `description` in a layout, in order. */
+  function texts(layout: SessionLayout): string[] {
+    const found: string[] = [];
+    JSON.stringify(layout.body.components, (key, value) => {
+      if (["content", "label", "description"].includes(key)) found.push(value);
+      return value;
+    });
+    return found;
+  }
+  const types = ({ body }: SessionLayout) => body.components.map((c) => c.type);
+
+  it("leads with the picture, the whole write-up folded away, and the button, pinging nobody", () => {
+    const [first] = sessionLayouts(input(), picture);
+    expect(first.body.allowed_mentions).toEqual({ parse: [] });
+    expect(first.file).toEqual({ name: "back-page.png", content: picture.png });
+    expect(first.body.components).toEqual([
+      {
+        type: COMPONENT.gallery,
+        items: [
+          {
+            media: { url: "attachment://back-page.png" },
+            description: "The back page",
+          },
+        ],
+      },
+      {
+        type: COMPONENT.fold,
+        items: [
+          {
+            label: "The write-up",
+            description: "How the night went, in full",
+            components: [
+              {
+                type: COMPONENT.text,
+                content:
+                  "What a night. Three goals.\n\nThe rest stays on the site.",
+              },
+            ],
+          },
+        ],
+      },
+      {
+        type: COMPONENT.row,
+        components: [
+          {
+            type: COMPONENT.button,
+            style: 5,
+            label: "Full session",
+            url: "https://clubs.marabine.co.uk/sessions/m1",
+          },
+        ],
+      },
     ]);
   });
 
-  it("lists the Session's Milestones, escaped", () => {
-    const [embed] = sessionPostBody(
+  it("falls back to no folds, then to no picture", () => {
+    const [, plainer, plainest] = sessionLayouts(input(), picture);
+    expect(types(plainer)).toEqual([
+      COMPONENT.gallery,
+      COMPONENT.text,
+      COMPONENT.row,
+    ]);
+    expect(texts(plainer)).toContain("What a night. Three goals.");
+    expect(plainest.file).toBeUndefined();
+    expect(types(plainest)).toEqual([COMPONENT.container]);
+    expect(JSON.stringify(plainest.body)).not.toContain(
+      `"type":${COMPONENT.fold}`,
+    );
+  });
+
+  it("says it all in text without a picture", () => {
+    const [first] = sessionLayouts(input(), null);
+    expect(texts(first)).toEqual([
+      "## Won 1, lost 1\n-# Saturday 17 October · 3 scored, 3 conceded",
+      "**Kabeeble** was star of the night: 3 goals, 1 assist, rated 8.1.",
+      "Results",
+      "2 matches",
+      [
+        "🟩 **W 3–1** [Kebab Over6pack](https://clubs.marabine.co.uk/matches/m1)",
+        "-# Kabeeble the hero",
+        "🟥 **L 0–2** [Kebab Over6pack](https://clubs.marabine.co.uk/matches/m2)",
+      ].join("\n"),
+      "Player ratings",
+      "Average over the night",
+      "**Kabeeble** 8.1",
+      "The write-up",
+      "How the night went, in full",
+      "What a night. Three goals.\n\nThe rest stays on the site.",
+      "Full session",
+    ]);
+  });
+
+  it("lists the Session's Milestones, escaped, even without a recap", () => {
+    const [first] = sessionLayouts(
       input({
+        recap: null,
         milestones: ["Loltown95 — 50th goal", "@everyone — **Hat-trick**"],
       }),
-    ).embeds;
-    expect(embed.fields.at(-1)).toEqual({
-      name: "Milestones",
-      value: "Loltown95 — 50th goal\n@\u200beveryone — \\*\\*Hat\\-trick\\*\\*",
-    });
+      picture,
+    );
+    expect(texts(first)).toContain(
+      "**Milestones**\nLoltown95 — 50th goal\n@\u200beveryone — \\*\\*Hat\\-trick\\*\\*",
+    );
+    expect(texts(first)).not.toContain("The write-up");
   });
 
   it("says which side rage quit, never DNF", () => {
@@ -110,50 +185,36 @@ describe("sessionPostBody", () => {
       { ...match("m1", "W", [3, 0]), dnf: true },
       { ...match("m2", "L", [0, 3]), dnf: true },
     ];
-    const [embed] = sessionPostBody(
-      input({ recap: null, headlines: new Map(), matches }),
-    ).embeds;
-    expect(embed.description).toBe(
-      [
-        "**W** A Bloo Bloo 3–0 Kebab Over6pack (they rage quit)",
-        "**L** A Bloo Bloo 0–3 Kebab Over6pack (we rage quit)",
-      ].join("\n"),
-    );
+    const [first] = sessionLayouts(input({ matches }), null);
+    const all = texts(first).join("\n");
+    expect(all).toContain("(they rage quit)");
+    expect(all).toContain("(we rage quit)");
+    expect(all).not.toContain("DNF");
   });
 
-  it("goes without a recap or a top performer", () => {
-    const [embed] = sessionPostBody(input({ recap: null, players: [] })).embeds;
-    expect(embed.description).toMatch(/^\*\*W\*\*/);
-    expect(embed.fields).toEqual([]);
+  it("is just the picture and the button with nothing written", () => {
+    const [first] = sessionLayouts(input({ recap: null }), picture);
+    expect(types(first)).toEqual([COMPONENT.gallery, COMPONENT.row]);
   });
 
-  it("stays within Discord's limits however long the Session", () => {
+  it("stays within Discord's 4,000 characters however long the Session", () => {
     const matches = Array.from({ length: 200 }, (_, i) =>
       match(`m${i}`, "W", [9, 0], "x".repeat(40)),
     );
-    const [embed] = sessionPostBody(
-      input({
-        matches,
-        record: summariseRecord(matches),
-        headlines: new Map(matches.map((m) => [m.matchId, "y".repeat(80)])),
-        recap: "z ".repeat(5_000),
-        milestones: matches.map((m) => `${"w".repeat(30)} — ${m.matchId}`),
-      }),
-    ).embeds;
-    expect(embed.description.length).toBeLessThanOrEqual(
-      EMBED_LIMITS.description,
-    );
-    expect(embed.description).toMatch(/…and \d+ more$/);
-    const milestones = embed.fields.find((f) => f.name === "Milestones");
-    expect(milestones?.value.length).toBeLessThanOrEqual(
-      EMBED_LIMITS.fieldValue,
-    );
-    expect(milestones?.value).toMatch(/…and \d+ more$/);
-    const total =
-      embed.title.length +
-      embed.description.length +
-      embed.fields.reduce((n, f) => n + f.name.length + f.value.length, 0);
-    expect(total).toBeLessThanOrEqual(EMBED_LIMITS.total);
+    const long = input({
+      matches,
+      record: summariseRecord(matches),
+      headlines: new Map(matches.map((m) => [m.matchId, "y".repeat(80)])),
+      recap: `${"z- ".repeat(1_500)}\n\n${"z ".repeat(2_000)}`,
+      milestones: matches.map((m) => `${"w".repeat(30)} — ${m.matchId}`),
+    });
+    for (const layout of [
+      ...sessionLayouts(long, picture),
+      ...sessionLayouts(long, null),
+    ]) {
+      expect(texts(layout).join("").length).toBeLessThanOrEqual(4_000);
+      expect(texts(layout).join("")).toMatch(/…and \d+ more/);
+    }
   });
 });
 

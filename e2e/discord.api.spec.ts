@@ -1,9 +1,15 @@
 /**
- * CLUBS-39: once a Session is over, the Poll posts it to the squad's Discord
- * once, after its recap (or without it after 3 Polls), against the fake
- * Discord webhook. Discord itself is never called.
+ * CLUBS-39 and CLUBS-106: once a Session is over, the Poll posts it to the
+ * squad's Discord once, after its recap (or without it after 3 Polls), as a
+ * newspaper back page, or as text when there is no picture. Against the fake
+ * Discord webhook and a fake Browser Run, whose "picture" is the HTML it was
+ * asked to draw: Discord and Cloudflare are never called.
  */
-import { formatLondonDate } from "../app/lib/london-time.ts";
+import {
+  addCalendarDays,
+  formatCalendarWeekday,
+  londonDateKey,
+} from "../app/lib/london-time.ts";
 import type { RecordedPost } from "./fake-discord/control.ts";
 import {
   KAB as MILESTONE_KAB,
@@ -28,17 +34,45 @@ interface SessionPostRow {
   posted_at: number | null;
 }
 
-interface Embed {
-  title: string;
-  url: string;
-  color: number;
-  description: string;
-  fields: { name: string; value: string }[];
+interface Part {
+  type: number;
+  content?: string;
+  components?: Part[];
+  items?: {
+    label?: string;
+    components?: Part[];
+    media?: { url: string };
+    description?: string;
+  }[];
+  label?: string;
+  url?: string;
 }
 
-function embedOf(post: RecordedPost): Embed {
-  return (post.body.embeds as Embed[])[0];
+/** Discord's numbers for a post's parts. */
+const BUTTON = 2;
+const TEXT = 10;
+const GALLERY = 12;
+const FOLD = 24;
+
+/** Every part of a post, those inside others included, in order. */
+function partsOf(post: RecordedPost): Part[] {
+  const walk = (part: Part): Part[] => [
+    part,
+    ...(part.components ?? []).flatMap(walk),
+    ...(part.items ?? []).flatMap((i) => (i.components ?? []).flatMap(walk)),
+  ];
+  return (post.body.components as Part[]).flatMap(walk);
 }
+
+function textOf(post: RecordedPost): string {
+  return partsOf(post)
+    .filter((part) => part.type === TEXT)
+    .map((part) => part.content)
+    .join("\n\n");
+}
+
+const has = (post: RecordedPost, type: number) =>
+  partsOf(post).some((part) => part.type === type);
 
 test.beforeEach(async ({ fakeEa, triggerPoll }) => {
   // Only the Matches each test adds.
@@ -47,66 +81,194 @@ test.beforeEach(async ({ fakeEa, triggerPoll }) => {
   await triggerPoll();
 });
 
-test("an ended Session with its recap is posted once: title, scorelines with headlines, top performer and the recap's first paragraph", async ({
-  fakeEa,
-  fakeAnthropic,
-  fakeDiscord,
-  triggerPoll,
-  db,
-}) => {
+/** An ended Session, won then lost, with everything written about it. */
+async function serveWrittenSession(
+  fakeEa: Parameters<typeof serveSession>[0],
+  fakeAnthropic: { reply(content: unknown): Promise<void> },
+  { opponentName }: { opponentName?: string } = {},
+): Promise<string[]> {
   const ids = await serveSession(fakeEa, {
     idPrefix: "93540000000000",
     startedMinutesAgo: 120,
-    results: ["W", "L"],
+    results: ["W", "L", "L"],
+    opponentName,
   });
   await fakeAnthropic.reply({
     recap:
-      "A split night. Kabeeble scored in both Matches.\n\nThe second paragraph stays on the site.",
+      "A split night. Kabeeble scored early.\n\nThe second paragraph is in the fold.",
     matchReports: [
       { matchId: ids[0], report: "Won.", headline: "Kabeeble the hero" },
       { matchId: ids[1], report: "Lost.", headline: "Bloo Bloo undone" },
+      { matchId: ids[2], report: "Lost.", headline: "Undone again" },
     ],
+    backPage: { splash: "Flame-grilled!", caption: "Bloos served up again" },
     stateOfTheClub: "Fine.",
   });
-  await triggerPoll();
+  return ids;
+}
+
+test("an ended Session is posted once, as a back page with the write-up folded away and a button to its page", async ({
+  fakeEa,
+  fakeAnthropic,
+  fakeDiscord,
+  triggerPollWithBrowser,
+  page,
+  db,
+}) => {
+  const ids = await serveWrittenSession(fakeEa, fakeAnthropic);
+  await triggerPollWithBrowser();
+
+  // The splash came with the recap: no call of its own.
+  const calls = await fakeAnthropic.requests();
+  const sessionCalls = calls.filter((c) => c.raw.includes("matchReports"));
+  expect(sessionCalls).toHaveLength(1);
 
   const posts = await fakeDiscord.requests();
   expect(posts).toHaveLength(1);
   const [post] = posts;
+  expect(post.path).toContain("with_components=true");
   expect(post.body.allowed_mentions).toEqual({ parse: [] });
-  expect(post.body.embeds).toHaveLength(1);
-  const embed = embedOf(post);
-  const [first] = await db.rows<{ played_at: number }>("matches");
-  expect(embed.title).toBe(
-    `Session · ${formatLondonDate(new Date(first.played_at))} · W1 D0 L1`,
-  );
-  expect(embed.url).toBe(`https://clubs.marabine.co.uk/sessions/${ids[0]}`);
-  expect(embed.color).toBe(0x0f3f7a);
-  const lines = embed.description.split("\n");
-  expect(lines[0]).toBe("A split night. Kabeeble scored in both Matches.");
-  expect(embed.description).not.toContain("second paragraph");
-  expect(lines.slice(-2)).toEqual([
-    expect.stringMatching(
-      /^\*\*W\*\* A Bloo Bloo \d–\d .* — Kabeeble the hero$/,
-    ),
-    expect.stringMatching(
-      /^\*\*L\*\* A Bloo Bloo \d–\d .* — Bloo Bloo undone$/,
-    ),
+  const parts = post.body.components as Part[];
+  expect(parts.map((part) => part.type)).toEqual([GALLERY, FOLD, 1]);
+
+  const [picture] = parts[0].items ?? [];
+  expect(picture.media?.url).toBe("attachment://back-page.png");
+  expect(picture.description).toContain("Flame-grilled!");
+  expect(post.files).toMatchObject([
+    { field: "files[0]", name: "back-page.png", type: "image/png" },
   ]);
-  expect(embed.fields).toEqual([
-    { name: "Top performer", value: "Kabeeble · 2 G" },
-  ]);
+
+  const [fold] = parts[1].items ?? [];
+  expect(fold.label).toBe("The write-up");
+  expect(textOf(post)).toContain("The second paragraph is in the fold.");
+  expect(partsOf(post).find((part) => part.type === BUTTON)).toMatchObject({
+    label: "Full session",
+    url: `https://clubs.marabine.co.uk/sessions/${ids[0]}`,
+  });
   // No label says who wrote it.
   expect(JSON.stringify(post.body)).not.toMatch(/claude|anthropic|\bAI\b/i);
 
+  // The picture itself, laid out as Browser Run would see it.
+  await page.route(/fonts\.g/, (route) => route.abort());
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await page.setContent(post.files[0].text);
+  await expect(page.locator("body[data-ready]")).toBeVisible();
+  const rows = await db.rows<{
+    match_id: string;
+    played_at: number;
+    goals_for: number;
+    goals_against: number;
+  }>("matches");
+  const [first, second, third] = ids.map(
+    (id) => rows.find((row) => row.match_id === id) as (typeof rows)[number],
+  );
+  const morningAfter = formatCalendarWeekday(
+    addCalendarDays(londonDateKey(new Date(first.played_at)), 1),
+  );
+  await expect(page.locator("header")).toContainText(morningAfter);
+  await expect(page.locator("header")).toContainText("Won 1 · Lost 2");
+  await expect(page.locator("h1")).toHaveText("Flame-grilled!");
+  await expect(page.locator(".caption")).toHaveText("Bloos served up again");
+  // More defeats than Wins, so it leads on the worse of the two defeats.
+  const margin = (m: typeof first) => m.goals_against - m.goals_for;
+  const worst = margin(second) > margin(third) ? second : third;
+  await expect(page.locator(".score")).toHaveText(
+    `${worst.goals_for}–${worst.goals_against}`,
+  );
+  await expect(page.locator(".star")).toContainText("Kabeeble");
+  await expect(page.locator(".results .name")).toHaveCount(3);
+
   // A further Poll posts nothing more.
-  await triggerPoll();
+  await triggerPollWithBrowser();
   expect(await fakeDiscord.requests()).toHaveLength(1);
   const [row] = await db
     .rows<SessionPostRow>("session_posts")
-    .then((rows) => rows.filter((r) => r.session_id === ids[0]));
+    .then((all) => all.filter((r) => r.session_id === ids[0]));
   expect(row).toMatchObject({ status: "posted", attempts: 1 });
   expect(row.posted_at).not.toBeNull();
+});
+
+test("a reply without a usable splash keeps its recap, and the back page carries a plain one", async ({
+  fakeEa,
+  fakeAnthropic,
+  fakeDiscord,
+  triggerPollWithBrowser,
+}) => {
+  const [id] = await serveSession(fakeEa, {
+    idPrefix: "93540100000000",
+    startedMinutesAgo: 120,
+    results: ["L"],
+  });
+  await fakeAnthropic.reply({
+    recap: "A bad night.",
+    matchReports: [{ matchId: id, report: "Lost.", headline: "Bloos undone" }],
+    backPage: { splash: "A splash far too long to set", caption: "Whatever" },
+    stateOfTheClub: "Fine.",
+  });
+  await triggerPollWithBrowser();
+
+  const [post] = await fakeDiscord.requests();
+  expect(textOf(post)).toContain("A bad night.");
+  expect(post.files[0].text).toContain(">Beaten!<");
+  // Its headline stands in for the caption.
+  expect(post.files[0].text).toContain(">Bloos undone<");
+});
+
+test("a picture that can't be drawn is tried again on the next Poll, then the post goes as text", async ({
+  fakeEa,
+  fakeAnthropic,
+  fakeDiscord,
+  triggerPollWithBrowser,
+}) => {
+  const ids = await serveWrittenSession(fakeEa, fakeAnthropic);
+  await triggerPollWithBrowser({ fail: true });
+  expect(await fakeDiscord.requests()).toHaveLength(0);
+
+  await triggerPollWithBrowser({ fail: true });
+  const posts = await fakeDiscord.requests();
+  expect(posts).toHaveLength(1);
+  const [post] = posts;
+  expect(post.files).toEqual([]);
+  const text = textOf(post);
+  expect(text).toContain("## Won 1, lost 2");
+  expect(text).toContain("**Kabeeble** was star of the night: 2 goals");
+  expect(text).toMatch(
+    new RegExp(
+      `🟩 \\*\\*W \\d–\\d\\*\\* \\[.*\\]\\(https://clubs\\.marabine\\.co\\.uk/matches/${ids[0]}\\)`,
+    ),
+  );
+  expect(text).toContain("-# Bloo Bloo undone");
+  const labels = partsOf(post)
+    .flatMap((part) => part.items ?? [])
+    .map((item) => item.label);
+  expect(labels).toEqual(["Results", "Player ratings", "The write-up"]);
+});
+
+test("a layout Discord refuses is swapped at once for the next plainer one", async ({
+  fakeEa,
+  fakeAnthropic,
+  fakeDiscord,
+  triggerPollWithBrowser,
+  db,
+}) => {
+  const [sessionId] = await serveWrittenSession(fakeEa, fakeAnthropic);
+  await fakeDiscord.failNext(400, { count: 2 });
+  await triggerPollWithBrowser();
+
+  const posts = await fakeDiscord.requests();
+  expect(posts.map((post) => [post.files.length, has(post, FOLD)])).toEqual([
+    [1, true],
+    [1, false],
+    [0, false],
+  ]);
+  // In the open there is only room for the recap's opening.
+  expect(textOf(posts[1])).toContain("A split night.");
+  expect(textOf(posts[1])).not.toContain("The second paragraph");
+  const rows = await db.rows<SessionPostRow>("session_posts");
+  expect(rows.find((r) => r.session_id === sessionId)).toMatchObject({
+    status: "posted",
+    attempts: 1,
+  });
 });
 
 test("with no recap after 3 Polls, the post goes out without one", async ({
@@ -129,8 +291,9 @@ test("with no recap after 3 Polls, the post goes out without one", async ({
   await triggerPoll();
   const posts = await fakeDiscord.requests();
   expect(posts).toHaveLength(1);
-  // Just the scoreline.
-  expect(embedOf(posts[0]).description).toMatch(/^\*\*W\*\* A Bloo Bloo/);
+  // Just the record, the star, the results and the ratings.
+  expect(textOf(posts[0])).toContain("## Won 1");
+  expect(JSON.stringify(posts[0].body)).not.toContain("The write-up");
 });
 
 test("a Discord 500 leaves the Poll ok and is retried on the next Poll", async ({
@@ -217,16 +380,16 @@ test("the post lists the Session's Milestones by headline (CLUBS-36)", async ({
   await triggerPoll();
 
   const [post] = await fakeDiscord.requests();
-  expect(embedOf(post).fields).toContainEqual({
-    name: "Milestones",
-    value: ["Kabeeble — Hat\\-trick", "Loltown95 — Perfect rating"].join("\n"),
-  });
+  expect(textOf(post)).toContain(
+    "**Milestones**\nKabeeble — Hat\\-trick\nLoltown95 — Perfect rating",
+  );
 });
 
-test("an Opponent's name cannot format, link or ping in the post", async ({
+test("an Opponent's name cannot format, link or ping in the post, nor add markup to the picture", async ({
   fakeEa,
   fakeDiscord,
   triggerPoll,
+  triggerPollWithBrowser,
 }) => {
   await serveSession(fakeEa, {
     idPrefix: "93545000000000",
@@ -235,14 +398,23 @@ test("an Opponent's name cannot format, link or ping in the post", async ({
     opponentName: "@everyone **[win](https://evil.example)**",
   });
   await triggerPoll();
-
-  const [post] = await fakeDiscord.requests();
-  expect(post.body.allowed_mentions).toEqual({ parse: [] });
-  const { description } = embedOf(post);
-  expect(description).toContain(
+  const [text] = await fakeDiscord.requests();
+  expect(text.body.allowed_mentions).toEqual({ parse: [] });
+  expect(textOf(text)).toContain(
     "@​everyone \\*\\*\\[win\\]\\(https\\://evil.example\\)\\*\\*",
   );
-  expect(description).not.toContain("@everyone");
+  expect(textOf(text)).not.toContain("@everyone");
+
+  await serveSession(fakeEa, {
+    idPrefix: "93545100000000",
+    startedMinutesAgo: 60,
+    results: ["W"],
+    opponentName: "<img src=x onerror=alert(1)>",
+  });
+  await triggerPollWithBrowser();
+  const [, picture] = await fakeDiscord.requests();
+  expect(picture.files[0].text).toContain("&lt;img src=x onerror=alert(1)&gt;");
+  expect(picture.files[0].text).not.toContain("<img");
 });
 
 test.describe("release", () => {
@@ -285,7 +457,7 @@ test.describe("release", () => {
     await triggerPoll();
     const posts = await fakeDiscord.requests();
     expect(posts).toHaveLength(1);
-    expect(embedOf(posts[0]).url).toContain(`/sessions/${next}`);
+    expect(JSON.stringify(posts[0].body)).toContain(`/sessions/${next}`);
   });
 });
 
