@@ -1607,8 +1607,7 @@ export interface PlayerSplitRow extends PlayerOutcomeSplit {
   playerId: string;
   name: string;
   former: boolean;
-  /** Null when what they did is unclear (`jobOf`). */
-  job: Job | null;
+  job: Job;
   /** Their Swing in that Job (CLUBS-70). */
   swing: Swing;
   /** Their Floor and Spread in the same Appearances (CLUBS-74). */
@@ -1618,13 +1617,15 @@ export interface PlayerSplitRow extends PlayerOutcomeSplit {
 /**
  * A row for every Job each Squad Member did in the filtered Matches, most
  * Appearances first, so nothing sets a Match up front against one in midfield.
+ * Appearances with no Job (`jobOf`) are left out.
  */
 export function playerSplits(
   appearances: readonly SquadAppearance[],
 ): PlayerSplitRow[] {
   return [...groupBy(appearances, (a) => `${a.playerId}:${a.job}`).values()]
-    .map((apps) => {
+    .flatMap((apps) => {
       const { playerId, name, job } = apps[apps.length - 1];
+      if (job === null) return [];
       return {
         playerId,
         name,

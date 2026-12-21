@@ -383,7 +383,9 @@ function formReading(appearances: readonly FormAppearance[]) {
   const { recent, baseline } = splitRecent(appearances, FORM_WINDOW);
   const usualIn = new Map(
     [...groupBy(baseline, (a) => a.job)]
-      .filter(([, before]) => before.length >= MIN_FORM_BASELINE)
+      .filter(
+        ([job, before]) => job !== null && before.length >= MIN_FORM_BASELINE,
+      )
       .map(([job, before]) => [job, average(before.map((a) => a.rating))]),
   );
   const pairs = recent.flatMap(({ rating, job }) => {

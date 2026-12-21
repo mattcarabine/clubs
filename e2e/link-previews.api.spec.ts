@@ -158,7 +158,7 @@ test("a Session's preview has its date, record and top performer", async ({
   expect(meta.get("og:url")).toBe(`${SITE_URL}/sessions/938000000000011`);
 });
 
-test("a Squad Member's preview has their name, Appearances, G, A and average rating", async ({
+test("a Squad Member's preview has their name, Appearances, G, A and MOTM", async ({
   request,
   fakeEa,
   triggerPoll,
@@ -170,9 +170,7 @@ test("a Squad Member's preview has their name, Appearances, G, A and average rat
 
   expect(title).toBe("Kabeeble");
   expect(meta.get("og:title")).toBe("Kabeeble");
-  expect(meta.get("og:description")).toBe(
-    "1 Appearance · 2 G · 0 A · 8.5 average rating",
-  );
+  expect(meta.get("og:description")).toBe("1 Appearance · 2 G · 0 A · 0 MOTM");
   expect(meta.get("og:url")).toBe(`${SITE_URL}/players/${KAB.id}`);
 });
 

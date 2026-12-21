@@ -1,13 +1,13 @@
 /**
  * Everything a Squad Member's weekly coaching notes are written from
  * (CLUBS-44): the week's Appearances, and their Recent changes, Hot or Cold
- * form, stats by Job, Outcome Split and all-time totals as the week ended.
- * Competitive Matches only (the default filter), and nothing after the week,
- * so a week's brief never drifts.
+ * form, and stats and Outcome Split by Job as the week ended. Competitive Matches
+ * only (the default filter), and nothing after the week, so a week's brief
+ * never drifts.
  *
- * Whatever sets now against before (Recent changes, form, `detail`) stays
- * within one Job (CLUBS-107), so a forward who moves to midfield is not told
- * their goals have dried up.
+ * Whatever sets one thing against another (Recent changes, form, `detail`,
+ * Wins against Dropped Points) stays within one Job (CLUBS-107), so a forward
+ * who moves to midfield is not told their goals have dried up.
  */
 import type { Db } from "~/db/client";
 import { type CoachingWeek, coachingWeekLastMoment } from "~/lib/coaching-week";
@@ -62,8 +62,7 @@ export interface PlayerCoachingBrief {
   /** Whether they have done those Jobs long enough for form to mean anything. */
   formReady: boolean;
   /** Every Appearance up to the week's end, per Job, most Appearances first. */
-  byJob: { job: Job; totals: PlayerTotals }[];
-  outcomeSplit: PlayerOutcomeSplit;
+  byJob: { job: Job; totals: PlayerTotals; outcomeSplit: PlayerOutcomeSplit }[];
   /** Every Appearance up to the week's end. */
   allTime: PlayerTotals;
 }
@@ -152,11 +151,14 @@ export function coachingBriefs(
       }),
       formIndicator: formIndicator(upToWeekEnd),
       formReady: hasFormBaseline(upToWeekEnd),
-      byJob: jobCounts(upToWeekEnd).map(({ job }) => ({
-        job,
-        totals: summariseAppearances(inJob(upToWeekEnd, job)),
-      })),
-      outcomeSplit: playerOutcomeSplit(upToWeekEnd),
+      byJob: jobCounts(upToWeekEnd).map(({ job }) => {
+        const did = inJob(upToWeekEnd, job);
+        return {
+          job,
+          totals: summariseAppearances(did),
+          outcomeSplit: playerOutcomeSplit(did),
+        };
+      }),
       allTime: summariseAppearances(upToWeekEnd),
     });
   }

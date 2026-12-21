@@ -290,4 +290,10 @@ describe("formIndicator", () => {
     expect(formIndicator(mostlyNew)).toBeNull();
     expect(hasFormBaseline(mostlyNew)).toBe(false);
   });
+
+  it("never takes Matches with no Job for a usual", () => {
+    const unclear = [...did(null, repeat(12, 6)), ...did(null, repeat(5, 9))];
+    expect(formIndicator(unclear)).toBeNull();
+    expect(hasFormBaseline(unclear)).toBe(false);
+  });
 });

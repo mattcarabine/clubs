@@ -94,7 +94,10 @@ describe("coachingBriefs", () => {
       ["defensive-midfield", 2],
       ["forward", 1],
     ]);
-    expect(brief.outcomeSplit.wins.appearances).toBe(3);
+    // Wins against Dropped Points never mixes Jobs either.
+    expect(brief.byJob.map((b) => b.outcomeSplit.wins.appearances)).toEqual([
+      2, 1,
+    ]);
   });
 
   it("sets now against before only within one Job (CLUBS-107)", () => {

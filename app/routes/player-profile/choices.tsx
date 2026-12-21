@@ -35,7 +35,7 @@ export function PlayerChoices({ name, choices, against }: PlayerChoicesProps) {
       id: "yardstick",
       name: capitalise(against),
       mix: choices.yardstick,
-      // Its count is every opposing human's in that position: no figure of theirs.
+      // Its count is every opposing human's in that job: no figure of theirs.
       note: "The humans we played",
     });
   }

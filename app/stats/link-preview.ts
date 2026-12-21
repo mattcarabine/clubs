@@ -8,7 +8,7 @@
  */
 import { OUTCOME_LABEL } from "~/lib/domain";
 import { formatLondonDate, formatLondonDateTime } from "~/lib/london-time";
-import { formatCount, formatDecimal } from "~/lib/number-format";
+import { formatCount } from "~/lib/number-format";
 import { joinPreviewFacts, type PagePreview } from "~/lib/page-meta";
 import { firstSentence } from "~/lib/text";
 
@@ -140,13 +140,13 @@ export function sessionPreview(
 
 /**
  * Headline: the Squad Member's name. Description: "24 Appearances · 9 G ·
- * 6 A · 7.4 average rating".
+ * 6 A · 3 MOTM", everything they did whatever the Job, so no rating (ADR 0010).
  */
 export function playerPreview(
   name: string,
   totals: Pick<
     PlayerTotals,
-    "appearances" | "goals" | "assists" | "averageRating"
+    "appearances" | "goals" | "assists" | "manOfTheMatch"
   >,
 ): PagePreview {
   return {
@@ -155,8 +155,7 @@ export function playerPreview(
       formatCount(totals.appearances, "Appearance", "Appearances"),
       `${totals.goals} G`,
       `${totals.assists} A`,
-      totals.averageRating !== null &&
-        `${formatDecimal(totals.averageRating)} average rating`,
+      `${totals.manOfTheMatch} MOTM`,
     ]),
   };
 }
