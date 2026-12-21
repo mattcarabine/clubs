@@ -7,6 +7,7 @@ import {
   startSeason,
 } from "./support/campaigns.ts";
 import { draw, loss, win, withLineup } from "./support/match-builders.ts";
+import { memberCell, overallTable } from "./support/squad-tables.ts";
 import { expect, test } from "./support/test.ts";
 
 // CLUBS-42: the FilterBar's Campaign chips scope every stats page to one
@@ -60,16 +61,7 @@ function searchParam(page: Page, name: string) {
 
 /** The Star's Appearances in the Squad table. */
 async function starAppearances(page: Page) {
-  const table = page.getByRole("table", { name: "Squad Members" });
-  const headers = await table.getByRole("columnheader").allTextContents();
-  const index = headers.findIndex((h) => h.trim() === "Played");
-  expect(index, "Played column").toBeGreaterThan(0);
-  // The first column is the row header, so data cells start one along.
-  return table
-    .locator("tbody tr")
-    .filter({ has: page.getByRole("rowheader", { name: /Campaign Star/ }) })
-    .getByRole("cell")
-    .nth(index - 1);
+  return memberCell(overallTable(page), "Campaign Star", "Played");
 }
 
 /** The Analysis page's "Not enough Matches yet" text, which counts the filtered Wins and Dropped Points. */

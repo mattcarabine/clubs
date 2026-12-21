@@ -82,7 +82,7 @@ test("a DNF we quit reaches the Match report prompt as quitBy us, with its end m
     '"endedAtMinute":20',
     `"score":"3-0 to ${opponentName(body)} when it ended"`,
     '"result":"we lost"',
-    `"name":"${KAB.name}","positionGroup"`,
+    `"name":"${KAB.name}","job":"Defensive midfield","minutes"`,
     `"droppedOut":[{"club":"A Bloo Bloo","name":"${TREV.name}"}]`,
     // The short, brutal treatment for a Match we quit.
     "we were outclassed and pulled the plug",
@@ -90,7 +90,9 @@ test("a DNF we quit reaches the Match report prompt as quitBy us, with its end m
     expect(prompt).toContain(text);
   }
   // Never the dropped-out player's zeros.
-  expect(prompt).not.toContain(`"name":"${TREV.name}","positionGroup"`);
+  expect(prompt).not.toContain(
+    `"name":"${TREV.name}","job":"Defensive midfield","minutes"`,
+  );
   expect(prompt).not.toContain('"dnf"');
 });
 
@@ -113,7 +115,9 @@ test("a DNF the Opponent quit says so, and keeps our stats", async ({
   const prompt = await sessionPrompt(fakeAnthropic);
   expect(prompt).toContain('"quitBy":"opponent"');
   expect(prompt).toContain('"endedAtMinute":30');
-  expect(prompt).toContain(`"name":"${KAB.name}","positionGroup"`);
+  expect(prompt).toContain(
+    `"name":"${KAB.name}","job":"Defensive midfield","minutes"`,
+  );
 });
 
 test("a write-up that breaks the house style is written again once, and only the rewrite is stored", async ({

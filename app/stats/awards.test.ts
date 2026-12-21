@@ -32,6 +32,7 @@ function app(
     dnf: false,
     teammateDroppedOut: false,
     positionGroup: "Midfielder",
+    job: "defensive-midfield",
     goals: 0,
     assists: 0,
     shots: 1,

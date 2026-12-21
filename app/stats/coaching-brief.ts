@@ -1,17 +1,17 @@
 /**
  * Everything a Squad Member's weekly coaching notes are written from
  * (CLUBS-44): the week's Appearances, and their Recent changes, Hot or Cold
- * form, stats by Position Group, Outcome Split and all-time totals as the
- * week ended. Competitive Matches only (the default filter), and nothing
- * after the week, so a week's brief never drifts.
+ * form, and stats and Outcome Split by Job as the week ended. Competitive Matches
+ * only (the default filter), and nothing after the week, so a week's brief
+ * never drifts.
  *
- * Whatever sets now against before (Recent changes, form, `detail`) counts
- * only their Main Position as the week ended (CLUBS-104), so a forward who
- * moves to midfield is not told their goals have dried up.
+ * Whatever sets one thing against another (Recent changes, form, `detail`,
+ * Wins against Dropped Points) stays within one Job (CLUBS-107), so a forward
+ * who moves to midfield is not told their goals have dried up.
  */
 import type { Db } from "~/db/client";
 import { type CoachingWeek, coachingWeekLastMoment } from "~/lib/coaching-week";
-import type { PositionGroup } from "~/lib/domain";
+import type { Job } from "~/lib/domain";
 
 import {
   EVENT_STATS,
@@ -20,8 +20,8 @@ import {
   INFLUENCE,
 } from "./event-stats";
 import { DEFAULT_STATS_FILTER } from "./filter";
+import { inJob, jobCounts } from "./jobs";
 import { type PlayerOutcomeSplit, playerOutcomeSplit } from "./outcome-split";
-import { inPosition, mainPosition } from "./positions";
 import {
   type FormIndicator,
   formIndicator,
@@ -32,40 +32,39 @@ import {
 import { type SquadAppearance, squadAppearances } from "./squad";
 import { groupBy, type PlayerTotals, summariseAppearances } from "./summaries";
 
+/** One Job a Squad Member did in the week, set against how they usually do it. */
+export interface JobCoachingBrief {
+  job: Job;
+  /** The week's Appearances in it. */
+  weekTotals: PlayerTotals;
+  /** The last `RECENT_WINDOW` Appearances in it up to the week's end against the ones before. */
+  recentChanges: RecentChanges;
+  /**
+   * The Event Stats behind Influence (CLUBS-94): the week's figure beside
+   * the one over every Appearance up to its end, both in this Job. Null when
+   * none of the week's Appearances in it has Match Events.
+   */
+  detail:
+    | { id: EventStatId; week: number | null; usual: number | null }[]
+    | null;
+}
+
 export interface PlayerCoachingBrief {
   playerId: string;
   name: string;
   /** The week's Appearances, oldest first. */
   week: SquadAppearance[];
   weekTotals: PlayerTotals;
-  /** Where they play as the week ends (their Main Position), or null. */
-  mainPosition: PositionGroup | null;
-  /**
-   * The last `RECENT_WINDOW` Appearances in their Main Position up to the
-   * week's end against the ones before, there too.
-   */
-  recentChanges: RecentChanges;
-  /** Over their Appearances in their Main Position up to the week's end. */
+  /** The Jobs they did in the week, most Appearances first. */
+  jobsInWeek: JobCoachingBrief[];
+  /** Over every Appearance up to the week's end, each against their usual in its Job. */
   formIndicator: FormIndicator | null;
-  /** Whether they have played there long enough for form to mean anything. */
+  /** Whether they have done those Jobs long enough for form to mean anything. */
   formReady: boolean;
-  /**
-   * Every Appearance up to the week's end, per Position Group (each
-   * total's `positionGroup`), most Appearances first.
-   */
-  byPositionGroup: PlayerTotals[];
-  outcomeSplit: PlayerOutcomeSplit;
+  /** Every Appearance up to the week's end, per Job, most Appearances first. */
+  byJob: { job: Job; totals: PlayerTotals; outcomeSplit: PlayerOutcomeSplit }[];
   /** Every Appearance up to the week's end. */
   allTime: PlayerTotals;
-  /**
-   * The Event Stats behind Influence (CLUBS-94): the week's figure beside
-   * the one over every Appearance up to its end, both in their Main
-   * Position alone. Null when none of the week's Appearances there has
-   * Match Events.
-   */
-  detail:
-    | { id: EventStatId; week: number | null; usual: number | null }[]
-    | null;
 }
 
 /** The Event Stats a brief carries: what adds to a result, then what gives it away. */
@@ -77,7 +76,7 @@ const DETAIL_STATS: readonly EventStatId[] = [
 function detailOf(
   inWeek: readonly SquadAppearance[],
   upToWeekEnd: readonly SquadAppearance[],
-): PlayerCoachingBrief["detail"] {
+): JobCoachingBrief["detail"] {
   const week = eventTotals(inWeek);
   if (week.appearances === 0) return null;
   const usual = eventTotals(upToWeekEnd);
@@ -135,25 +134,32 @@ export function coachingBriefs(
     const inWeek = upToWeekEnd.filter((a) => a.playedAt >= week.from);
     if (inWeek.length === 0) continue;
     const name = nameFor(upToWeekEnd[upToWeekEnd.length - 1].name);
-    const main = mainPosition(upToWeekEnd);
-    const inMain = inPosition(upToWeekEnd, main);
     briefs.push({
       playerId,
       name,
       week: inWeek,
       weekTotals: summariseAppearances(inWeek),
-      mainPosition: main,
-      recentChanges: recentChanges(inMain, name),
-      formIndicator: formIndicator(inMain),
-      formReady: hasFormBaseline(inMain),
-      byPositionGroup: [
-        ...groupBy(upToWeekEnd, (a) => a.positionGroup).values(),
-      ]
-        .map((apps) => summariseAppearances(apps))
-        .sort((a, b) => b.appearances - a.appearances),
-      outcomeSplit: playerOutcomeSplit(upToWeekEnd),
+      jobsInWeek: jobCounts(inWeek).map(({ job }) => {
+        const jobInWeek = inJob(inWeek, job);
+        const jobUpToWeekEnd = inJob(upToWeekEnd, job);
+        return {
+          job,
+          weekTotals: summariseAppearances(jobInWeek),
+          recentChanges: recentChanges(jobUpToWeekEnd, name),
+          detail: detailOf(jobInWeek, jobUpToWeekEnd),
+        };
+      }),
+      formIndicator: formIndicator(upToWeekEnd),
+      formReady: hasFormBaseline(upToWeekEnd),
+      byJob: jobCounts(upToWeekEnd).map(({ job }) => {
+        const did = inJob(upToWeekEnd, job);
+        return {
+          job,
+          totals: summariseAppearances(did),
+          outcomeSplit: playerOutcomeSplit(did),
+        };
+      }),
       allTime: summariseAppearances(upToWeekEnd),
-      detail: detailOf(inPosition(inWeek, main), inMain),
     });
   }
   return briefs.sort((a, b) => a.name.localeCompare(b.name));

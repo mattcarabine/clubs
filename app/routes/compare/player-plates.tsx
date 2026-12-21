@@ -1,8 +1,7 @@
 /**
  * The two Squad Member plates at the top of a Comparison: A on deep blue to
  * the left, B on green to the right. Each plate is a switcher over the whole
- * Squad (Former Squad Members marked), with that side's form and, under
- * "Main position only", the Main Position it counts beneath it.
+ * Squad (Former Squad Members marked), with that side's form beneath it.
  */
 import { useSearchParams } from "react-router";
 
@@ -15,7 +14,6 @@ import {
   popoverTriggerProps,
   usePopover,
 } from "~/components";
-import type { PositionGroup } from "~/lib/domain";
 import {
   COMPARISON_SIDES,
   type ComparisonSide,
@@ -36,15 +34,12 @@ type PlayerPlatesProps = {
   players: readonly SquadMemberOption[];
   /** Each side's Hot or Cold form (CLUBS-40), A first; none for EA totals. */
   formIndicators?: readonly (FormIndicator | null)[];
-  /** The Main Position each side counts (CLUBS-82), A first; none for EA totals or every position. */
-  mainPositions?: readonly (PositionGroup | null)[];
 };
 
 export function PlayerPlates({
   members,
   players,
   formIndicators = [],
-  mainPositions = [],
 }: PlayerPlatesProps) {
   const [, setSearchParams] = useSearchParams();
   const update = (write: (params: URLSearchParams) => URLSearchParams) =>
@@ -87,17 +82,6 @@ export function PlayerPlates({
             </div>
           );
         })}
-      {mainPositions.some(Boolean) &&
-        COMPARISON_SIDES.map((side, i) => (
-          <p
-            key={side}
-            className={`min-w-0 text-ink-muted text-sm ${side === "B" ? "text-right" : ""}`}
-          >
-            {mainPositions[i] &&
-              players[i] &&
-              `Main position: ${mainPositions[i]}`}
-          </p>
-        ))}
     </section>
   );
 }

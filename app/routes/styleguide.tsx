@@ -17,6 +17,7 @@ import {
   GapBandChart,
   GapBandLegend,
   HeadToHeadBar,
+  JobPicker,
   LastUpdatedBadge,
   LineChart,
   LoadingState,
@@ -52,6 +53,7 @@ import {
 } from "~/components";
 import { crestUrl } from "~/ea/crest";
 import {
+  type Job,
   type MatchType,
   type Outcome,
   POSITION_GROUP_ABBR,
@@ -938,6 +940,10 @@ export default function Styleguide() {
         </div>
       </Section>
 
+      <Section id="job-picker" title="JobPicker">
+        <JobPickerDemo />
+      </Section>
+
       <Section id="tag" title="Tag">
         <div className="flex flex-wrap gap-3">
           <Tag>Performance</Tag>
@@ -1166,6 +1172,19 @@ export default function Styleguide() {
         </div>
       </Section>
     </div>
+  );
+}
+
+/** The job chips on their own, applying to local state rather than the URL. */
+function JobPickerDemo() {
+  const [job, setJob] = useState<Job | null>("forward");
+  return (
+    <JobPicker
+      jobs={["forward", "defensive-midfield"]}
+      value={job}
+      onChange={setJob}
+      allowAll
+    />
   );
 }
 

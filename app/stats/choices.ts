@@ -18,15 +18,16 @@
  *
  * Read a ranking with care. Forwards get fewer good or best options than
  * midfielders (26% against 30%, ours and opponents' alike), so Analysis
- * ranks each Squad Member against the opposing humans in their own position
- * (CLUBS-101). And a Squad Member's share moved by up to 6 points between
- * two halves of 40 Matches each, as much as the gaps between them.
+ * ranks each Squad Member against the opposing humans doing the same Job
+ * (CLUBS-101, CLUBS-107). And a Squad Member's share moved by up to 6 points
+ * between two halves of 40 Matches each, as much as the gaps between them.
  *
  * Pure and client-safe.
  */
-import type { PositionGroup } from "~/lib/domain";
+import { JOBS, type Job } from "~/lib/domain";
 
 import type { EventCounts } from "./event-stats";
+import { inJob, type WithJob } from "./jobs";
 
 /** EA's four verdicts, best first: the order every bar and table uses. */
 export const CHOICE_VERDICTS = [
@@ -118,10 +119,8 @@ export function sumChoiceCounts(rows: readonly ChoiceCounts[]): ChoiceCounts {
   return total;
 }
 
-/** One side's choices in one Position Group. */
-export interface PositionChoices {
-  /** Null for Appearances EA gave no position. */
-  positionGroup: PositionGroup | null;
+/** One side's choices in one Job. */
+export interface JobChoices extends WithJob {
   counts: ChoiceCounts;
 }
 
@@ -146,18 +145,11 @@ export function rankChoices<
   );
 }
 
-/** One Squad Member's line in the breakdown. */
+/** One Squad Member's line in one Job. */
 export interface PlayerChoices {
   playerId: string;
   name: string;
-  /** Their Main Position, the only one `mix` counts; null when EA gave them none. */
-  position: PositionGroup | null;
   mix: ChoiceMix;
-  /**
-   * The Yardstick's: the opposing humans in that position. Null when they
-   * have too few choices to be worth comparing with (a small sample).
-   */
-  yardstick: ChoiceMix | null;
   /**
    * Their good or best share less the Yardstick's, in whole points between
    * the two shares as a page prints them, so the ranking never disagrees with
@@ -166,73 +158,71 @@ export interface PlayerChoices {
   edge: number | null;
 }
 
-/** Our Club's choices in some Matches: the team's, the opponents', and each Squad Member's. */
-export interface ChoiceBreakdown {
-  /** Every Squad Member's choices together, in every position. */
-  club: ChoiceMix;
-  /** The opposing humans' in the same Matches; null when they have too few. */
-  opponents: ChoiceMix | null;
-  /** Ranked (`rankChoices`); a Squad Member under `MIN_CHOICES` is left out. */
+/** Everyone who did one Job, beside the opposing humans who did it. */
+export interface JobChoiceBreakdown {
+  job: Job;
+  /**
+   * The Yardstick's: the opposing humans in that Job. Null when they have too
+   * few choices to be worth comparing with (a small sample).
+   */
+  yardstick: ChoiceMix | null;
+  /** Ranked (`rankChoices`); a Squad Member under `MIN_CHOICES` there is left out. */
   players: PlayerChoices[];
 }
 
+/** Our Club's choices in some Matches: the team's, the opponents', and each Squad Member's. */
+export interface ChoiceBreakdown {
+  /** Every Squad Member's choices together, in every Job. */
+  club: ChoiceMix;
+  /** The opposing humans' in the same Matches; null when they have too few. */
+  opponents: ChoiceMix | null;
+  /** One per Job a Squad Member made enough choices in, in `JOBS` order. */
+  jobs: JobChoiceBreakdown[];
+}
+
 /**
- * The breakdown from each side's counts per Position Group. A Squad Member's
- * line counts their Main Position alone (`mainPositions`, from their
- * Appearances in the same Matches), beside the opposing humans in it, so it
- * reads like their profile with "Main position only" on. Null when Our
- * Club has too few choices to share out, as before Match Events were stored.
+ * The breakdown from each side's counts per Job (a Job may come in several
+ * rows). A Squad Member has a line in every Job they did, beside the opposing
+ * humans in it. Null when Our Club has too few choices to share out, as
+ * before Match Events were stored.
  */
 export function choiceBreakdown(
   players: readonly {
     playerId: string;
     name: string;
-    positions: readonly PositionChoices[];
+    jobs: readonly JobChoices[];
   }[],
-  opponents: readonly PositionChoices[],
-  mainPositions: ReadonlyMap<string, PositionGroup | null>,
+  opponents: readonly JobChoices[],
 ): ChoiceBreakdown | null {
-  const allOf = (rows: readonly PositionChoices[]) =>
-    sumChoiceCounts(rows.map((row) => row.counts));
-  const club = choiceMix(allOf(players.flatMap((p) => p.positions)));
+  const mixOf = (rows: readonly JobChoices[]) =>
+    choiceMix(sumChoiceCounts(rows.map((row) => row.counts)));
+  const club = mixOf(players.flatMap((p) => p.jobs));
   if (!club) return null;
   return {
     club,
-    opponents: choiceMix(allOf(opponents)),
-    players: rankChoices(
-      players.flatMap(({ playerId, name, positions }) => {
-        const position = mainPositions.get(playerId) ?? null;
-        const inPosition = (rows: readonly PositionChoices[]) =>
-          rows.filter((row) => row.positionGroup === position);
-        // With no position at all, everything they did counts, beside nothing.
-        const mix = choiceMix(
-          allOf(position === null ? positions : inPosition(positions)),
-        );
+    opponents: mixOf(opponents),
+    jobs: JOBS.flatMap((job) => {
+      const theirs = mixOf(inJob(opponents, job));
+      const yardstick = theirs && !theirs.smallSample ? theirs : null;
+      const ours = players.flatMap(({ playerId, name, jobs }) => {
+        const mix = mixOf(inJob(jobs, job));
         if (!mix) return [];
-        const theirs =
-          position === null ? null : choiceMix(allOf(inPosition(opponents)));
-        const yardstick = theirs && !theirs.smallSample ? theirs : null;
-        return [
-          {
-            playerId,
-            name,
-            position,
-            mix,
-            yardstick,
-            edge:
-              yardstick &&
-              Math.round(mix.goodOrBest) - Math.round(yardstick.goodOrBest),
-          },
-        ];
-      }),
-    ),
+        const edge =
+          yardstick &&
+          Math.round(mix.goodOrBest) - Math.round(yardstick.goodOrBest);
+        return [{ playerId, name, mix, edge }];
+      });
+      return ours.length > 0
+        ? [{ job, yardstick, players: rankChoices(ours) }]
+        : [];
+    }),
   };
 }
 
 /** A Squad Member's Choice Mix on their profile, beside what it is set against. */
 export interface PlayerChoiceProfile {
   own: ChoiceMix;
-  /** The Yardstick's: the opposing humans in the same Position Groups. */
+  /** The Yardstick's: the opposing humans doing the same Jobs. */
   yardstick: ChoiceMix | null;
   /** Our Club's in the Matches they played, theirs included. */
   team: ChoiceMix | null;

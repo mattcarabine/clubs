@@ -1,7 +1,7 @@
 /**
  * Recent changes (CLUBS-37): how a Squad Member's last `RECENT_WINDOW`
  * Appearances compare with every Appearance before them (the baseline),
- * within whatever filter and Position Groups picked the Appearances.
+ * within whatever filter and Job picked the Appearances.
  *
  * Every stat ranks on one scale, like the Analysis findings
  * (`outcome-split.ts`): Cohen's d for averages, per 90 over the minutes
@@ -10,7 +10,9 @@
  * `MIN_RECENT_EFFECT` are reported.
  *
  * Hot and Cold form (CLUBS-40) use the same split: the average rating over
- * the last `FORM_WINDOW` Appearances against every one before.
+ * the last `FORM_WINDOW` Appearances, whatever the Jobs, each against the
+ * Squad Member's usual in that same Job (CLUBS-107), so moving from up front
+ * to defensive midfield never makes anyone Cold.
  *
  * Pure and client-safe, shared by the profile, the Squad table (and its
  * Form watch) and Compare.
@@ -35,7 +37,8 @@ import {
   weightedMean,
   winRateEffectSize,
 } from "./formulas";
-import type { AppearanceStats } from "./summaries";
+import type { WithJob } from "./jobs";
+import { type AppearanceStats, groupBy } from "./summaries";
 
 /** How many of the latest Appearances make up the recent window. */
 export const RECENT_WINDOW = 10;
@@ -348,49 +351,92 @@ function possessive(name: string): string {
 /** How far the last `FORM_WINDOW` ratings must average above (Hot) or below (Cold) the usual. */
 export const HOT_COLD_GAP = 0.5;
 
-/** Hot or Cold needs this many Appearances before the last `FORM_WINDOW`. */
+/**
+ * A recent rating is only set against a Job with this many Appearances
+ * before the last `FORM_WINDOW`.
+ */
 export const MIN_FORM_BASELINE = 10;
+
+/** Hot or Cold needs this many of the last `FORM_WINDOW` ratings to have a usual to go by. */
+export const MIN_FORM_MATCHES = 3;
 
 /** A Squad Member in Hot or Cold form, with the two averages behind it. */
 export interface FormIndicator {
   status: FormStatus;
-  /** Average rating over the last `FORM_WINDOW` Appearances. */
+  /** Average rating over the recent Appearances counted. */
   recent: number;
-  /** Average rating over every Appearance before them. */
+  /** What they usually average in the same Jobs. */
   usual: number;
   /** "Last 5: 8.1 avg vs 7.3 usual". */
   text: string;
 }
 
+/** An Appearance as form reads it. */
+export type FormAppearance = Pick<AppearanceStats, "rating"> & WithJob;
+
 /**
- * Whether there are enough Appearances before the last `FORM_WINDOW` to say
- * what a Squad Member's usual rating is, so a null `formIndicator` means
- * "close to their usual" and not "too soon to tell".
+ * The last `FORM_WINDOW` ratings beside the usual ones in the same Jobs, or
+ * null when fewer than `MIN_FORM_MATCHES` of them have a usual to go by.
+ * `counted` is how many do: a first few Matches in a new Job say nothing.
  */
-export function hasFormBaseline(appearances: readonly unknown[]): boolean {
-  return appearances.length - FORM_WINDOW >= MIN_FORM_BASELINE;
+function formReading(appearances: readonly FormAppearance[]) {
+  const { recent, baseline } = splitRecent(appearances, FORM_WINDOW);
+  const usualIn = new Map(
+    [...groupBy(baseline, (a) => a.job)]
+      .filter(
+        ([job, before]) => job !== null && before.length >= MIN_FORM_BASELINE,
+      )
+      .map(([job, before]) => [job, average(before.map((a) => a.rating))]),
+  );
+  const pairs = recent.flatMap(({ rating, job }) => {
+    const usual = usualIn.get(job) ?? null;
+    return rating === null || usual === null ? [] : [{ rating, usual }];
+  });
+  const recentAverage = average(pairs.map((p) => p.rating));
+  const usual = average(pairs.map((p) => p.usual));
+  if (
+    pairs.length < MIN_FORM_MATCHES ||
+    recentAverage === null ||
+    usual === null
+  ) {
+    return null;
+  }
+  return { recent: recentAverage, usual, counted: pairs.length };
 }
 
 /**
- * Hot or Cold form over a Squad Member's Appearances (oldest first, already
- * filtered), or null: too few baseline Appearances, no ratings, or a gap
- * under `HOT_COLD_GAP`.
+ * Whether there is enough before the last `FORM_WINDOW` Appearances to say
+ * what a Squad Member's usual ratings are, so a null `formIndicator` means
+ * "close to their usual" and not "too soon to tell".
+ */
+export function hasFormBaseline(
+  appearances: readonly FormAppearance[],
+): boolean {
+  return formReading(appearances) !== null;
+}
+
+/**
+ * Hot or Cold form over a Squad Member's Appearances in every Job (oldest
+ * first, already filtered), or null: too little to go by (`formReading`), or
+ * a gap under `HOT_COLD_GAP`.
  */
 export function formIndicator(
-  appearances: readonly Pick<AppearanceStats, "rating">[],
+  appearances: readonly FormAppearance[],
 ): FormIndicator | null {
-  const { recent, baseline } = splitRecent(appearances, FORM_WINDOW);
-  if (baseline.length < MIN_FORM_BASELINE) return null;
-  const recentAverage = average(recent.map((a) => a.rating));
-  const usual = average(baseline.map((a) => a.rating));
-  if (recentAverage === null || usual === null) return null;
-  const status = formStatus(recentAverage - usual);
+  const reading = formReading(appearances);
+  if (!reading) return null;
+  const { recent, usual, counted } = reading;
+  const status = formStatus(recent - usual);
   if (status === null) return null;
+  const which =
+    counted === FORM_WINDOW
+      ? `Last ${FORM_WINDOW}`
+      : `${counted} of the last ${FORM_WINDOW}`;
   return {
     status,
-    recent: recentAverage,
+    recent,
     usual,
-    text: `Last ${recent.length}: ${formatDecimal(recentAverage)} avg vs ${formatDecimal(usual)} usual`,
+    text: `${which}: ${formatDecimal(recent)} avg vs ${formatDecimal(usual)} usual`,
   };
 }
 

@@ -52,15 +52,18 @@ function tableRow(page: Page, table: string, name: string | RegExp) {
     .filter({ has: page.getByRole("rowheader", { name }) });
 }
 
-const SQUAD_TABLE = "Squad Members in Wins against draws and defeats";
-
-/** A Squad Member's figures in the Squad Members table, by column header. */
-async function squadFigures(page: Page, name: string, headers: string[]) {
+/** A row's figures by column header. */
+async function rowFigures(
+  page: Page,
+  table: string,
+  name: string | RegExp,
+  headers: readonly string[],
+) {
   const all = await page
-    .getByRole("table", { name: SQUAD_TABLE })
+    .getByRole("table", { name: table })
     .getByRole("columnheader")
     .allTextContents();
-  const cells = tableRow(page, SQUAD_TABLE, name).getByRole("cell");
+  const cells = tableRow(page, table, name).getByRole("cell");
   // The first column is the row header, so data cells start one along.
   return headers.map((h) => {
     const index = all.findIndex((text) => text.trim() === h);
@@ -69,10 +72,10 @@ async function squadFigures(page: Page, name: string, headers: string[]) {
   });
 }
 
-const WITH_WITHOUT = ["Win % with", "Win % without", "With gap"];
+const WITH_WITHOUT = ["Win % with", "Win % without", "Gap"];
 
 async function expectWithWithout(page: Page, name: string, values: string[]) {
-  const cells = await squadFigures(page, name, WITH_WITHOUT);
+  const cells = await rowFigures(page, "With and without", name, WITH_WITHOUT);
   for (const [i, cell] of cells.entries()) {
     await expect(cell, `${name} ${WITH_WITHOUT[i]}`).toHaveText(values[i]);
   }
@@ -241,7 +244,7 @@ test("a Squad Member who plays only in Wins shows 100% with and 0% without", asy
   ]);
 
   await page.goto("/analysis");
-  // CLUBS-78: with and without live in the Squad Members table now.
+  // CLUBS-78: with and without sit with the Squad Members table now.
   await expect(region(page, "Personnel")).toHaveCount(0);
   await expectWithWithout(page, STAR.name, ["100%", "0%", "+100 pts"]);
   await expectWithWithout(page, ROCK.name, ["50%", "–", "–"]);
@@ -349,7 +352,7 @@ test("a club's totals are not sampled in a Match one of its players dropped out 
   );
 });
 
-/** STAR at Forward in 3 Matches and at Midfielder in the rest, with these outcomes. */
+/** STAR up front in 3 Matches and in defensive midfield in the rest, with these outcomes. */
 async function recordPositions(
   fakeEa: Fake,
   triggerPoll: () => Promise<void>,
@@ -368,12 +371,12 @@ async function recordPositions(
   ]);
 }
 
-test("a position outlier appears when its thresholds are met", async ({
+test("a job outlier appears when its thresholds are met", async ({
   page,
   fakeEa,
   triggerPoll,
 }) => {
-  // At Forward 67% (3 Matches), otherwise 33% (3): a 33-point gap.
+  // Up front 67% (3 Matches), otherwise 33% (3): a 33-point gap.
   await recordPositions(fakeEa, triggerPoll, ["W", "W", "L"], ["L", "L", "W"]);
 
   await page.goto("/analysis");
@@ -382,24 +385,22 @@ test("a position outlier appears when its thresholds are met", async ({
   await expect(
     squad.getByRole("list", { name: "Win % by Squad Members playing" }),
   ).toBeVisible();
-  const outliers = squad.getByRole("table", { name: "Position outliers" });
+  const outliers = squad.getByRole("table", { name: "Job outliers" });
   await expect(outliers.getByRole("rowheader")).toHaveText([
-    `${STAR.name} at Forward`,
-    `${STAR.name} at Midfielder`,
+    `${STAR.name} up front`,
+    `${STAR.name} in defensive midfield`,
   ]);
   await expect(
-    tableRow(page, "Position outliers", `${STAR.name} at Forward`).getByRole(
-      "cell",
-    ),
+    tableRow(page, "Job outliers", `${STAR.name} up front`).getByRole("cell"),
   ).toHaveText(["3", "67%", "3", "33%", "+33 pts"]);
 });
 
-test("a position outlier does not appear under the gap", async ({
+test("a job outlier does not appear under the gap", async ({
   page,
   fakeEa,
   triggerPoll,
 }) => {
-  // At Forward 67% (3 Matches), otherwise 50% (4): a 17-point gap.
+  // Up front 67% (3 Matches), otherwise 50% (4): a 17-point gap.
   await recordPositions(
     fakeEa,
     triggerPoll,
@@ -409,9 +410,9 @@ test("a position outlier does not appear under the gap", async ({
 
   await page.goto("/analysis");
   await expect(region(page, "Squad Members")).toBeVisible();
-  await expect(
-    page.getByRole("table", { name: "Position outliers" }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("table", { name: "Job outliers" })).toHaveCount(
+    0,
+  );
 });
 
 test("Matches 30 minutes apart share a Session and 60 minutes apart start a new one", async ({
@@ -516,65 +517,34 @@ test("each FilterBar dimension changes the results", async ({
   await expect(page.getByText("Not enough matches yet")).toBeVisible();
 });
 
-test("main position only (CLUBS-82) changes only the per-player section", async ({
+test("the Squad members table has a row for each job someone did (CLUBS-107)", async ({
   page,
   fakeEa,
   triggerPoll,
 }) => {
-  // Star: 3 at Forward, then 3 at Midfielder. Level, so the latest (Midfielder) is their main position.
+  // Star: 3 up front, then 3 in defensive midfield.
   await recordPositions(fakeEa, triggerPoll, ["W", "W", "L"], ["L", "L", "W"]);
 
   await page.goto("/analysis");
-  const outcomeSplit = region(page, "Outcome Split");
-  const before = await outcomeSplit.textContent();
-  const star = () =>
-    tableRow(
+  const table = "Squad Members in Wins against draws and defeats";
+  await expect(tableRow(page, table, STAR.name)).toHaveCount(2);
+  for (const [job, wins, dropped] of [
+    ["Up front", "2", "1"],
+    ["Defensive midfield", "1", "2"],
+  ]) {
+    const [playedW, playedDl] = await rowFigures(
       page,
-      "Squad Members in Wins against draws and defeats",
-      STAR.name,
+      table,
+      new RegExp(`${STAR.name}\\s*${job}`),
+      ["Played W", "Played D/L"],
     );
-  // Find the Played columns by header, since Swing and consistency lead the table.
-  const headers = await page
-    .getByRole("table", {
-      name: "Squad Members in Wins against draws and defeats",
-    })
-    .getByRole("columnheader")
-    .allTextContents();
-  // The first column is the row header, so data cells start one along.
-  const playedW = headers.findIndex((h) => h.trim() === "Played W") - 1;
-  const playedDl = headers.findIndex((h) => h.trim() === "Played D/L") - 1;
-  expect(playedW).toBeGreaterThanOrEqual(0);
-
-  const toggle = region(page, "Squad Members")
-    .getByRole("group", { name: "Position" })
-    .getByRole("button", { name: "Main position only" });
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  await expect(star().getByRole("cell").nth(playedW)).toHaveText("1");
-  await expect(star().getByRole("cell").nth(playedDl)).toHaveText("2");
-  // Rock only kept goal, so their main position keeps every Match.
-  await expect(
-    tableRow(
-      page,
-      "Squad Members in Wins against draws and defeats",
-      ROCK.name,
-    ),
-  ).toHaveCount(1);
-
-  await expect(async () => {
-    await toggle.click();
-    await expect
-      .poll(() => new URL(page.url()).searchParams.get("positions"), {
-        timeout: 1000,
-      })
-      .toBe("all");
-  }).toPass();
-
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
-  await expect(star().getByRole("cell").nth(playedW)).toHaveText("3");
-  await expect(star().getByRole("cell").nth(playedDl)).toHaveText("3");
-  // Everything else is unchanged.
-  expect(await outcomeSplit.textContent()).toBe(before);
-  // With and without counts every Match, whatever the position.
+    await expect(playedW).toHaveText(wins);
+    await expect(playedDl).toHaveText(dropped);
+  }
+  // Rock only kept goal.
+  await expect(tableRow(page, table, ROCK.name)).toHaveCount(1);
+  await expect(tableRow(page, table, ROCK.name)).toContainText("In goal");
+  // With and without counts every Match, whatever the job.
   await expectWithWithout(page, STAR.name, ["50%", "–", "–"]);
 });
 
@@ -602,7 +572,7 @@ test("the trend chart shows a rolling 10-Match Win %", async ({
   await expect(trend.locator("svg line[stroke-dasharray]")).toHaveCount(1);
 });
 
-test("the profile panel shows Wins against Dropped Points and follows main position only", async ({
+test("the profile panel shows Wins against Dropped Points for one job", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -616,25 +586,18 @@ test("the profile panel shows Wins against Dropped Points and follows main posit
       .locator("tbody tr")
       .filter({ has: page.getByRole("rowheader", { name: "Appearances" }) })
       .getByRole("cell");
-  const byPosition = () =>
-    panel()
-      .getByRole("table", { name: "Win % at each Position Group" })
-      .getByRole("rowheader");
-
-  // Main position Midfielder: 1 Win, 2 losses there.
-  await page.goto(`/players/${STAR.id}`);
+  // In defensive midfield: 1 Win, 2 losses.
+  await page.goto(`/players/${STAR.id}?job=defensive-midfield`);
   await expect(apps()).toHaveText(["1", "2"]);
   // CLUBS-98: named in plain words, never "Dropped Points".
   await expect(
     panel().getByRole("columnheader", { name: "Draws and defeats" }),
   ).toBeVisible();
   await expect(panel().getByText(/dropped points/i)).toHaveCount(0);
-  // Every position is still listed.
-  await expect(byPosition()).toHaveText(["Forward", "Midfielder"]);
 
-  await page.goto(`/players/${STAR.id}?positions=all`);
-  await expect(apps()).toHaveText(["3", "3"]);
-  await expect(byPosition()).toHaveText(["Forward", "Midfielder"]);
+  // Up front, the default on a tie: the other way round.
+  await page.goto(`/players/${STAR.id}`);
+  await expect(apps()).toHaveText(["2", "1"]);
 });
 
 test.describe("on a 375px phone", () => {
@@ -654,11 +617,7 @@ test.describe("on a 375px phone", () => {
     await fakeEa.addMatch(withLineup(win(daysAgo(1)), [{ player: BENCH }]));
     await triggerPoll();
 
-    for (const path of [
-      "/analysis",
-      "/analysis?positions=all",
-      `/players/${STAR.id}`,
-    ]) {
+    for (const path of ["/analysis", `/players/${STAR.id}`]) {
       await page.goto(path);
       await expect(page.locator("h1")).toBeVisible();
       const fits = await page.evaluate(

@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { leaderboardWithGamesPlayed } from "./support/leaderboard.ts";
 import { loss, win } from "./support/match-builders.ts";
+import { overallTable } from "./support/squad-tables.ts";
 import { expect, test } from "./support/test.ts";
 
 // CLUBS-14: the FilterBar's Season picker narrows every stat to one Season.
@@ -27,9 +28,7 @@ function seasonPicker(page: Page) {
 
 /** Every Squad Member's Appearances column. */
 async function squadAppearances(page: Page): Promise<string[]> {
-  const rows = page
-    .getByRole("table", { name: "Squad Members" })
-    .locator("tbody tr");
+  const rows = overallTable(page).locator("tbody tr");
   return rows.evaluateAll((trs) =>
     trs.map((tr) => tr.querySelectorAll("td")[0]?.textContent ?? ""),
   );

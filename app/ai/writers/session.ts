@@ -5,6 +5,7 @@
  * State of the club. A Match joining the Session later changes its version,
  * so the recap is written again.
  */
+import { jobLabel } from "~/lib/domain";
 import { formatLondonDate, formatLondonTime } from "~/lib/london-time";
 import { formatDecimal, formatPercentage } from "~/lib/number-format";
 import {
@@ -46,6 +47,7 @@ import {
   daysBetween,
   hasDataGaps,
   lineupInput,
+  overallInput,
   proseLabels,
   resultInput,
 } from "./inputs";
@@ -114,7 +116,8 @@ const ASKED_SPLASH_LENGTH = 18;
 const ASKED_CAPTION_LENGTH = 70;
 
 const INSTRUCTIONS = `Write about the Session in the data, which has just finished.
-- "recap": the Session recap, two to four short paragraphs. Tell the story of the night, then the players who stood out against their own usual numbers (their baselines are in the background) and, after any defeats or draws, what went wrong.
+- "recap": the Session recap, two to four short paragraphs. Tell the story of the night, then the players who stood out against their own usual numbers in the same job (their baselines, one per job, are in the background) and, after any defeats or draws, what went wrong.
+- The squad change jobs from Match to Match: up front, attacking midfield, defensive midfield, defence or in goal. Each player's "job" is what they did in that Match. Judge them by that job, and never set numbers from one job against another: fewer goals in defensive midfield than up front is the job, not a bad night.
 - "matchReports": one per Match, using its matchId: a "report" and a "headline".
 - A report is two to four sentences. Build it around what made that Match different: its "angle" when it has one (its most unusual stat against our usual), a player, a turning point. No two reports in a Session share an opening or a shape.
 - When a Match's "quitBy" is "us", we were outclassed and pulled the plug. Its report is one or two short, brutal sentences: the score, the minute it ended and how thoroughly we were run over. No excuses, no silver linings. Say "outclassed and bailed" in a way none of the recent pieces have.
@@ -125,7 +128,7 @@ const INSTRUCTIONS = `Write about the Session in the data, which has just finish
 - "backPage": the words on the back page of a tabloid the morning after, all about the one Match that "leadMatch" names. "splash" is the giant headline: one to three short words, at most ${ASKED_SPLASH_LENGTH} characters in all, the pun or gut punch a British tabloid would fill half a page with ("Flame-grilled!" after a hammering by a club named after burgers). Make it about that Match: the Opponent's name, the score or how it was won or lost. "caption" is one line of at most ${ASKED_CAPTION_LENGTH} characters under the score, saying plainly what happened and naming the Opponent, without repeating a word of the splash. Any score in it is winner first; when the Match was quit, say who quit rather than who won. Never reuse a splash from the recent back pages.`;
 
 const CLUB_INSTRUCTIONS = `
-- "stateOfTheClub": the State of the club after this Session, two to four short paragraphs: form, what separates our wins from our draws and defeats (the findings), how we respond to results, and who is carrying the squad.`;
+- "stateOfTheClub": the State of the club after this Session, two to four short paragraphs: form, what separates our wins from our draws and defeats (the findings), how we respond to results, and who is carrying the squad ("squad" adds up everything each of them did, "squadByJob" sets them beside others in the same job).`;
 
 /** The task for one Session, from its brief. Exported for unit tests. */
 export function sessionTask(
@@ -348,7 +351,7 @@ function totalsInput(totals: PlayerTotals) {
   };
 }
 
-/** A player's baseline; the last-30-days figures only once tracking covers 30 days. */
+/** A player's baseline in one job; the last-30-days figures only once tracking covers 30 days. */
 function baselineInput(baseline: PlayerBaseline, withRecent: boolean) {
   const per90s = (totals: PlayerTotals | null) =>
     totals && {
@@ -358,7 +361,10 @@ function baselineInput(baseline: PlayerBaseline, withRecent: boolean) {
     };
   return {
     name: promptName(baseline.name),
-    beforeThisSession: per90s(baseline.allTime) ?? "Debut",
+    job: jobLabel(baseline.job),
+    beforeThisSession:
+      per90s(baseline.allTime) ??
+      (baseline.debut ? "Debut" : "First time in this job"),
     bestRatingBefore: formatDecimal(baseline.bestRating),
     ...(withRecent && {
       last30Days: per90s(baseline.recent),
@@ -416,12 +422,19 @@ function clubInput(club: ClubBrief) {
           split.afterDropped.winPercentage,
         ),
       })),
-    squad: club.squad.map((row) => ({
+    squad: club.squad.overall.map((row) => ({
       name: promptName(row.name),
-      ...totalsInput(row),
+      ...overallInput(row),
       form: row.formIndicator
         ? `${row.formIndicator.status === "hot" ? "well above" : "well below"} their usual ratings lately`
         : null,
+    })),
+    squadByJob: club.squad.jobs.map(({ job, rows }) => ({
+      job: jobLabel(job),
+      players: rows.map((row) => ({
+        name: promptName(row.name),
+        ...totalsInput(row),
+      })),
     })),
     recentSessions: club.recentSessions.map((s) => ({
       date: formatLondonDate(s.start, s.start),

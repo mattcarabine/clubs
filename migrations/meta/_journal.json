@@ -148,6 +148,20 @@
       "when": 1797887595116,
       "tag": "0020_harsh_gabe_jones",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1797889572327,
+      "tag": "0021_daily_lady_deathstrike",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1797889572939,
+      "tag": "0022_backfill_appearance_build_type",
+      "breakpoints": true
     }
   ]
 }

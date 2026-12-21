@@ -1,5 +1,5 @@
 /** Prompt input shapes shared by the writers. */
-import type { Outcome } from "~/lib/domain";
+import { jobLabel, type Outcome } from "~/lib/domain";
 import { formatDecimal, formatPercentage } from "~/lib/number-format";
 import {
   type AppearanceStats,
@@ -33,6 +33,21 @@ export function appearanceStatsInput(
     manOfTheMatch: a.manOfTheMatch,
     ...(a.saves > 0 && { saves: a.saves }),
     ...(a.redCards > 0 && { redCards: a.redCards }),
+  };
+}
+
+/** The one line that adds every job up (ADR 0011): no rates or ratings, which mean different things in each. */
+export function overallInput(
+  totals: Pick<
+    PlayerTotals,
+    "appearances" | "goals" | "assists" | "manOfTheMatch"
+  >,
+) {
+  return {
+    appearances: totals.appearances,
+    goals: totals.goals,
+    assists: totals.assists,
+    manOfTheMatch: totals.manOfTheMatch,
   };
 }
 
@@ -112,7 +127,7 @@ export function lineupInput(
   });
   const statsFor = (a: MatchAppearance) => ({
     ...who(a),
-    positionGroup: a.positionGroup,
+    job: jobLabel(a.job),
     ...appearanceStatsInput(a),
     ...(a.detail && { detail: detailInput(a.detail) }),
   });

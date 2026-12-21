@@ -3,8 +3,10 @@
  * Outcome Split's stats that differ most between Wins and Dropped Points,
  * sorted into what goes right in Wins and what goes wrong in Dropped
  * Points, each with the Squad Member whose own figure moves most the same
- * way. A pattern in the Matches so far, not proof: the page says so. Pure.
+ * way in one Job (CLUBS-107: a change of Job is not a change of play). A
+ * pattern in the Matches so far, not proof: the page says so. Pure.
  */
+import type { Job } from "~/lib/domain";
 import { isFormerSquadMember } from "~/roster";
 
 import { ballLost, ballWon, eventCounts } from "./event-stats";
@@ -50,9 +52,10 @@ export const DRIVER_STATS: Record<string, "higher" | "lower"> = {
   fouls: "lower",
 };
 
-/** The Squad Member whose own figure moves most the way the team's does. */
+/** The Squad Member whose own figure in one Job moves most the way the team's does. */
 export interface DriverPlayer {
   playerId: string;
+  job: Job;
   name: string;
   former: boolean;
   wins: string;
@@ -170,16 +173,18 @@ interface PlayerMatch {
 }
 
 /**
- * The Squad Member whose own split of `metric` is biggest in the team's
- * direction (`sign` of the team's effect), or null when no one's is clear.
+ * The Squad Member and Job whose split of `metric` is biggest in the team's
+ * direction (`sign` of the team's effect), or null when none is clear.
  */
 function standoutPlayer(
   metric: PerformanceMetric,
   sign: number,
-  byPlayer: ReadonlyMap<string, readonly PlayerMatch[]>,
+  byPlayerAndJob: Iterable<readonly PlayerMatch[]>,
 ): DriverPlayer | null {
   let best: (DriverPlayer & { strength: number }) | null = null;
-  for (const [playerId, own] of byPlayer) {
+  for (const own of byPlayerAndJob) {
+    const { playerId, name, job } = own[own.length - 1].appearance;
+    if (job === null) continue;
     const samples = emptySamples();
     for (const { appearance, totals } of own) {
       const sample = metric.sample(totals, appearance.secondsPlayed);
@@ -193,7 +198,8 @@ function standoutPlayer(
     }
     best = {
       playerId,
-      name: own[own.length - 1].appearance.name,
+      name,
+      job,
       former: isFormerSquadMember(playerId),
       ...split.text,
       smallSample: split.smallSample,
@@ -260,7 +266,7 @@ export function resultDrivers(
   }
   // Only the drivers shown name a Squad Member: reading every Appearance's
   // Match Events once, and once per shown stat, keeps the request cheap.
-  let byPlayer: Map<string, PlayerMatch[]> | null = null;
+  let byPlayerAndJob: PlayerMatch[][] | null = null;
   const top = (side: keyof ResultDrivers) =>
     ranked
       .filter((r) => r.side === side)
@@ -268,14 +274,19 @@ export function resultDrivers(
       .slice(0, TOP_DRIVERS)
       .map(({ driver, metric, sign }) => {
         if (driver.club !== "ours") return driver;
-        byPlayer ??= groupBy(
-          appearances.map((appearance) => ({
-            appearance,
-            totals: appearanceTotals(appearance),
-          })),
-          (m) => m.appearance.playerId,
-        );
-        return { ...driver, player: standoutPlayer(metric, sign, byPlayer) };
+        byPlayerAndJob ??= [
+          ...groupBy(
+            appearances.map((appearance) => ({
+              appearance,
+              totals: appearanceTotals(appearance),
+            })),
+            ({ appearance: a }) => `${a.playerId}:${a.job}`,
+          ).values(),
+        ];
+        return {
+          ...driver,
+          player: standoutPlayer(metric, sign, byPlayerAndJob),
+        };
       });
   return { win: top("win"), lose: top("lose") };
 }

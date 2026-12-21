@@ -1,8 +1,8 @@
 /**
- * The Squad table (CLUBS-9): one row per Squad Member over the Matches the
- * FilterBar selects, sortable on every column, with a toggle that brings
- * Former Squad Members back in. The FilterBar's Position Group selection
- * (CLUBS-23) narrows each row to the Appearances in those groups.
+ * The Squad page (CLUBS-9), over the Matches the FilterBar selects: one
+ * overall line per Squad Member whatever they played, who is in form, then a
+ * table for each Job (CLUBS-107), so everyone in a table is compared with
+ * others doing the same thing. A toggle brings Former Squad Members back in.
  *
  * `?source=ea` (CLUBS-19) swaps in EA's own season totals from the latest
  * member Snapshots: they include Matches from before tracking began, so the
@@ -31,10 +31,12 @@ import {
   PlayerChip,
   type RowSelection,
   ScrollRail,
+  SectionHeading,
+  SmallSampleTag,
   useColumnLayout,
 } from "~/components";
 import { getDb } from "~/db/client";
-import type { PositionGroup } from "~/lib/domain";
+import { JOB_WORDS, type Job, type PositionGroup } from "~/lib/domain";
 import { formatLondonDate } from "~/lib/london-time";
 import {
   formatCount,
@@ -45,7 +47,7 @@ import {
   NO_VALUE,
 } from "~/lib/number-format";
 import { pageMeta } from "~/lib/page-meta";
-import { playerPath } from "~/lib/paths";
+import { playerJobPath, playerPath } from "~/lib/paths";
 import { sortBy } from "~/lib/sort";
 import {
   COMPARISON_SIDES,
@@ -59,16 +61,17 @@ import {
   eaCleanSheets,
   eaMemberTotals,
   eventStatsIn,
-  type FormIndicator,
   formatEventStat,
   formWatch,
+  getSquadTables,
+  isSmallJobSample,
   type LeaderboardRow,
+  type OverallRow,
   parseStatsFilter,
   parseStatsSource,
   RECENT_WINDOW,
   type RecentChange,
   resolveStatsFilter,
-  squadLeaderboard,
 } from "~/stats";
 
 import type { Route } from "./+types/squad";
@@ -87,7 +90,7 @@ const COLUMN_LAYOUT_KEYS = {
 } as const;
 
 /**
- * `?view=` picks which part of the game the Recorded table shows (CLUBS-85):
+ * `?view=` picks which part of the game the Job tables show (CLUBS-85):
  * absent for the overview, or an Event Stat group.
  */
 const VIEW_PARAM = "view";
@@ -108,7 +111,7 @@ export function meta({ location }: Route.MetaArgs) {
   return pageMeta({
     title: "A Bloo Bloo — Squad",
     description:
-      "Every Squad Member's Appearances, goals, assists and ratings, with Hot and Cold form.",
+      "Every squad member's matches, goals, assists and ratings in each job they do, and who is in form.",
     path: location.pathname,
   });
 }
@@ -126,16 +129,11 @@ export async function loader({ request }: Route.LoaderArgs) {
       rows: await eaMemberTotals(db, { includeFormer }),
     };
   }
-  const rows = await squadLeaderboard(db, filter, {
-    includeFormer,
-    mainPositionOnly: filter.mainPositionOnly,
-    eventStats: true,
-  });
   return {
     source: "recorded" as const,
     filter,
     includeFormer,
-    rows,
+    ...(await getSquadTables(db, filter, { includeFormer })),
   };
 }
 
@@ -170,77 +168,110 @@ export default function Squad({ loaderData }: Route.ComponentProps) {
   );
 }
 
-function RecordedSquad({ filter, includeFormer, rows }: SquadData<"recorded">) {
-  const watch = formWatch(rows);
+function RecordedSquad({
+  filter,
+  includeFormer,
+  overall,
+  jobs,
+}: SquadData<"recorded">) {
+  const watch = formWatch(overall);
   const [searchParams] = useSearchParams();
   const view = parseView(searchParams);
-  // Held here, so the Compare ticks survive a change of view.
-  const ticks = useState<readonly string[]>([]);
   return (
     <>
       <PageHeader
         title="Squad"
-        subtitle={formatCount(rows.length, "Squad Member", "Squad Members")}
+        subtitle={formatCount(overall.length, "squad member", "squad members")}
         aside={<SquadToggle includeFormer={includeFormer} />}
       />
-      <FilterBar filter={filter} source="recorded" positions />
-      {rows.length > 0 && <Leaders leaders={LEADERS} rows={rows} />}
-      {rows.length > 0 && <ViewPicker view={view} />}
-      {/* Keyed, so each view keeps its own choice of columns. */}
-      <RecordedTable key={view} view={view} rows={rows} ticks={ticks} />
+      <FilterBar filter={filter} source="recorded" />
+      <ComparePicker rows={overall}>
+        {(select) => (
+          <DataTable
+            caption="Squad members"
+            select={select}
+            columns={OVERALL_COLUMNS}
+            rows={overall}
+            rowKey={(r) => r.playerId}
+            rowHref={(r) => playerPath(r.playerId)}
+            initialSort={{ columnId: "apps", direction: "desc" }}
+            empty={
+              <EmptyState
+                title="No squad members to show"
+                description="No squad member played in these matches. Widen the filters to see more."
+              />
+            }
+          />
+        )}
+      </ComparePicker>
       {watch.length > 0 && (
         <div className="mt-8">
           <FormWatch rows={watch} />
+        </div>
+      )}
+      {jobs.length > 0 && (
+        <div className="mt-10">
+          <SectionHeading
+            title="Job by job"
+            subtitle="Everyone who has done each job, counting only their matches in it."
+          />
+          <ViewPicker view={view} />
+          {/* Keyed, so each view keeps its own choice of columns. */}
+          <JobTables key={view} view={view} jobs={jobs} />
         </div>
       )}
     </>
   );
 }
 
-/** One view of the Recorded table, with its own columns, sort and key. */
-function RecordedTable({
+/** One view of every Job's table, sharing its columns, sort and key. */
+function JobTables({
   view,
-  rows,
-  ticks,
+  jobs,
 }: {
   view: SquadView;
-  rows: SquadData<"recorded">["rows"];
-  ticks: Ticks;
+  jobs: SquadData<"recorded">["jobs"];
 }) {
   const { columns, layoutKey, sort, key } = VIEW_TABLES[view];
   const layout = useColumnLayout(layoutKey, columns);
   return (
     <>
-      <ComparePicker
-        rows={rows}
-        ticks={ticks}
-        tools={<ColumnPicker columns={columns} layout={layout} />}
-      >
-        {(select) => (
-          <DataTable
-            caption="Squad Members"
-            select={select}
-            layout={layout}
-            columns={columns}
-            rows={rows}
-            rowKey={(r) => r.playerId}
-            rowHref={(r) => playerPath(r.playerId)}
-            initialSort={{ columnId: sort, direction: "desc" }}
-            empty={
-              <EmptyState
-                title="No Squad Members to show"
-                description="No Squad Member has an Appearance in these Matches. Widen the filters to see more."
-              />
-            }
-          />
-        )}
-      </ComparePicker>
-      {rows.length > 0 && <ColumnKey entries={key} />}
+      <div className="mb-2 flex justify-end">
+        <ColumnPicker columns={columns} layout={layout} />
+      </div>
+      <div className="flex flex-col gap-8">
+        {jobs.map(({ job, rows }) => (
+          <JobSection key={job} job={job}>
+            <DataTable
+              caption={`Squad members ${JOB_WORDS[job].where}`}
+              layout={layout}
+              columns={columns}
+              rows={rows}
+              rowKey={(r) => r.playerId}
+              rowHref={(r) => playerJobPath(r.playerId, job)}
+              initialSort={{ columnId: sort, direction: "desc" }}
+            />
+          </JobSection>
+        ))}
+      </div>
+      <ColumnKey entries={key} />
     </>
   );
 }
 
-/** Which part of the game the table shows: the overview, or one group of stats. */
+function JobSection({ job, children }: { job: Job; children: ReactNode }) {
+  const { label } = JOB_WORDS[job];
+  return (
+    <section aria-label={label} className="min-w-0">
+      <h3 className="mb-2 font-display font-extrabold text-2xl text-ink uppercase tracking-wide">
+        {label}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+/** Which part of the game the Job tables show: the overview, or one group of stats. */
 function ViewPicker({ view }: { view: SquadView }) {
   const [, setSearchParams] = useSearchParams();
   const show = (next: SquadView) =>
@@ -276,20 +307,20 @@ function EaSquad({ filter, includeFormer, rows }: SquadData<"ea">) {
         title="Squad"
         subtitle={
           takenAt
-            ? `EA's season totals for ${formatCount(rows.length, "Squad Member", "Squad Members")}, as of ${formatLondonDate(takenAt)}`
+            ? `EA's season totals for ${formatCount(rows.length, "squad member", "squad members")}, as of ${formatLondonDate(takenAt)}`
             : "EA's season totals"
         }
         aside={<SquadToggle includeFormer={includeFormer} />}
       />
-      <FilterBar filter={filter} source="ea" positions />
-      {rows.length > 0 && <Leaders leaders={EA_LEADERS} rows={rows} />}
+      <FilterBar filter={filter} source="ea" />
+      {rows.length > 0 && <Leaders leaders={LEADERS} rows={rows} />}
       <ComparePicker
         rows={rows}
         tools={<ColumnPicker columns={EA_COLUMNS} layout={layout} />}
       >
         {(select) => (
           <DataTable
-            caption="Squad Members"
+            caption="Squad members"
             select={select}
             layout={layout}
             columns={EA_COLUMNS}
@@ -300,7 +331,7 @@ function EaSquad({ filter, includeFormer, rows }: SquadData<"ea">) {
             empty={
               <EmptyState
                 title="No EA totals yet"
-                description="EA's season totals arrive with the next Poll that reaches EA. Switch to Recorded to see the Appearances tracked so far."
+                description="EA's season totals arrive with the next update that reaches EA. Switch to Recorded to see the matches tracked so far."
               />
             }
           />
@@ -347,18 +378,14 @@ function SquadToggle({ includeFormer }: { includeFormer: boolean }) {
  */
 function ComparePicker<Row extends SquadRow>({
   rows,
-  ticks,
   tools,
   children,
 }: {
   rows: readonly Row[];
-  /** The ticked IDs' state, when a parent keeps it; its own otherwise. */
-  ticks?: Ticks;
-  tools: ReactNode;
+  tools?: ReactNode;
   children: (select: RowSelection<Row>) => ReactNode;
 }) {
-  const ownTicks = useState<readonly string[]>([]);
-  const [ticked, setTicked] = ticks ?? ownTicks;
+  const [ticked, setTicked] = useState<readonly string[]>([]);
   // A filter change can drop a ticked Squad Member's row; they no longer count.
   const pickedRows = ticked.flatMap((id) =>
     rows.filter((r) => r.playerId === id),
@@ -396,12 +423,9 @@ function ComparePicker<Row extends SquadRow>({
   );
 }
 
-/** The ticked Squad Members' IDs and their setter. */
-type Ticks = [readonly string[], (ticked: readonly string[]) => void];
-
 /** Who is ticked so far, or what to do when nobody is. */
 function tickedLabel(names: readonly string[], full: boolean): string {
-  if (names.length === 0) return "Tick two Squad Members to compare them";
+  if (names.length === 0) return "Tick two squad members to compare them";
   return full ? names.join(" vs ") : `${names.join(" vs ")} vs …`;
 }
 
@@ -435,7 +459,6 @@ function CompareButton({
 type SquadRow = {
   playerId: string;
   name: string;
-  positionGroup: PositionGroup | null;
   former: boolean;
 };
 
@@ -444,17 +467,6 @@ type Leader<Row> = {
   pick: (row: Row) => number | null;
   format: (value: number) => string;
 };
-
-const LEADERS: readonly Leader<LeaderboardRow>[] = [
-  { label: "Goals", pick: (r) => r.goals, format: String },
-  { label: "Assists", pick: (r) => r.assists, format: String },
-  {
-    label: "Average rating",
-    pick: (r) => r.averageRating,
-    format: formatDecimal,
-  },
-  { label: "Form", pick: (r) => r.form, format: formatDecimal },
-];
 
 /** EA's numeric season figures, one per column. */
 type EaSeasonFigure = Exclude<
@@ -469,7 +481,7 @@ function season(
   return (row) => (row.season ? pick(row.season) : null);
 }
 
-const EA_LEADERS: readonly Leader<EaMemberTotals>[] = [
+const LEADERS: readonly Leader<EaMemberTotals>[] = [
   { label: "Goals", pick: season((s) => s.goals), format: String },
   { label: "Assists", pick: season((s) => s.assists), format: String },
   {
@@ -484,7 +496,7 @@ const EA_LEADERS: readonly Leader<EaMemberTotals>[] = [
   },
 ];
 
-/** The broadcast "leaders" strip: who tops each headline stat. */
+/** The broadcast "leaders" strip over EA's totals: who tops each headline stat. */
 function Leaders<Row extends SquadRow>({
   leaders,
   rows,
@@ -556,11 +568,11 @@ function LeaderTile({
 
 /** What a column means, shared by the legend and the header tooltips (CLUBS-81). */
 const MEANING = {
-  form: "Average rating over the last 5 Appearances",
+  form: "Average rating over their last 5 matches in that job",
   aboveTeam:
-    "Rating against teammates' average in the same Matches: above 0 lifts the team",
+    "Rating against teammates' average in the same matches: above 0 lifts the team",
   red: "Red cards (EA does not report yellow cards)",
-  recent: `Biggest change over the last ${RECENT_WINDOW} Appearances`,
+  recent: `Biggest change over their last ${RECENT_WINDOW} matches in that job`,
   cs: "Clean sheets as Goalkeeper or Defender",
   eaCs: "Clean sheets in goal for a Goalkeeper, else as a Defender",
   games: "Games played this Season, as EA counts them",
@@ -644,53 +656,28 @@ function seasonStat(
  * width, so the headline stats beside it fit without scrolling.
  */
 function nameColumn<Row extends SquadRow>(
-  /** Hot or Cold form (CLUBS-40): beside the name, or under it on phones so the column never widens. */
-  form?: (row: Row) => FormIndicator | null,
+  /** What goes beside the name, or under it on phones so the column never widens. */
+  note?: (row: Row) => ReactNode,
+  /** Where they usually play, for EA's totals, which no Job heads. */
+  position?: (row: Row) => PositionGroup | null,
 ): DataTableColumn<Row> {
   return {
     id: "name",
-    header: "Squad Member",
-    cell: (r) => {
-      const indicator = form?.(r);
-      return (
-        <span className="flex max-w-24 flex-col items-start sm:max-w-none sm:flex-row sm:items-center sm:gap-1.5">
-          <PlayerChip
-            name={r.name}
-            positionGroup={r.positionGroup ?? undefined}
-            former={r.former}
-            dense
-          />
-          {indicator && (
-            <FormBadge
-              status={indicator.status}
-              detail={indicator.text}
-              compact
-            />
-          )}
-        </span>
-      );
-    },
+    header: "Squad member",
+    cell: (r) => (
+      <span className="flex max-w-24 flex-col items-start sm:max-w-none sm:flex-row sm:items-center sm:gap-1.5">
+        <PlayerChip
+          name={r.name}
+          positionGroup={position?.(r) ?? undefined}
+          former={r.former}
+          dense
+        />
+        {note?.(r)}
+      </span>
+    ),
     sortValue: (r) => r.name,
     firstSort: "asc",
   };
-}
-
-/**
- * A column of the recorded totals. A Squad Member with no Appearances in the
- * selected Position Groups shows "–" throughout, and sorts last.
- */
-function recordedStat(
-  id: string,
-  header: string,
-  value: (row: LeaderboardRow) => number | null,
-  format?: (value: number) => ReactNode,
-): DataTableColumn<LeaderboardRow> {
-  return stat(
-    id,
-    header,
-    (row) => (row.appearances === 0 ? null : value(row)),
-    format,
-  );
 }
 
 /**
@@ -712,7 +699,7 @@ const RECORDED_INFO: Readonly<Record<string, ColumnInfo>> = {
   form: { description: MEANING.form },
   apps: {
     label: "Appearances",
-    description: "Appearances in the Matches shown",
+    description: "Matches played",
   },
   aboveTeam: {
     label: "Rating against teammates",
@@ -781,6 +768,43 @@ function hiddenByDefault<Row>(
   return { ...column, defaultHidden: true };
 }
 
+/** The Squad Member in a Job's table, marked when they have barely done it. */
+const jobNameColumn = nameColumn<LeaderboardRow>(
+  (r) => isSmallJobSample(r.appearances) && <SmallSampleTag />,
+);
+
+/** Everyone's one line whatever the Job, with Hot or Cold form (CLUBS-40). */
+const OVERALL_COLUMNS = describeColumns<OverallRow>(
+  [
+    nameColumn(
+      ({ formIndicator }) =>
+        formIndicator && (
+          <FormBadge
+            status={formIndicator.status}
+            detail={formIndicator.text}
+            compact
+          />
+        ),
+    ),
+    stat("apps", "Played", (r) => r.appearances),
+    stat("goals", "G", (r) => r.goals),
+    stat("assists", "A", (r) => r.assists),
+    stat("motm", "MOTM", (r) => r.manOfTheMatch),
+    {
+      id: "jobs",
+      header: "Jobs",
+      description: "How many matches they played in each job",
+      cell: (r) =>
+        r.jobs
+          .map(
+            ({ job, appearances }) => `${JOB_WORDS[job].label} ${appearances}`,
+          )
+          .join(" · ") || NO_VALUE,
+    },
+  ],
+  RECORDED_INFO,
+);
+
 /**
  * The stats people compare lead (G+A, MOTM, rating, Form, Appearances), so a
  * phone shows them beside the name before the table scrolls. The niche ones
@@ -788,43 +812,58 @@ function hiddenByDefault<Row>(
  */
 const COLUMNS = describeColumns<LeaderboardRow>(
   [
-    nameColumn((r) => r.formIndicator),
-    recordedStat("ga", "G+A", (r) => r.goalContributions),
-    recordedStat("motm", "MOTM", (r) => r.manOfTheMatch),
-    recordedStat("rating", "Rating", (r) => r.averageRating, formatDecimal),
+    jobNameColumn,
+    stat<LeaderboardRow>("ga", "G+A", (r) => r.goalContributions),
+    stat<LeaderboardRow>("motm", "MOTM", (r) => r.manOfTheMatch),
+    stat<LeaderboardRow>(
+      "rating",
+      "Rating",
+      (r) => r.averageRating,
+      formatDecimal,
+    ),
     {
-      ...recordedStat("form", "Form", (r) => r.form),
+      ...stat<LeaderboardRow>("form", "Form", (r) => r.form),
       cell: (r) => <FormCell form={r.form} average={r.averageRating} />,
     },
-    recordedStat("apps", "Played", (r) => r.appearances),
-    recordedStat(
+    stat<LeaderboardRow>("apps", "Played", (r) => r.appearances),
+    stat<LeaderboardRow>(
       "aboveTeam",
       "Above team",
       (r) => r.aboveTeam,
       formatSignedDecimal,
     ),
-    recordedStat("goals", "G", (r) => r.goals),
-    recordedStat("assists", "A", (r) => r.assists),
+    stat<LeaderboardRow>("goals", "G", (r) => r.goals),
+    stat<LeaderboardRow>("assists", "A", (r) => r.assists),
     hiddenByDefault(
-      recordedStat("mins", "Mins", (r) => r.minutes, formatThousands),
+      stat<LeaderboardRow>("mins", "Mins", (r) => r.minutes, formatThousands),
     ),
-    recordedStat("goals90", "G/90", (r) => r.goalsPer90, per90),
-    recordedStat("assists90", "A/90", (r) => r.assistsPer90, per90),
-    recordedStat("ga90", "G+A/90", (r) => r.goalContributionsPer90, per90),
-    hiddenByDefault(recordedStat("shots", "Shots", (r) => r.shots)),
-    recordedStat("pass", "Pass %", (r) => r.passPercentage, formatPercentage),
+    stat<LeaderboardRow>("goals90", "G/90", (r) => r.goalsPer90, per90),
+    stat<LeaderboardRow>("assists90", "A/90", (r) => r.assistsPer90, per90),
+    stat<LeaderboardRow>(
+      "ga90",
+      "G+A/90",
+      (r) => r.goalContributionsPer90,
+      per90,
+    ),
+    hiddenByDefault(stat<LeaderboardRow>("shots", "Shots", (r) => r.shots)),
+    stat<LeaderboardRow>(
+      "pass",
+      "Pass %",
+      (r) => r.passPercentage,
+      formatPercentage,
+    ),
     hiddenByDefault(
-      recordedStat(
+      stat<LeaderboardRow>(
         "tackle",
         "Tkl %",
         (r) => r.tacklePercentage,
         formatPercentage,
       ),
     ),
-    hiddenByDefault(recordedStat("cs", "CS", (r) => r.cleanSheets)),
-    hiddenByDefault(recordedStat("saves", "Saves", (r) => r.saves)),
-    recordedStat("red", "Red", (r) => r.redCards),
-    recordedStat("red90", "Red/90", (r) => r.redCardsPer90, per90),
+    hiddenByDefault(stat<LeaderboardRow>("cs", "CS", (r) => r.cleanSheets)),
+    hiddenByDefault(stat<LeaderboardRow>("saves", "Saves", (r) => r.saves)),
+    stat<LeaderboardRow>("red", "Red", (r) => r.redCards),
+    stat<LeaderboardRow>("red90", "Red/90", (r) => r.redCardsPer90, per90),
     {
       id: "recent",
       header: "Recent",
@@ -839,7 +878,7 @@ const COLUMNS = describeColumns<LeaderboardRow>(
 function eventStatColumn(id: EventStatId): DataTableColumn<LeaderboardRow> {
   const { header, label, description } = EVENT_STATS[id];
   return {
-    ...recordedStat(
+    ...stat<LeaderboardRow>(
       id,
       header,
       (r) => r.eventStats?.[id] ?? null,
@@ -863,11 +902,11 @@ function eventStatView(group: EventStatGroup): ViewTable {
   const ids = eventStatsIn(group);
   return {
     columns: [
-      nameColumn<LeaderboardRow>((r) => r.formIndicator),
+      jobNameColumn,
       ...ids.map(eventStatColumn),
       {
         ...RECORDED_INFO.apps,
-        ...recordedStat("apps", "Played", (r) => r.appearances),
+        ...stat<LeaderboardRow>("apps", "Played", (r) => r.appearances),
       },
     ],
     layoutKey: `squad-columns:${group}`,
@@ -926,7 +965,7 @@ function RecentChangeCell({ change }: { change: RecentChange | null }) {
  */
 const EA_COLUMNS = describeColumns<EaMemberTotals>(
   [
-    nameColumn(),
+    nameColumn(undefined, (r) => r.positionGroup),
     stat("ga", "G+A", season(goalContributions)),
     seasonStat("rating", "Rating", "averageRating", formatDecimal),
     seasonStat("pass", "Pass %", "passSuccessRate", formatPercentage),

@@ -5,13 +5,14 @@ import type { Db } from "~/db/client";
 import { appearances, clubs, matches, players } from "~/db/schema";
 import { crestUrl } from "~/ea/crest";
 import type { MatchKind, MatchResult } from "~/ea/parse";
-import type { MatchType, Outcome, PositionGroup } from "~/lib/domain";
+import type { Job, MatchType, Outcome, PositionGroup } from "~/lib/domain";
 import { type CalendarDate, londonDateKey } from "~/lib/london-time";
 import { displayName } from "~/roster";
 
 import { toMatchType, toOutcome, toPositionGroup } from "./convert";
 import { type EventCounts, eventCounts } from "./event-stats";
 import type { StatsFilter } from "./filter";
+import { jobOf } from "./jobs";
 import { isShownMatch, matchScope, type ScopeOptions } from "./scope";
 import type { Kickoff } from "./sessions";
 import {
@@ -174,6 +175,8 @@ export interface MatchAppearance
   clubId: string;
   isOurClub: boolean;
   positionGroup: PositionGroup | null;
+  /** Null when what they did is unclear (`jobOf`). */
+  job: Job | null;
   /**
    * What their Match Events count up to (CLUBS-86), only when asked for
    * (`getMatch`); null when EA sent none. The map itself never leaves here.
@@ -228,6 +231,7 @@ export async function getMatchDetails(
           matchId: _,
           events,
           positionGroup: storedPosition,
+          buildType,
           ...stats
         } = appearance;
         const isOurClub = appearance.clubId !== match.opponentClubId;
@@ -235,9 +239,10 @@ export async function getMatchDetails(
         return {
           ...stats,
           ...(detail && {
-            detail: eventCounts({ ...stats, positionGroup, events }),
+            detail: eventCounts({ redCards: stats.redCards, events }),
           }),
           positionGroup,
+          job: jobOf(positionGroup, buildType),
           isOurClub,
           name: isOurClub
             ? displayName(appearance.playerId, personaName)

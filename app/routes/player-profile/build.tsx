@@ -1,18 +1,16 @@
 import { EmptyState, LondonTime } from "~/components";
-import type { PositionGroup } from "~/lib/domain";
 import { formatOptional, NO_VALUE } from "~/lib/number-format";
 import type { BuildChange, BuildState } from "~/stats";
 
 type BuildPlateProps = {
   build: BuildState | null;
-  positionGroup: PositionGroup | null;
 };
 
 /**
  * The header's build plate: current overall on a green slanted block, then
- * position and Position Group, from the latest Snapshot.
+ * the position they are built for, from the latest Snapshot.
  */
-export function BuildPlate({ build, positionGroup }: BuildPlateProps) {
+export function BuildPlate({ build }: BuildPlateProps) {
   return (
     <dl className="flex items-stretch">
       <div className="clip-slant-r flex items-end gap-2 bg-rave py-2 pr-6 pl-4 text-shale-950 [--slant:0.9rem]">
@@ -27,11 +25,6 @@ export function BuildPlate({ build, positionGroup }: BuildPlateProps) {
         <dt className="text-ink-muted text-sm">Position</dt>
         <dd className="font-display font-extrabold text-2xl text-ink uppercase leading-none tracking-wide">
           {build?.position ?? NO_VALUE}
-          {positionGroup && (
-            <span className="ml-2 font-bold text-ink-soft text-lg">
-              {positionGroup}
-            </span>
-          )}
         </dd>
       </div>
     </dl>

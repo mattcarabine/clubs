@@ -6,15 +6,16 @@ import {
   columnsChip,
   openColumnPicker,
 } from "./support/squad-columns.ts";
+import { jobTable, overallTable } from "./support/squad-tables.ts";
 import { expect, test } from "./support/test.ts";
 
-// CLUBS-65: hide, show and reorder the Squad table's columns, remembered in
+// CLUBS-65: hide, show and reorder the job tables' columns, remembered in
 // the browser. CLUBS-80: the defaults lead with G+A and MOTM, and hide the
 // niche columns until asked.
 
-/** The Recorded table's default header row. */
+/** Every job table's default header row. */
 const DEFAULT_HEADERS = [
-  "Squad Member",
+  "Squad member",
   "G+A",
   "MOTM",
   "Rating",
@@ -45,19 +46,18 @@ test.beforeEach(async ({ fakeEa, triggerPoll }) => {
   await triggerPoll();
 });
 
-function squadTable(page: Page) {
-  return page.getByRole("table", { name: "Squad Members" });
+/** EA's one table, or the first of the job tables, which share a layout. */
+function table(page: Page) {
+  return page.url().includes("source=ea") ? overallTable(page) : jobTable(page);
 }
 
 async function headers(page: Page): Promise<string[]> {
-  const texts = await squadTable(page)
-    .getByRole("columnheader")
-    .allTextContents();
+  const texts = await table(page).getByRole("columnheader").allTextContents();
   return texts.map((t) => t.trim());
 }
 
 function header(page: Page, name: string) {
-  return squadTable(page).getByRole("columnheader", { name, exact: true });
+  return table(page).getByRole("columnheader", { name, exact: true });
 }
 
 /** Right-clicks a header, retrying until the hydrated menu opens. */
@@ -116,7 +116,10 @@ test("hiding a column from its header menu lasts across a reload", async ({
   // The header focus came from is gone, so focus lands on the table itself
   // rather than back at the top of the page.
   await expect(
-    page.getByRole("region", { name: "Squad Members" }),
+    page.getByRole("region", {
+      name: "Squad members in defensive midfield",
+      exact: true,
+    }),
   ).toBeFocused();
 
   await page.reload();
@@ -132,7 +135,7 @@ test("the header menu moves a column past its neighbour", async ({ page }) => {
   await menu.getByRole("menuitem", { name: "Move left" }).click();
   await expect
     .poll(async () => (await headers(page)).slice(0, 3))
-    .toEqual(["Squad Member", "MOTM", "G+A"]);
+    .toEqual(["Squad member", "MOTM", "G+A"]);
 
   // MOTM now leads the movable columns, so it can't go further left.
   const again = await openHeaderMenu(page, "MOTM");
@@ -188,7 +191,7 @@ test("moving a column up in the picker reorders the table and lasts", async ({
   ).toBeFocused();
   await page.keyboard.press("Escape");
 
-  const moved = ["Squad Member", "MOTM", "G+A", "Rating"];
+  const moved = ["Squad member", "MOTM", "G+A", "Rating"];
   await expect
     .poll(async () => (await headers(page)).slice(0, 4))
     .toEqual(moved);
@@ -255,7 +258,7 @@ test.describe("on desktop", () => {
     await header(page, "Played").dragTo(header(page, "G+A"));
     await expect
       .poll(async () => (await headers(page)).slice(0, 3))
-      .toEqual(["Squad Member", "Played", "G+A"]);
+      .toEqual(["Squad member", "Played", "G+A"]);
     // The drop did not also sort by the dragged column.
     await expect(header(page, "Played")).not.toHaveAttribute(
       "aria-sort",
@@ -265,7 +268,7 @@ test.describe("on desktop", () => {
     await page.reload();
     await expect
       .poll(async () => (await headers(page)).slice(0, 3))
-      .toEqual(["Squad Member", "Played", "G+A"]);
+      .toEqual(["Squad member", "Played", "G+A"]);
   });
 });
 

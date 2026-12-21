@@ -1,6 +1,6 @@
 /** The Squad Member profile query (CLUBS-10): tracked form plus EA's own build, season and career totals. */
 import type { Db } from "~/db/client";
-import type { PositionGroup } from "~/lib/domain";
+import type { Job } from "~/lib/domain";
 
 import {
   type EaCareerTotals,
@@ -9,11 +9,17 @@ import {
   eaSeasonTotals,
 } from "./ea-totals";
 import {
+  type EventStatId,
+  type EventStatLine,
+  eventStatLines,
+  type JobTotals,
+  jobTotals,
   type PlayerEventProfile,
   playerEventProfile,
-  positionTotals,
 } from "./event-stats";
 import type { StatsFilter } from "./filter";
+import { winPercentage } from "./formulas";
+import { chosenJob, inJob, jobCounts } from "./jobs";
 import {
   type PlayerOutcomeSplit,
   playerOutcomeSplit,
@@ -26,10 +32,7 @@ import {
   buildHistory,
   type FormPoint,
   formSeries,
-  type PositionGroupSplit,
-  positionGroupSplit,
 } from "./player";
-import { countedPosition, inPosition, mainPosition } from "./positions";
 import type { Consistency } from "./rating-context";
 import {
   type FormIndicator,
@@ -47,24 +50,31 @@ import {
 } from "./squad";
 import { type PlayerTotals, summariseAppearances } from "./summaries";
 
+/** How a Squad Member does in one Job, for the side-by-side table. */
+export interface JobProfile {
+  job: Job;
+  totals: PlayerTotals;
+  /** Our Win % in those Matches, 0 to 100. */
+  winPercentage: number | null;
+  /** Their Event Stats there, each beside the opposing humans in the same Job; null with no Match Events. */
+  lines: Record<EventStatId, EventStatLine> | null;
+}
+
 export interface PlayerProfile {
   member: SquadMember;
-  /** Totals over the filtered Appearances, in the Main Position when asked. */
+  /** Totals over every filtered Appearance, whatever the Job: the one line that adds them up. */
+  overall: PlayerTotals;
+  /** Each Job they did in the filtered Matches, most Appearances first. */
+  jobs: JobProfile[];
+  /**
+   * The one Job everything below counts: the one picked, or the one they did
+   * most. Null, counting every Appearance, only when none has a known Job.
+   */
+  countedJob: Job | null;
+  /** Totals over the counted Appearances. */
   totals: PlayerTotals;
-  /** One point per counted Appearance (filtered, and in the Main Position when asked), oldest first. */
+  /** One point per counted Appearance, oldest first. */
   form: FormPoint[];
-  /**
-   * Every Position Group played in the filtered Matches, whatever
-   * "Main position only" says: the overview the Main Position comes from.
-   */
-  positionGroups: PositionGroupSplit[];
-  /** Where they play now among the filtered Matches (CLUBS-82, CLUBS-104), or null. */
-  mainPosition: PositionGroup | null;
-  /**
-   * The one Position Group the stats below count: their Main Position, or the
-   * one picked on the page. Null when every Appearance counts.
-   */
-  countedPosition: PositionGroup | null;
   /** The 5 highest-rated counted Appearances, best first. */
   bestMatches: SquadAppearance[];
   /** Wins against Dropped Points over the counted Appearances. */
@@ -80,7 +90,7 @@ export interface PlayerProfile {
   events: PlayerEventProfile | null;
   /** The last 10 counted Appearances against the ones before (CLUBS-37). */
   recentChanges: RecentChanges;
-  /** Hot or Cold form over the same Appearances (CLUBS-40), or null for neither. */
+  /** Hot or Cold form (CLUBS-40) over every Appearance, each against their usual in its Job; null for neither. */
   formIndicator: FormIndicator | null;
   /** Build changes from `members/stats` Snapshots, oldest first; not filtered. */
   build: BuildChange[];
@@ -90,25 +100,14 @@ export interface PlayerProfile {
   season: EaSeasonTotals | null;
 }
 
-export interface PlayerProfileOptions {
-  /**
-   * Count only Appearances in their Main Position (default: every
-   * Appearance). Pass `filter.mainPositionOnly`.
-   */
-  mainPositionOnly?: boolean;
-  /**
-   * Count this Position Group in place of their Main Position, when they
-   * have an Appearance there (CLUBS-104). Pass `filter.position`.
-   */
-  position?: PositionGroup;
-}
-
-/** A Squad Member's profile, or null when the ID has never appeared for Our Club. */
+/**
+ * A Squad Member's profile, counting `filter.job` when they did it, or null
+ * when the ID has never appeared for Our Club.
+ */
 export async function getPlayerProfile(
   db: Db,
   playerId: string,
   filter: StatsFilter,
-  { mainPositionOnly = false, position }: PlayerProfileOptions = {},
 ): Promise<PlayerProfile | null> {
   const [member, team, opponents, seasonSnapshots, careerSnapshots] =
     await Promise.all([
@@ -121,30 +120,48 @@ export async function getPlayerProfile(
     ]);
   if (!member) return null;
   const own = team.filter((a) => a.playerId === playerId);
-  const counted = countedPosition(own, mainPositionOnly, position);
-  const ownSelected = inPosition(own, counted);
+  const yardstick = jobTotals(opponents);
+  const jobs = jobProfiles(own, yardstick);
+  const countedJob = chosenJob(
+    jobs.map(({ job }) => job),
+    filter.job,
+  );
+  const ownSelected = inJob(own, countedJob);
   // Match Events never leave the loader: everything else reads plain rows.
-  const plain = (rows: readonly SquadAppearance[]) =>
-    rows.map(({ events: _, ...rest }) => rest);
-  const appearances = plain(own);
-  const selected = plain(ownSelected);
+  const selected = ownSelected.map(({ events: _, ...rest }) => rest);
   const latestCareer = careerSnapshots.at(-1);
   const latestSeason = seasonSnapshots.at(-1);
   return {
     member,
+    overall: summariseAppearances(own),
+    jobs,
+    countedJob,
     totals: summariseAppearances(selected),
     form: formSeries(selected),
-    positionGroups: positionGroupSplit(appearances),
-    mainPosition: mainPosition(appearances),
-    countedPosition: counted,
     bestMatches: bestAppearances(selected),
-    outcomeSplit: playerOutcomeSplit(appearances, selected),
+    outcomeSplit: playerOutcomeSplit(selected),
     ...playerRatingProfile(selected),
-    events: playerEventProfile(ownSelected, team, positionTotals(opponents)),
+    events: playerEventProfile(ownSelected, team, yardstick),
     recentChanges: recentChanges(selected, member.name),
-    formIndicator: formIndicator(selected),
+    formIndicator: formIndicator(own),
     build: buildHistory(seasonSnapshots),
     career: latestCareer ? eaCareerTotals(latestCareer) : null,
     season: latestSeason ? eaSeasonTotals(latestSeason) : null,
   };
+}
+
+/** Each Job a Squad Member did, most Appearances first. */
+function jobProfiles(
+  own: readonly SquadAppearance[],
+  yardstick: JobTotals,
+): JobProfile[] {
+  return jobCounts(own).map(({ job }) => {
+    const there = inJob(own, job);
+    return {
+      job,
+      totals: summariseAppearances(there),
+      winPercentage: winPercentage(there.map((a) => a.outcome)),
+      lines: eventStatLines(there, yardstick),
+    };
+  });
 }

@@ -138,29 +138,18 @@ describe("sessionPreview", () => {
 });
 
 describe("playerPreview", () => {
-  it("has the Appearances, G, A and average rating", () => {
+  it("has the Appearances, G, A and Man of the Match awards, and no rating (CLUBS-107)", () => {
     expect(
       playerPreview("Dan", {
         appearances: 24,
         goals: 9,
         assists: 6,
-        averageRating: 7.42,
+        manOfTheMatch: 3,
       }),
     ).toEqual({
       title: "Dan",
-      description: "24 Appearances · 9 G · 6 A · 7.4 average rating",
+      description: "24 Appearances · 9 G · 6 A · 3 MOTM",
     });
-  });
-
-  it("leaves out a rating nobody has given", () => {
-    expect(
-      playerPreview("Dan", {
-        appearances: 1,
-        goals: 0,
-        assists: 0,
-        averageRating: null,
-      }).description,
-    ).toBe("1 Appearance · 0 G · 0 A");
   });
 });
 

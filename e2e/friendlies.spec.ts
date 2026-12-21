@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { friendly, win, withLineup } from "./support/match-builders.ts";
 import { against } from "./support/opponent.ts";
+import { overallTable } from "./support/squad-tables.ts";
 import { expect, test } from "./support/test.ts";
 
 // CLUBS-32: the Poll still stores Friendlies, but no page shows them.
@@ -165,9 +166,9 @@ test("a Friendly recorded by a Poll appears on no page and in no count", async (
       .getByRole("rowheader"),
   ).toHaveText([LEAGUE_OPPONENT.name]);
   await page.goto("/squad");
-  await expect(
-    page.getByRole("table", { name: "Squad Members" }).getByRole("rowheader"),
-  ).toHaveText([new RegExp(REGULAR.name)]);
+  await expect(overallTable(page).getByRole("rowheader")).toHaveText([
+    new RegExp(REGULAR.name),
+  ]);
 
   // The Friendly's own pages are not found.
   for (const path of [

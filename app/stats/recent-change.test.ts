@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import type { Job } from "~/lib/domain";
+
 import {
   formIndicator,
+  hasFormBaseline,
   MIN_RECENT_APPEARANCES,
   RECENT_TREND_POINTS,
   RECENT_WINDOW,
@@ -196,8 +199,10 @@ describe("recentChanges", () => {
 });
 
 describe("formIndicator", () => {
+  const did = (job: Job | null, ratings: (number | null)[]) =>
+    ratings.map((rating) => ({ rating, job }));
   const ratings = (usual: number[], last5: number[]) =>
-    [...usual, ...last5].map((rating) => ({ rating }));
+    did("defensive-midfield", [...usual, ...last5]);
   const repeat = (count: number, rating: number) =>
     Array<number>(count).fill(rating);
 
@@ -236,9 +241,59 @@ describe("formIndicator", () => {
   it("skips unrated Appearances in both averages", () => {
     const apps = [
       ...ratings(repeat(10, 7), []),
-      { rating: null },
+      ...did("defensive-midfield", [null]),
       ...ratings([], repeat(4, 8)),
     ];
-    expect(formIndicator(apps)).toMatchObject({ status: "hot", recent: 8 });
+    expect(formIndicator(apps)).toMatchObject({
+      status: "hot",
+      recent: 8,
+      text: "4 of the last 5: 8.0 avg vs 7.0 usual",
+    });
+  });
+
+  it("never reads a change of Job as a change of form (CLUBS-107)", () => {
+    // 8.5 up front and 6.5 in defensive midfield are both their usual.
+    const settled = [
+      ...did("forward", repeat(12, 8.5)),
+      ...did("defensive-midfield", repeat(12, 6.5)),
+    ];
+    const moved = [...settled, ...did("defensive-midfield", repeat(5, 6.5))];
+    expect(formIndicator(moved)).toBeNull();
+    expect(hasFormBaseline(moved)).toBe(true);
+    // Better than usual in each, whatever the average of the two.
+    expect(
+      formIndicator([
+        ...settled,
+        ...did("forward", [9.5, 9.5]),
+        ...did("defensive-midfield", [7.5, 7.5, 7.5]),
+      ]),
+    ).toMatchObject({ status: "hot", text: "Last 5: 8.3 avg vs 7.3 usual" });
+  });
+
+  it("leaves out Matches in a Job with no usual yet, and needs three that have one", () => {
+    const settled = did("forward", repeat(12, 7));
+    expect(
+      formIndicator([
+        ...settled,
+        ...did("defence", [3, 3]),
+        ...did("forward", [8, 8, 8]),
+      ]),
+    ).toMatchObject({
+      status: "hot",
+      text: "3 of the last 5: 8.0 avg vs 7.0 usual",
+    });
+    const mostlyNew = [
+      ...settled,
+      ...did("defence", [3, 3, 3]),
+      ...did("forward", [9, 9]),
+    ];
+    expect(formIndicator(mostlyNew)).toBeNull();
+    expect(hasFormBaseline(mostlyNew)).toBe(false);
+  });
+
+  it("never takes Matches with no Job for a usual", () => {
+    const unclear = [...did(null, repeat(12, 6)), ...did(null, repeat(5, 9))];
+    expect(formIndicator(unclear)).toBeNull();
+    expect(hasFormBaseline(unclear)).toBe(false);
   });
 });

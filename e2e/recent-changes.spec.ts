@@ -10,6 +10,7 @@ import {
   withLineup,
 } from "./support/match-builders.ts";
 import { daysAgo, record } from "./support/record.ts";
+import { jobTable, memberRow } from "./support/squad-tables.ts";
 import { expect, test } from "./support/test.ts";
 
 // CLUBS-37: the profile's "Recent changes", a Squad Member's last 10
@@ -165,7 +166,7 @@ test("changes under the effect-size threshold are not shown", async ({
   await expect(section(page).getByRole("listitem")).toHaveCount(0);
 });
 
-test("main position only and the Match Type filter change the result", async ({
+test("changes stay inside one job, and follow the Match Type filter", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -175,29 +176,32 @@ test("main position only and the Match Type filter change the result", async ({
     triggerPoll,
     appearances(
       { count: 10, stats: passing(90), pos: "midfielder" },
-      // Recent: Playoff Matches as Forward.
+      // Then Playoff Matches up front, where fewer passes find a teammate.
       { count: 10, stats: passing(70), pos: "forward", build: playoff },
+      { count: 10, stats: passing(80), pos: "midfielder", build: playoff },
     ),
   );
 
-  await page.goto(`${profile}?positions=all`);
+  // Up front is no part of what changed in defensive midfield, the job done most.
+  await page.goto(profile);
+  await expect(changes(page, "Dropping off")).toHaveCount(0);
   await expect(
     changes(page, "Improving").filter({ hasText: "Pass %" }),
   ).toHaveCount(1);
 
-  // League only: just the 10 Midfielder Appearances.
-  await page.goto(`${profile}?types=league&positions=all`);
-  await expect(section(page)).toContainText("Not enough Appearances yet");
-
-  // 10 each way, so the latest, Forward, is the main position: only its 10 count.
-  await page.goto(profile);
+  // Up front there is nothing before the last 10.
+  await page.goto(`${profile}?job=forward`);
   await expect(section(page)).toContainText("Not enough Appearances yet");
   await expect(section(page)).toContainText(
     "Form Finder has 10 in these filters",
   );
+
+  // League only: just the first 10.
+  await page.goto(`${profile}?types=league`);
+  await expect(section(page)).toContainText("Not enough Appearances yet");
 });
 
-test("the Squad table shows each Squad Member's biggest recent change", async ({
+test("a job table shows each Squad Member's biggest recent change", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -212,10 +216,7 @@ test("the Squad table shows each Squad Member's biggest recent change", async ({
   );
 
   await page.goto("/squad");
-  const row = page
-    .getByRole("table", { name: "Squad Members" })
-    .locator("tbody tr")
-    .filter({ has: page.getByRole("rowheader", { name: /Form Finder/ }) });
+  const row = memberRow(jobTable(page), "Form Finder");
   const cell = row.locator("[title]", { hasText: "Pass %" });
   await expect(cell).toHaveAttribute(
     "title",

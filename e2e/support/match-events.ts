@@ -2,7 +2,7 @@
  * Helpers for specs about Match Events (CLUBS-86, CLUBS-87): built Matches
  * whose players carry chosen events, and the Match page's line-up tables.
  */
-import { expect, type Locator, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import type { EaPlayerStats } from "../../app/ea/types.ts";
 import type { AddMatchBody } from "../fake-ea/control.ts";
@@ -45,23 +45,16 @@ export function playing(
   return fake;
 }
 
-export function lineup(page: Page, club: string) {
-  return page.getByRole("table", { name: `${club} line-up` });
+/** EA's verdicts on passes and shots as Match Events, best first. */
+export function verdicts(
+  best: number,
+  good: number,
+  none: number,
+  poor: number,
+): Events {
+  return { 177: best, 176: good, 175: none, 182: poor };
 }
 
-export async function lineupCell(
-  table: Locator,
-  player: string,
-  header: string,
-) {
-  const headers = await table.getByRole("columnheader").allTextContents();
-  const index = headers.findIndex((h) => h.trim() === header);
-  expect(index, `column ${header}`).toBeGreaterThan(0);
-  return table
-    .locator("tbody tr")
-    .filter({
-      has: table.page().getByRole("rowheader", { name: new RegExp(player) }),
-    })
-    .getByRole("cell")
-    .nth(index - 1);
+export function lineup(page: Page, club: string) {
+  return page.getByRole("table", { name: `${club} line-up` });
 }

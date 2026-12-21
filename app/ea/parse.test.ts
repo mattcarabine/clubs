@@ -9,6 +9,7 @@ import {
   parseMatches,
   parseSkillRatings,
   parseSnapshotEntries,
+  toBuildType,
   toCrestAssetId,
   toDecimal,
   toInt,
@@ -96,6 +97,20 @@ describe("string coercion", () => {
   });
 });
 
+describe("toBuildType (CLUBS-107)", () => {
+  it("reads EA's whole-number string", () => {
+    expect(toBuildType("8")).toBe(8);
+    expect(toBuildType("13")).toBe(13);
+  });
+
+  it("is null for anything else", () => {
+    for (const value of ["", "0", "-1", "8.5", "abc", "99999", 8, null, {}]) {
+      expect(toBuildType(value)).toBeNull();
+    }
+    expect(toBuildType(undefined)).toBeNull();
+  });
+});
+
 describe("toCrestAssetId", () => {
   it("keeps an all-digit crest ID", () => {
     expect(toCrestAssetId("99160118")).toBe("99160118");
@@ -136,6 +151,7 @@ describe("parseMatches", () => {
     expect(matches[0].appearances[0]).toEqual({
       playerId: "256171605",
       clubId: OUR_CLUB,
+      buildType: 5,
       personaName: "Kabeeble",
       positionGroup: "midfielder",
       goals: 0,

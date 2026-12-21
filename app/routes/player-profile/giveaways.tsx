@@ -19,7 +19,7 @@ const CARD_TITLE =
  * ball lost while on it (tackled, or a dribble or touch gone wrong, which EA
  * counts together) and where on the pitch that happens; the failed passes by
  * kind and direction; and how often each kind of pass comes off against a
- * typical opponent in their position.
+ * typical opponent in the same job.
  */
 const ballLostMix = (events: PlayerEventProfile) =>
   events.mixes.find((mix) => mix.id === "ballLost");

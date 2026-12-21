@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Outcome, PositionGroup } from "~/lib/domain";
+import type { Job, Outcome } from "~/lib/domain";
 
 import {
   type AfterResultScope,
@@ -14,12 +14,12 @@ import {
   formatDroppedCount,
   humanBand,
   humansAgainstOurs,
+  JOB_OUTLIER_GAP,
+  jobOutliers,
   matchAngle,
   outcomeSplit,
-  POSITION_OUTLIER_GAP,
   performanceTable,
   playerOutcomeSplit,
-  positionOutliers,
   type SplitMatch,
   swing,
   timeOfDay,
@@ -695,9 +695,9 @@ describe("usualComparison", () => {
 function appearance(
   matchId: string,
   playerId: string,
-  positionGroup: PositionGroup | null = "Forward",
-): Pick<SquadAppearance, "matchId" | "playerId" | "name" | "positionGroup"> {
-  return { matchId, playerId, name: `Player ${playerId}`, positionGroup };
+  job: Job | null = "forward",
+): Pick<SquadAppearance, "matchId" | "playerId" | "name" | "job"> {
+  return { matchId, playerId, name: `Player ${playerId}`, job };
 }
 
 describe("withAndWithout", () => {
@@ -768,20 +768,20 @@ describe("winRateGap", () => {
   });
 });
 
-describe("positionOutliers", () => {
+describe("jobOutliers", () => {
   it("appears with 3 Matches a side and a big enough gap", () => {
     const asForward = [match("W"), match("W"), match("L")]; // 67%
     const others = [match("L"), match("L"), match("W")]; // 33%
     const apps = [
-      ...asForward.map((m) => appearance(m.matchId, "a", "Forward")),
-      ...others.map((m) => appearance(m.matchId, "a", "Midfielder")),
+      ...asForward.map((m) => appearance(m.matchId, "a", "forward")),
+      ...others.map((m) => appearance(m.matchId, "a", "defensive-midfield")),
     ];
-    const outliers = positionOutliers([...asForward, ...others], apps);
-    expect(outliers.map((o) => `${o.name} at ${o.positionGroup}`)).toEqual([
-      "Player a at Forward",
-      "Player a at Midfielder",
+    const outliers = jobOutliers([...asForward, ...others], apps);
+    expect(outliers.map((o) => `${o.name} ${o.job}`)).toEqual([
+      "Player a forward",
+      "Player a defensive-midfield",
     ]);
-    expect(POSITION_OUTLIER_GAP).toBe(25);
+    expect(JOB_OUTLIER_GAP).toBe(25);
   });
 
   it("does not count a Match they dropped out of among the others (CLUBS-103)", () => {
@@ -790,10 +790,10 @@ describe("positionOutliers", () => {
     // Three Wins they dropped out of would lift "every other Match" to 67%.
     const left = many(3, () => match("W", { squadSize: 0, droppedOut: ["a"] }));
     const apps = [
-      ...asForward.map((m) => appearance(m.matchId, "a", "Forward")),
-      ...others.map((m) => appearance(m.matchId, "a", "Midfielder")),
+      ...asForward.map((m) => appearance(m.matchId, "a", "forward")),
+      ...others.map((m) => appearance(m.matchId, "a", "defensive-midfield")),
     ];
-    const outliers = positionOutliers([...asForward, ...others, ...left], apps);
+    const outliers = jobOutliers([...asForward, ...others, ...left], apps);
     expect(outliers.map((o) => o.rest.played)).toEqual([3, 3]);
   });
 
@@ -801,12 +801,12 @@ describe("positionOutliers", () => {
     const asForward = [match("W"), match("L"), match("L"), match("W")]; // 50%
     const others = [match("L"), match("W"), match("L")]; // 33%: a 17-point gap
     const apps = asForward.map((m) => appearance(m.matchId, "a"));
-    expect(positionOutliers([...asForward, ...others], apps)).toEqual([]);
+    expect(jobOutliers([...asForward, ...others], apps)).toEqual([]);
 
     const two = [match("W"), match("W")];
     const rest = many(3, () => match("L"));
     expect(
-      positionOutliers(
+      jobOutliers(
         [...two, ...rest],
         two.map((m) => appearance(m.matchId, "a")),
       ),
@@ -829,16 +829,10 @@ describe("London buckets", () => {
 });
 
 describe("playerOutcomeSplit", () => {
-  const app = (
-    outcome: Outcome,
-    positionGroup: PositionGroup,
-    goals: number,
-    secondsPlayed = FULL,
-  ) =>
+  const app = (outcome: Outcome, goals: number, secondsPlayed = FULL) =>
     ({
-      matchId: `${outcome}${goals}${positionGroup}`,
+      matchId: `${outcome}${goals}`,
       outcome,
-      positionGroup,
       goals,
       assists: 0,
       shots: 0,
@@ -855,39 +849,15 @@ describe("playerOutcomeSplit", () => {
       secondsPlayed,
     }) as SquadAppearance;
 
-  it("splits a Squad Member's per-90s and Win % by Position Group", () => {
+  it("splits a Squad Member's per-90s between Wins and Dropped Points", () => {
     const split = playerOutcomeSplit([
-      app("W", "Forward", 2),
-      app("W", "Forward", 1, FULL / 2),
-      app("D", "Forward", 0),
-      app("L", "Midfielder", 0),
+      app("W", 2),
+      app("W", 1, FULL / 2),
+      app("D", 0),
+      app("L", 0),
     ]);
     expect(split.wins.goalsPer90).toBe(2);
     expect(split.dropped.appearances).toBe(2);
-    expect(split.byPositionGroup).toEqual([
-      {
-        positionGroup: "Forward",
-        played: 3,
-        wins: 2,
-        winPercentage: expect.closeTo(200 / 3),
-      },
-      { positionGroup: "Midfielder", played: 1, wins: 0, winPercentage: 0 },
-    ]);
-  });
-
-  it("counts only the Appearances selected, but lists every Position Group", () => {
-    const all = [
-      app("W", "Forward", 2),
-      app("L", "Midfielder", 0),
-      app("D", "Midfielder", 1),
-    ];
-    const split = playerOutcomeSplit(all, all.slice(1));
-    expect(split.wins.appearances).toBe(0);
-    expect(split.dropped.appearances).toBe(2);
-    expect(split.byPositionGroup.map((r) => r.positionGroup)).toEqual([
-      "Midfielder",
-      "Forward",
-    ]);
   });
 });
 

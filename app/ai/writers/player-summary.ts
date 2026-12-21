@@ -1,14 +1,14 @@
 /**
  * Player summaries (CLUBS-94): a short description of how a Squad Member
  * plays, from every recorded Match rather than one week (the coaching notes
- * are the weekly view), one for each Position Group they have played enough
- * in. One call per Squad Member covers them all, and only once a London
- * week they played in is over (released like the coaching notes, Monday
- * 09:00 London): the version is the week of their latest Appearance, so
- * someone who has not played since keeps the summary they have.
+ * are the weekly view), one for each Job they have done enough of
+ * (CLUBS-107). One call per Squad Member covers them all, and only once a
+ * London week they played in is over (released like the coaching notes,
+ * Monday 09:00 London): the version is the week of their latest Appearance,
+ * so someone who has not played since keeps the summary they have.
  */
 import { latestCoachingWeek } from "~/lib/coaching-week";
-import { POSITION_GROUPS, type PositionGroup } from "~/lib/domain";
+import { JOB_WORDS, JOBS, type Job } from "~/lib/domain";
 import { formatPercentage } from "~/lib/number-format";
 import {
   EVENT_STAT_IDS,
@@ -19,9 +19,9 @@ import {
   type Giveaways,
   getPlayerSummaryBrief,
   INFLUENCE,
+  type JobSummaryBrief,
   type PlayerSummaryBrief,
   type PlayerSummarySubject,
-  type PositionSummaryBrief,
   playerSummaryKey,
   playerSummarySubjects,
 } from "~/stats";
@@ -39,6 +39,12 @@ export const MAX_PARAGRAPHS = 3;
 /** The longest paragraph accepted, in characters. */
 export const MAX_PARAGRAPH_LENGTH = 600;
 
+/**
+ * Part of every version, so summaries are written again when what they are
+ * split by changes: Jobs, in place of Position Groups (CLUBS-107).
+ */
+const SPLIT_BY = "jobs";
+
 type SummarySubject = Subject & Pick<PlayerSummarySubject, "weekStart">;
 
 export const playerSummaryWriter: AiWriter<SummarySubject> = {
@@ -48,7 +54,7 @@ export const playerSummaryWriter: AiWriter<SummarySubject> = {
     const due = await playerSummarySubjects(db, latestCoachingWeek(now));
     return due.map(({ playerId, weekStart }) => ({
       subjectKey: playerId,
-      version: revised(weekStart),
+      version: revised(`${SPLIT_BY}:${weekStart}`),
       weekStart,
     }));
   },
@@ -64,11 +70,11 @@ export const playerSummaryWriter: AiWriter<SummarySubject> = {
   },
 };
 
-const INSTRUCTIONS = `Write a player summary for the Squad Member in the data: how they play, from every Match on record. The data has one entry per position they have played regularly.
-- "summaries": one per position in the data, using its "positionGroup". Each has "paragraphs": two or three short paragraphs of two to four plain sentences each. First the kind of player they are in that position and what they bring. Then what they give away or do little of. A third only when something else stands out, such as where they shoot from, how they pass or where they win the ball.
-- With more than one position, each summary stands alone and reads differently: a reader sees one at a time. Say what changes when they play there.
+const INSTRUCTIONS = `Write a player summary for the Squad Member in the data: how they play, from every Match on record. The data has one entry per job they have done regularly: up front, attacking midfield, defensive midfield, defence or in goal.
+- "summaries": one per job in the data, using its "job". Each has "paragraphs": two or three short paragraphs of two to four plain sentences each. First the kind of player they are in that job and what they bring. Then what they give away or do little of. A third only when something else stands out, such as where they shoot from, how they pass or where they win the ball.
+- With more than one job, each summary stands alone and reads differently: a reader sees one at a time. Say what changes when they do it.
 - This describes their style over the long run, not their form: nothing about this week, lately, or any one Match.
-- Each stat sits beside the same figure for a typical opposing player in that position ("typicalOpponent") and how the two compare ("comparison"). Build each piece on the stats where they are clearly better or worse, and on their share of the team's work beside an even share of the minutes.
+- Each stat sits beside the same figure for a typical opposing player in the same job ("typicalOpponent") and how the two compare ("comparison"). Build each piece on the stats where they are clearly better or worse, and on their share of the team's work beside an even share of the minutes.
 - Figures are per 90 minutes unless they are a percentage.
 - Use six numbers at most in a summary, all from the data, and say what each means in football words. Never list stats.
 - Name them in the third person, by the name in the data, never "you". Be blunt about weaknesses, but about the football, never the person, and never about a gap in EA's data.
@@ -79,7 +85,7 @@ export function playerSummaryTask(
   brief: PlayerSummaryBrief,
   { subjectKey, version }: Subject,
 ): GenerateTask {
-  const positions = brief.positions.map((p) => p.positionGroup);
+  const jobs = brief.jobs.map((j) => j.job);
   return {
     kind: "player-summary",
     subjectKey,
@@ -87,37 +93,36 @@ export function playerSummaryTask(
     prompt: { system: HOUSE_STYLE, instructions: INSTRUCTIONS },
     input: {
       name: brief.name,
-      positions: brief.positions.map(positionInput),
+      jobs: brief.jobs.map(jobInput),
     },
-    schema: outputSchema(positions),
-    writeups: (output) => playerSummaryWriteups(output, subjectKey, positions),
+    schema: outputSchema(jobs),
+    writeups: (output) => playerSummaryWriteups(output, subjectKey, jobs),
   };
 }
 
-const isPositionGroup = (value: unknown): value is PositionGroup =>
-  POSITION_GROUPS.includes(value as PositionGroup);
+const isJob = (value: unknown): value is Job => JOBS.includes(value as Job);
 
 /**
- * One write-up per Position Group, keyed `playerSummaryKey`, or none unless
- * the reply has exactly one summary for each position in the input, each 1
- * to `MAX_PARAGRAPHS` paragraphs within `MAX_PARAGRAPH_LENGTH`. Exported
- * for unit tests.
+ * One write-up per Job, keyed `playerSummaryKey`, or none unless the
+ * reply has exactly one summary for each Job in the input, each 1 to
+ * `MAX_PARAGRAPHS` paragraphs within `MAX_PARAGRAPH_LENGTH`. Exported for
+ * unit tests.
  */
 export function playerSummaryWriteups(
   output: unknown,
   playerId: string,
-  positions: readonly PositionGroup[],
+  jobs: readonly Job[],
 ): WriteupDraft[] {
   if (!hasExactly(output, ["summaries"]) || !Array.isArray(output.summaries)) {
     return [];
   }
-  const drafts = new Map<PositionGroup, WriteupDraft>();
+  const drafts = new Map<Job, WriteupDraft>();
   for (const summary of output.summaries) {
     if (
-      !hasExactly(summary, ["positionGroup", "paragraphs"]) ||
-      !isPositionGroup(summary.positionGroup) ||
-      !positions.includes(summary.positionGroup) ||
-      drafts.has(summary.positionGroup) ||
+      !hasExactly(summary, ["job", "paragraphs"]) ||
+      !isJob(summary.job) ||
+      !jobs.includes(summary.job) ||
+      drafts.has(summary.job) ||
       !Array.isArray(summary.paragraphs)
     ) {
       return [];
@@ -130,18 +135,18 @@ export function playerSummaryWriteups(
     ) {
       return [];
     }
-    drafts.set(summary.positionGroup, {
+    drafts.set(summary.job, {
       kind: "player-summary",
-      subjectKey: playerSummaryKey(playerId, summary.positionGroup),
+      subjectKey: playerSummaryKey(playerId, summary.job),
       text: paragraphs
         .map((p) => String(p).replace(/\s+/g, " ").trim())
         .join("\n\n"),
     });
   }
-  return drafts.size === positions.length ? [...drafts.values()] : [];
+  return drafts.size === jobs.length ? [...drafts.values()] : [];
 }
 
-function outputSchema(positions: readonly PositionGroup[]) {
+function outputSchema(jobs: readonly Job[]) {
   return {
     type: "object",
     additionalProperties: false,
@@ -152,9 +157,9 @@ function outputSchema(positions: readonly PositionGroup[]) {
         items: {
           type: "object",
           additionalProperties: false,
-          required: ["positionGroup", "paragraphs"],
+          required: ["job", "paragraphs"],
           properties: {
-            positionGroup: { type: "string", enum: [...positions] },
+            job: { type: "string", enum: [...jobs] },
             paragraphs: { type: "array", items: { type: "string" } },
           },
         },
@@ -184,15 +189,12 @@ const IN_INFLUENCE: ReadonlySet<EventStatId> = new Set([
   ...INFLUENCE.costs,
 ]);
 
-function positionInput({
-  positionGroup,
-  totals,
-  events,
-}: PositionSummaryBrief) {
+function jobInput({ job, totals, events }: JobSummaryBrief) {
   const lines = (ids: readonly EventStatId[]) =>
     ids.flatMap((id) => lineInput(events.lines[id]));
   return {
-    positionGroup,
+    job,
+    typicalOpponentIs: `a typical opposing ${JOB_WORDS[job].player}`,
     matches: events.appearances,
     totals: totalsInput(totals),
     shareOfTheTeam: {

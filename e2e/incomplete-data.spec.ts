@@ -12,6 +12,7 @@ import {
   withShots,
 } from "./support/match-builders.ts";
 import { daysAgo, record } from "./support/record.ts";
+import { jobTable, memberCell } from "./support/squad-tables.ts";
 import { expect, test } from "./support/test.ts";
 
 // CLUBS-48: gaps in EA's data are not performances. A player who drops out
@@ -54,19 +55,6 @@ function alphaMatches(): AddMatchBody[] {
   ];
 }
 
-/** One Squad Member's cell on the Squad table, in the column with this header. */
-async function squadCell(page: Page, name: string, header: string) {
-  const table = page.getByRole("table", { name: "Squad Members" });
-  const headers = await table.getByRole("columnheader").allTextContents();
-  const index = headers.findIndex((h) => h.trim() === header);
-  expect(index, `column ${header}`).toBeGreaterThan(0);
-  return table
-    .locator("tbody tr")
-    .filter({ has: page.getByRole("rowheader", { name: new RegExp(name) }) })
-    .getByRole("cell")
-    .nth(index - 1);
-}
-
 test("the Squad table leaves out a 0-minute Appearance but counts a DNF we quit (CLUBS-87)", async ({
   page,
   fakeEa,
@@ -75,10 +63,16 @@ test("the Squad table leaves out a 0-minute Appearance but counts a DNF we quit 
   await record(fakeEa, triggerPoll, alphaMatches());
 
   await page.goto("/squad");
-  await expect(await squadCell(page, ALPHA.name, "Played")).toHaveText("3");
+  await expect(
+    await memberCell(jobTable(page), ALPHA.name, "Played"),
+  ).toHaveText("3");
   // (8 + 8 + 3) / 3
-  await expect(await squadCell(page, ALPHA.name, "Rating")).toHaveText("6.3");
-  await expect(await squadCell(page, BRAVO.name, "Played")).toHaveText("4");
+  await expect(
+    await memberCell(jobTable(page), ALPHA.name, "Rating"),
+  ).toHaveText("6.3");
+  await expect(
+    await memberCell(jobTable(page), BRAVO.name, "Played"),
+  ).toHaveText("4");
 });
 
 test("the profile plots only counted Appearances", async ({

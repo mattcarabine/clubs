@@ -1,14 +1,13 @@
 /**
- * A Squad Member's profile (CLUBS-10). It leads with Influence (CLUBS-85):
+ * A Squad Member's profile (CLUBS-10). Influence (CLUBS-85) is
  * their share of what the team does, what they add and give away beside a
  * typical opponent, and what goes with winning, all from Match Events. Then
- * form charts, "How they play", the Position Group split and best Matches
- * over the filtered Appearances, plus EA's own season and career totals
- * (CLUBS-19) and build history, which the filter does not touch.
+ * form charts, "How they play" and best Matches over the filtered
+ * Appearances, plus EA's own season and career totals (CLUBS-19) and build
+ * history, which the filter does not touch.
  *
- * The FilterBar's Position Group selection (CLUBS-23) narrows the totals,
- * charts and best Matches; the Position Group split stays whole as the
- * overview and highlights the selection.
+ * It is split by Job (CLUBS-107): one overall line, the Jobs side by side,
+ * then everything else over one Job at a time, picked with `JobFilter`.
  */
 import { env } from "cloudflare:workers";
 import { data, Link, useSearchParams } from "react-router";
@@ -22,6 +21,7 @@ import {
   EmptyState,
   FilterBar,
   FormBadge,
+  JobFilter,
   LineChart,
   LondonTime,
   MilestoneList,
@@ -33,7 +33,7 @@ import {
   StatTile,
 } from "~/components";
 import { getDb } from "~/db/client";
-import { POSITION_GROUPS, type PositionGroup } from "~/lib/domain";
+import { inJobWords, JOB_WORDS, JOBS } from "~/lib/domain";
 import { formatLondonShortDate } from "~/lib/london-time";
 import {
   formatCount,
@@ -60,10 +60,10 @@ import { COACHING_WEEKS_SHOWN, CoachingNotes } from "./coaching-notes";
 import { EaTotals } from "./ea-totals";
 import { Giveaways, hasGiveaways } from "./giveaways";
 import { Influence } from "./influence";
+import { JobTable } from "./job-table";
 import { OutcomeSplitPanel } from "./outcome-split-panel";
 import { PlayStyle } from "./play-style";
 import { PlayerSummary } from "./player-summary";
-import { PositionGroupTable } from "./position-group-table";
 import { RecentChangesPanel } from "./recent-changes";
 
 export function meta({ loaderData, location }: Route.MetaArgs) {
@@ -74,9 +74,9 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
       path: location.pathname,
     });
   }
-  const { member, totals } = loaderData.profile;
+  const { member, overall } = loaderData.profile;
   return pageMeta({
-    ...playerPreview(member.name, totals),
+    ...playerPreview(member.name, overall),
     path: location.pathname,
     type: "article",
   });
@@ -97,15 +97,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const db = getDb(env.DB);
   const filter = await resolveStatsFilter(db, statsFilterFromRequest(request));
   const [profile, coachingNotes, written, milestones] = await Promise.all([
-    getPlayerProfile(db, params.playerId, filter, {
-      mainPositionOnly: filter.mainPositionOnly,
-      position: filter.position,
-    }),
+    getPlayerProfile(db, params.playerId, filter),
     writeupHistory(db, "coaching", params.playerId, COACHING_WEEKS_SHOWN),
     latestWriteups(
       db,
       "player-summary",
-      POSITION_GROUPS.map((g) => playerSummaryKey(params.playerId, g)),
+      JOBS.map((job) => playerSummaryKey(params.playerId, job)),
     ),
     listMilestones(db, env.EA_CLUB_NAME, {
       who: { playerId: params.playerId },
@@ -113,25 +110,19 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     }),
   ]);
   if (!profile) throw data("Not Found", { status: 404 });
-  // One per Position Group written about: the one the page counts first,
-  // then their Main Position.
-  const leads = (group: PositionGroup) =>
-    2 * Number(group === profile.countedPosition) +
-    Number(group === profile.mainPosition);
-  const summaries = [...POSITION_GROUPS]
-    .sort((a, b) => leads(b) - leads(a))
-    .flatMap((positionGroup) => {
-      const summary = written.get(
-        playerSummaryKey(params.playerId, positionGroup),
-      );
-      return summary ? [{ positionGroup, ...summary }] : [];
-    });
+  // The Job the page counts, or with no Appearance to count, any written about.
+  const { countedJob } = profile;
+  const summary =
+    (countedJob ? [countedJob] : JOBS).flatMap((job) => {
+      const piece = written.get(playerSummaryKey(params.playerId, job));
+      return piece ? [{ job, ...piece }] : [];
+    })[0] ?? null;
   return {
     clubName: env.EA_CLUB_NAME,
     filter,
     profile,
     coachingNotes,
-    summaries,
+    summary,
     milestones,
   };
 }
@@ -150,28 +141,21 @@ const CONTRIBUTION_SERIES = [
 ] as const;
 
 export default function PlayerProfile({ loaderData }: Route.ComponentProps) {
-  const { clubName, filter, profile, coachingNotes, summaries, milestones } =
+  const { clubName, filter, profile, coachingNotes, summary, milestones } =
     loaderData;
-  const { member, totals, form, build, career, season } = profile;
+  const { member, overall, totals, form, build, career, season } = profile;
   const labels = form.map((p) => formatLondonShortDate(p.playedAt));
   const latestBuild = build.at(-1) ?? null;
-  // The Position Group the stats below count; null for every position.
-  const counted = profile.countedPosition;
-  // The positions to pick from, where they play now first (the table's rows
-  // are most Appearances first, and `sort` is stable).
-  const playedPositions = profile.positionGroups
-    .flatMap((row) => row.positionGroup ?? [])
-    .sort(
-      (a, b) =>
-        Number(b === profile.mainPosition) - Number(a === profile.mainPosition),
-    );
-  // Who the yardstick is: opponents in the one position counted, or in each they played.
+  // The Job everything under the picker counts; null when none is known.
+  const counted = profile.countedJob;
+  const where = inJobWords(counted);
+  const coverage = `${formatCount(form.length, "match", "matches")}${where}`;
+  const jobs = profile.jobs.map(({ job }) => job);
+  // Who the yardstick is: opponents in the one Job counted.
   const against = counted
-    ? `typical opposing ${counted.toLowerCase()}`
-    : "typical opponent in the same positions";
+    ? `typical opposing ${JOB_WORDS[counted].player}`
+    : "typical opponent";
   const events = profile.events;
-  // One Position Group would only repeat the tiles above.
-  const showPositionGroups = profile.positionGroups.length > 1;
 
   return (
     <>
@@ -206,54 +190,75 @@ export default function PlayerProfile({ loaderData }: Route.ComponentProps) {
         }
         aside={
           <div className="flex flex-wrap items-center gap-3">
-            <BuildPlate
-              build={latestBuild}
-              // Where they play now, whichever position the page counts.
-              positionGroup={profile.mainPosition}
-            />
+            <BuildPlate build={latestBuild} />
             <CompareLink playerId={member.playerId} />
           </div>
         }
       />
 
-      <FilterBar
-        filter={filter}
-        // One position leaves nothing to pick.
-        playedPositions={showPositionGroups ? playedPositions : undefined}
-      />
-      {showPositionGroups && (
-        <PositionNote
-          counted={counted}
-          main={profile.mainPosition}
-          appearances={totals.appearances}
-        />
-      )}
+      <FilterBar filter={filter} />
 
-      <section aria-label="Tracked totals" className="mb-8">
+      {/* The one line that adds every Job together. */}
+      <section aria-label="Every match" className="mb-8">
         <StatGrid>
-          <StatTile
-            label="Average rating"
-            value={formatDecimal(totals.averageRating)}
-            trend={form
-              .slice(-10)
-              .flatMap((p) => (p.rating === null ? [] : [p.rating]))}
-            featured
-          />
-          <StatTile label="Appearances" value={totals.appearances} />
-          <StatTile label="Goals + assists" value={totals.goalContributions} />
-          <StatTile
-            label="Pass completion"
-            value={formatPercentage(totals.passPercentage)}
-          />
+          <StatTile label="Played" value={overall.appearances} featured />
+          <StatTile label="Goals" value={overall.goals} />
+          <StatTile label="Assists" value={overall.assists} />
+          <StatTile label="Man of the match" value={overall.manOfTheMatch} />
         </StatGrid>
       </section>
 
-      <PlayerSummary
-        // A fresh pick for each Squad Member.
-        key={member.playerId}
-        name={member.name}
-        summaries={summaries}
-      />
+      {/* With one Job, the sections below already say all of this. */}
+      {jobs.length > 1 && (
+        <section aria-label="Job by job" className="mb-8">
+          <SectionHeading
+            title="Job by job"
+            subtitle="Each figure is set against a typical opponent doing the same job. Most are per 90 minutes."
+          />
+          <JobTable jobs={profile.jobs} />
+        </section>
+      )}
+
+      {/* Not filtered, nor by Job: each week's notes cover that week's Competitive Matches. */}
+      <CoachingNotes notes={coachingNotes} />
+
+      {jobs.length > 1 && (
+        <div className="mt-10">
+          <SectionHeading
+            title={`More on ${member.name}`}
+            subtitle={`Everything from here on is their ${formatCount(totals.appearances, "match", "matches")}${where}.`}
+          />
+          <JobFilter jobs={jobs} value={counted} />
+        </div>
+      )}
+
+      {form.length > 0 && (
+        <section aria-label="Tracked totals" className="mb-8">
+          <StatGrid>
+            <StatTile
+              label="Average rating"
+              value={formatDecimal(totals.averageRating)}
+              trend={form
+                .slice(-10)
+                .flatMap((p) => (p.rating === null ? [] : [p.rating]))}
+              featured
+            />
+            <StatTile label="Appearances" value={totals.appearances} />
+            <StatTile
+              label="Goals + assists"
+              value={totals.goalContributions}
+            />
+            <StatTile
+              label="Pass completion"
+              value={formatPercentage(totals.passPercentage)}
+            />
+          </StatGrid>
+        </section>
+      )}
+
+      {summary && (
+        <PlayerSummary name={member.name} job={summary.job} summary={summary} />
+      )}
 
       {form.length > 0 && (
         <section aria-label="Influence" className="mb-8">
@@ -261,7 +266,7 @@ export default function PlayerProfile({ loaderData }: Route.ComponentProps) {
             title="Influence"
             subtitle={
               events
-                ? `How much of what we do comes from ${member.name}, good and bad, over ${formatCount(events.appearances, "match", "matches")}${counted ? ` as a ${counted.toLowerCase()}` : ""}`
+                ? `How much of what we do comes from ${member.name}, good and bad, over ${formatCount(events.appearances, "match", "matches")}${where}`
                 : undefined
             }
           />
@@ -276,9 +281,6 @@ export default function PlayerProfile({ loaderData }: Route.ComponentProps) {
         </section>
       )}
 
-      {/* Not filtered: each week's notes cover that week's Competitive Matches. */}
-      <CoachingNotes notes={coachingNotes} />
-
       {form.length === 0 ? (
         <div className="mb-8">
           <EmptyState
@@ -291,7 +293,7 @@ export default function PlayerProfile({ loaderData }: Route.ComponentProps) {
           <section aria-label="Recent changes" className="mb-8">
             <SectionHeading
               title="Recent changes"
-              subtitle={`The last ${RECENT_WINDOW} Appearances against the ones before${counted ? `, as ${counted}` : ""}`}
+              subtitle={`The last ${RECENT_WINDOW} Appearances against the ones before${where && `,${where}`}`}
             />
             <RecentChangesPanel
               name={member.name}
@@ -337,7 +339,7 @@ export default function PlayerProfile({ loaderData }: Route.ComponentProps) {
             <div className="min-w-0 lg:col-span-2">
               <ChartFrame
                 title="Match rating"
-                subtitle={`${chartCoverage(form.length, counted)}, with the rolling 5-Match average`}
+                subtitle={`${coverage}, with the rolling 5-Match average`}
                 legend={<ChartLegend entries={RATING_SERIES} />}
               >
                 <LineChart
@@ -408,7 +410,7 @@ export default function PlayerProfile({ loaderData }: Route.ComponentProps) {
           <section aria-label="Wins vs draws and defeats" className="mb-8">
             <SectionHeading
               title="Wins vs draws and defeats"
-              subtitle={`${chartCoverage(form.length, counted)}, per 90 minutes`}
+              subtitle={`${coverage}, per 90 minutes`}
             />
             <OutcomeSplitPanel
               split={profile.outcomeSplit}
@@ -450,31 +452,17 @@ export default function PlayerProfile({ loaderData }: Route.ComponentProps) {
         <EaTotals
           career={career}
           season={season}
-          trackedAppearances={totals.appearances}
+          trackedAppearances={overall.appearances}
         />
       </section>
 
-      <div
-        className={`grid gap-6 ${showPositionGroups ? "lg:grid-cols-2" : ""}`}
-      >
-        {showPositionGroups && (
-          <section aria-label="By Position Group" className="min-w-0">
-            <SectionHeading title="By Position Group" />
-            <PositionGroupTable
-              rows={profile.positionGroups}
-              main={profile.mainPosition}
-              counted={counted}
-            />
-          </section>
-        )}
-        <section aria-label="Build progression" className="min-w-0">
-          <SectionHeading
-            title="Build progression"
-            subtitle="Overall and position from EA"
-          />
-          <BuildProgression history={build} />
-        </section>
-      </div>
+      <section aria-label="Build progression" className="min-w-0">
+        <SectionHeading
+          title="Build progression"
+          subtitle="Overall and position from EA"
+        />
+        <BuildProgression history={build} />
+      </section>
     </>
   );
 }
@@ -490,41 +478,4 @@ function CompareLink({ playerId }: { playerId: string }) {
       Compare to…
     </Link>
   );
-}
-
-/**
- * Which Matches a profile is showing, for a Squad Member who has played
- * more than one position (CLUBS-104): their Main Position's by default, so
- * it says that is where they play now.
- */
-function PositionNote({
-  counted,
-  main,
-  appearances,
-}: {
-  counted: PositionGroup | null;
-  main: PositionGroup | null;
-  appearances: number;
-}) {
-  if (counted === null || main === null) return null;
-  const matches = formatCount(appearances, "match", "matches");
-  return (
-    <p
-      data-testid="position-note"
-      className="-mt-3 mb-6 text-ink-muted text-sm"
-    >
-      {counted === main
-        ? `Their ${matches} as a ${counted.toLowerCase()}, where they play now.`
-        : `Their ${matches} as a ${counted.toLowerCase()}. They play as a ${main.toLowerCase()} now.`}
-    </p>
-  );
-}
-
-/** The Matches the charts cover: "12 Matches", or "2 Matches as Forward" when one position counts. */
-function chartCoverage(
-  matchCount: number,
-  counted: PositionGroup | null,
-): string {
-  const matches = formatCount(matchCount, "Match", "Matches");
-  return counted ? `${matches} as ${counted}` : matches;
 }

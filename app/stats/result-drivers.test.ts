@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Outcome } from "~/lib/domain";
+import type { Job, Outcome } from "~/lib/domain";
 
 import type { ClubMatchTotals, SplitMatch } from "./outcome-split";
 import { resultDrivers } from "./result-drivers";
@@ -53,10 +53,12 @@ function appearance(
   playerId: string,
   outcome: Outcome,
   shots: number,
+  job: Job | null = "forward",
 ): SquadAppearance {
   return {
     playerId,
     name: `Player ${playerId}`,
+    job,
     outcome,
     goals: 0,
     shots,
@@ -140,9 +142,30 @@ describe("resultDrivers", () => {
     expect(shots?.player).toMatchObject({
       playerId: "2",
       name: "Player 2",
+      job: "forward",
       wins: "9.0",
       dropped: "3.0",
     });
+  });
+
+  it("never names someone for changing Job (CLUBS-107)", () => {
+    const matches = [
+      ...around(12).map((shots) => match("W", { shots })),
+      ...around(6).map((shots) => match("L", { shots })),
+    ];
+    // 9 shots up front in Wins and 3 in defence in defeats is where they
+    // played, not how. With no Job at all there is nothing to go by.
+    const moved = [
+      ...around(9).map((shots) => appearance("1", "W", shots)),
+      ...around(3).map((shots) => appearance("1", "L", shots, "defence")),
+      ...around(9).map((shots) => appearance("2", "W", shots, null)),
+      ...around(3).map((shots) => appearance("2", "L", shots, null)),
+    ];
+    const shots = resultDrivers(matches, moved).win.find(
+      (d) => d.id === "ours-shots",
+    );
+    expect(shots).toBeDefined();
+    expect(shots?.player).toBeNull();
   });
 
   it("finds nothing with fewer than 3 Matches a side", () => {
