@@ -102,7 +102,8 @@ test("a Session links to its page and a Match row to its Match page", async ({
   await page.goto("/");
 
   const older = matchList(page).last();
-  await older.getByRole("link", { name: "More about this session" }).click();
+  // "Read" once its recap is written, "More" before.
+  await older.getByRole("link", { name: / about this session$/ }).click();
   await expect(page).toHaveURL(new RegExp(`/sessions/${SESSIONS.older[0]}$`));
   await expect(
     page.getByRole("heading", { level: 1, name: "Session" }),
