@@ -8,7 +8,7 @@
  */
 import type { Job } from "~/lib/domain";
 
-import { ballLost, ballWon, eventCounts } from "./event-stats";
+import { ballLost, ballWon, eventCounts, wonBack } from "./event-stats";
 import { effectSize, type WeightedValue, weightedMean } from "./formulas";
 import {
   type ClubMatchTotals,
@@ -50,6 +50,19 @@ export const DRIVER_STATS: Record<string, "higher" | "lower"> = {
   "ball-lost": "lower",
   fouls: "lower",
 };
+
+/**
+ * Never a reason (ADR 0013), though each still counts when one Session is
+ * ranked among the others. How much we shoot is part of the result; pass
+ * completion is the same in Wins and Dropped Points; and through balls
+ * include assists. Conversion does count: finishing is a skill of its own.
+ */
+const NOT_REASONS: ReadonlySet<string> = new Set([
+  "shots",
+  "shots-on-target",
+  "pass",
+  "through-balls",
+]);
 
 /** The Squad Member whose own figure in one Job moves most the way the team's does. */
 export interface DriverPlayer {
@@ -158,6 +171,8 @@ function appearanceTotals(a: SquadAppearance): ClubMatchTotals {
       interceptions: counts.interceptions,
       ballWon: ballWon(counts),
       ballLost: ballLost(counts),
+      wonBack: wonBack(counts),
+      defendersBeaten: counts.defendersBeaten,
       fouls: counts.foulsConceded,
     },
   };
@@ -226,7 +241,7 @@ export function resultDrivers(
   }[] = [];
   for (const metric of [...PERFORMANCE_METRICS, ...DETAIL_METRICS]) {
     const better = DRIVER_STATS[metric.id];
-    if (!better) continue;
+    if (!better || NOT_REASONS.has(metric.id)) continue;
     for (const club of CLUBS) {
       const samples = emptySamples();
       for (const m of matches) {

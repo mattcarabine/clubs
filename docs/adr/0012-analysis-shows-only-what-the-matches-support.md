@@ -13,7 +13,7 @@ Decisions (CLUBS-110):
 - **What shows nothing is gone**, not moved lower: when we play, after a result, top findings, the results charts, Wins against expected, the second and third views of the same Opponent split, with and without, and Squad Members playing. "Compare to" drops its time and day charts for the same reason.
 - **One view for each question.** One chart for humans and one for strength. The full table of stats folds away under "Why we win, why we lose".
 - **Nobody is judged on a small sample.** Under 10 Appearances in a Job there is no row in the Squad Members table, which says who was left out, and nobody is named as showing a stat most without 10 Appearances in that Job on each side, Wins and Dropped Points.
-- **The write-ups' input is unchanged.** `outcomeSplit` still works out its findings and `afterResult` for the State of the club, though the page shows neither.
+- **The write-ups' input is unchanged.** `outcomeSplit` still works out its findings and `afterResult` for the State of the club, though the page shows neither. (ADR 0013 changes this: the State of the club now gets the reasons Analysis shows.)
 
 Considered and rejected: keeping the weak sections lower down or folded away (they still say something the data doesn't), and a "who plays where" section for line-ups (nothing in it can be told from luck yet).
 

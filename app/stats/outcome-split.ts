@@ -98,6 +98,9 @@ export interface ClubMatchDetail {
   interceptions: number;
   ballWon: number;
   ballLost: number;
+  /** Interceptions, and balls won in the middle and final thirds. */
+  wonBack: number;
+  defendersBeaten: number;
   fouls: number;
 }
 

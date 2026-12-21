@@ -10,6 +10,7 @@ import type { Job, Outcome } from "~/lib/domain";
 
 import { weQuit } from "./counted";
 import { inJob, jobCounts, type WithJob } from "./jobs";
+import type { LeadReason } from "./lead-reasons";
 import { getMatchDetails, listKickoffs, type MatchDetail } from "./matches";
 import {
   type Deviation,
@@ -19,6 +20,7 @@ import {
   type OutcomeSplit,
 } from "./outcome-split";
 import { getAnalysisAsOf } from "./outcome-split-query";
+import type { ResultDrivers } from "./result-drivers";
 import { type SessionStandouts, sessionStandouts } from "./session-standouts";
 import { groupSessions, type SessionGroup } from "./sessions";
 import {
@@ -86,6 +88,10 @@ export interface ClubBrief {
   /** Every Competitive Match up to the Session's end. */
   record: RecordSummary;
   split: OutcomeSplit;
+  /** What comes before the shots, with our record either way (CLUBS-112). */
+  leadReasons: LeadReason[];
+  /** The stats that differ most between Wins and Dropped Points, and who shows them most. */
+  drivers: ResultDrivers;
   /** The last `FORM_BEFORE_MATCHES` results, this Session's included, oldest first. */
   recentForm: Outcome[];
   /** Current Squad Members' totals over every Match up to the Session's end. */
@@ -188,6 +194,8 @@ export async function getSessionBrief(
     club: {
       record: summariseRecord(analysis.matches),
       split: analysis.split,
+      leadReasons: analysis.leadReasons,
+      drivers: analysis.drivers,
       recentForm: analysis.matches
         .slice(-FORM_BEFORE_MATCHES)
         .map((m) => m.outcome),

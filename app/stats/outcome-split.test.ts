@@ -127,6 +127,8 @@ describe("outcomeSplit", () => {
       interceptions,
       ballWon: 0,
       ballLost,
+      wonBack: 0,
+      defendersBeaten: 0,
       fouls: 0,
     });
     const split = outcomeSplit(

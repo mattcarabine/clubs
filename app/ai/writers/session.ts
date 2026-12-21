@@ -11,17 +11,24 @@ import { formatDecimal, formatPercentage } from "~/lib/number-format";
 import {
   type BriefMatch,
   type ClubBrief,
+  FEW_WON_BACK,
+  type GroupedResults,
   getSessionBrief,
   groupSessions,
   isSessionOver,
+  type LeadReason,
   listKickoffs,
+  MANY_WON_BACK,
   type PlayerBaseline,
   type PlayerTotals,
   RECENT_BASELINE_DAYS,
+  type ReasonRecord,
   type RecordSummary,
+  type ResultDriver,
   type SessionBrief,
   type SessionStandout,
   type SessionStandouts,
+  SMALL_SAMPLE_MATCHES,
   sessionLeadMatch,
 } from "~/stats";
 import { revised } from "../config";
@@ -132,7 +139,11 @@ const INSTRUCTIONS = `Write about the Session in the data, which has just finish
   - "matchId" and "splash" are the pick, and "caption" is about the same Match: one line of at most ${ASKED_CAPTION_LENGTH} characters under its score, saying plainly what happened and naming the Opponent, without repeating a word of the splash. Any score in it is winner first; when the Match was quit, say who quit rather than who won.`;
 
 const CLUB_INSTRUCTIONS = `
-- "stateOfTheClub": the State of the club after this Session, two to four short paragraphs: form, what separates our wins from our draws and defeats (the findings), how we respond to results, and who is carrying the squad ("squad" adds up everything each of them did, "squadByJob" sets them beside others in the same job).`;
+- "stateOfTheClub": the State of the club after this Session, two to four short paragraphs: form, why we win and why we lose, and who is carrying the squad ("squad" adds up everything each of them did, "squadByJob" sets them beside others in the same job).
+- For why we win and lose, use "whyWeWinAndLose". Lead with "beforeAnyoneShoots" when it has anything, what we do before there is any shot, as games won out of games played when it went well and when it went badly. Then bring in what explains it best: the other findings, the player who shows one most, or who we were up against ("byOpponentHumans", "byOpponentStrength").
+- In the State of the club, shots, shots on target, goals, saves, pass completion and ratings are never a reason we win or lose: they are the result again, or make no difference. Conversion (how many shots go in) is worth saying when it is in the findings, as finishing, but after what we do before the shot. "We shoot less when we lose" tells the squad nothing. Say what stops us getting there.
+- These are patterns, not proof: say what goes with winning, never that one thing guarantees it. Leave out anything marked "smallSample" unless there is nothing else, and then say it is early days.
+- The recent State of the club pieces may explain results by shots. Don't follow them, and don't give the same reason in the same words: pick what this Session bears out or goes against.`;
 
 /** The task for one Session, from its brief. Exported for unit tests. */
 export function sessionTask(
@@ -429,26 +440,79 @@ function standoutsInput({ well, badly, sessions }: SessionStandouts) {
   };
 }
 
+/** The Lead Reasons in the pundit's words, for `whyWeWinAndLoseInput`. */
+const LEAD_REASON_WORDS: Record<
+  LeadReason["id"],
+  { what: string; good: string; bad: string }
+> = {
+  "one-on-ones": {
+    what: "One-on-ones: how often the player on the ball beats a defender instead of losing it",
+    good: "games in which we were better at it than the opponents",
+    bad: "games in which we were worse at it than the opponents",
+  },
+  "won-back": {
+    what: "Winning the ball back: interceptions, plus balls won in midfield and the final third, per 90 minutes",
+    good: `games with ${MANY_WON_BACK} or more`,
+    bad: `games with under ${FEW_WON_BACK}`,
+  },
+};
+
+/**
+ * What separates our Wins from our Dropped Points, as Analysis shows it: what
+ * happens before anyone shoots, then who we are up against. No shooting,
+ * which only says the result again (ADR 0013).
+ */
+function whyWeWinAndLoseInput({ leadReasons, drivers, split }: ClubBrief) {
+  const record = (
+    games: string,
+    { played, wins, winPercentage }: ReasonRecord,
+  ) => ({
+    games,
+    played,
+    won: wins,
+    winPercentage: formatPercentage(winPercentage),
+  });
+  const groups = (results: GroupedResults) =>
+    results.groups.map((group) => ({
+      ...record(group.label, group),
+      smallSample: group.played < SMALL_SAMPLE_MATCHES,
+    }));
+  const reasons = (list: readonly ResultDriver[]) =>
+    list.map(({ text, wins, dropped, smallSample, player }) => ({
+      finding: text,
+      inWins: wins,
+      inDrawsAndDefeats: dropped,
+      smallSample,
+      ...(player && {
+        whoShowsItMost: {
+          name: promptName(player.name),
+          job: jobLabel(player.job),
+          inWins: player.wins,
+          inDrawsAndDefeats: player.dropped,
+        },
+      }),
+    }));
+  return {
+    beforeAnyoneShoots: leadReasons.map(({ id, good, bad, smallSample }) => ({
+      what: LEAD_REASON_WORDS[id].what,
+      wentWell: record(LEAD_REASON_WORDS[id].good, good),
+      wentBadly: record(LEAD_REASON_WORDS[id].bad, bad),
+      smallSample,
+    })),
+    moreOfInWins: reasons(drivers.win),
+    moreOfInDrawsAndDefeats: reasons(drivers.lose),
+    byOpponentHumans: groups(split.byHumans),
+    byOpponentStrength: groups(split.byStrength),
+  };
+}
+
 function clubInput(club: ClubBrief) {
   return {
     allTimeRecord: recordInput(club.record),
     last10Results: club.recentForm.join(""),
-    outcomeSplitFindings: club.split.ready
-      ? club.split.findings.map((f) => ({
-          finding: proseLabels(f.text),
-          matches: proseLabels(f.counts),
-          smallSample: f.smallSample,
-        }))
+    whyWeWinAndLose: club.split.ready
+      ? whyWeWinAndLoseInput(club)
       : "Not enough wins and draws or defeats yet to compare",
-    afterAResult: club.split.afterResult
-      .filter((split) => split.comparable)
-      .map((split) => ({
-        scope: split.label,
-        winPercentageAfterAWin: formatPercentage(split.afterWin.winPercentage),
-        winPercentageAfterADrawOrDefeat: formatPercentage(
-          split.afterDropped.winPercentage,
-        ),
-      })),
     squad: club.squad.overall.map((row) => ({
       name: promptName(row.name),
       ...overallInput(row),

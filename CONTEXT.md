@@ -15,7 +15,7 @@ Any club Our Club has played a Match against.
 _Avoid_: Rival, enemy, other team
 
 **Opponent humans**:
-How many human players the Opponent fielded in a Match: its Appearances with minutes, since EA lists only humans and leaves AI fill-ins out. The Analysis page groups Matches by the exact count. The State of the club's findings also weigh them in bands (1–3, 4–6, 7–9, 10–11) and against our own Squad Members playing (much fewer, slightly fewer, same, slightly more, much more, where much is 3 or more apart).
+How many human players the Opponent fielded in a Match: its Appearances with minutes, since EA lists only humans and leaves AI fill-ins out. The Analysis page groups Matches by the exact count. The State of the club is given the same groups (CLUBS-112).
 _Avoid_: Real players, opponent size, lobby size
 
 **Skill Rating**:
@@ -88,6 +88,10 @@ _Avoid_: Impact score, importance rating
 One count from a Squad Member's Match Events, with our Win % in the Matches they did more of it against the Matches they did less ("3 or more interceptions"). A pattern, not proof.
 _Avoid_: Driver, predictor, key factor
 
+**Lead Reason**:
+One of the two things a club does before any shot that go with our results, shown as our Win % when it went well and when it went badly (CLUBS-112): **one-on-ones** (how often the player on the ball beats a defender rather than losing it, against the Opponent's share) and **winning the ball back** (interceptions, plus balls won in the middle and final thirds). A pattern, not proof. EA counts no failed dribbles, so a ball lost stands in for a one-on-one lost.
+_Avoid_: Cause, driver, key factor, duel
+
 **Choice Mix**:
 EA's verdict on each pass and shot a player makes, as shares of all their verdicts: best option taken, good option taken, no good option, should have passed elsewhere (CLUBS-100). It says how well they choose, however much of the ball they see, and never how cleanly they pass: a shot on target earns "best option" far more often than a pass does, a pass that goes astray is almost never good or best, and forwards get fewer good or best options than midfielders. Under 20 verdicts there is no mix, and under 300 it is a small sample. On the page it is "choices on the ball".
 _Avoid_: Passing quality, pass rating, decision score
@@ -103,7 +107,7 @@ What a player did in one Match: up front, attacking midfield, defensive midfield
 _Avoid_: Main position, position, role, archetype, GK/DEF/MID/FWD
 
 **Rage Quit**:
-A Match ended early because one side quit; EA awards the result to the side that stayed. Shown as "We rage quit" (EA records it as our loss) or "They rage quit" (the Opponent did, and it is our Win), and counted as "rage quits". Its result always counts, and since CLUBS-87 so do our Appearances in a Match we quit. There is no filter for rage quits and nothing skips them: scoreline records, runs and feats count one like any other Match (CLUBS-91). The one exception is a profile's "What goes with winning", which leaves rage quits out because a Match cut short has fewer of everything, and says so. A club's totals in a Match it quit count too (CLUBS-93), though the tackles and saves of whoever left cannot be restored. When the side that stayed led by fewer than three, EA records the Match as 3-0. The site uses the real score everywhere (Matt, 15 Nov), read from the players' `SCORE`, and keeps EA's beside it (`matches.awardedGoalsFor` / `awardedGoalsAgainst`) for the Match page's note. The result is still EA's, so a Rage Quit can be a Win at 0-0. Code keeps EA's name, `dnf`.
+A Match ended early because one side quit; EA awards the result to the side that stayed. Shown as "We rage quit" (EA records it as our loss) or "They rage quit" (the Opponent did, and it is our Win), and counted as "rage quits". Its result always counts, and since CLUBS-87 so do our Appearances in a Match we quit. There is no filter for rage quits and nothing skips them: scoreline records, runs and feats count one like any other Match (CLUBS-91). There are two exceptions: a profile's "What goes with winning" leaves rage quits out, because a Match cut short has fewer of everything, and says so; and the Lead Reasons leave out one that ended within 20 minutes, which says too little about how either club played. A club's totals in a Match it quit count too (CLUBS-93), though the tackles and saves of whoever left cannot be restored. When the side that stayed led by fewer than three, EA records the Match as 3-0. The site uses the real score everywhere (Matt, 15 Nov), read from the players' `SCORE`, and keeps EA's beside it (`matches.awardedGoalsFor` / `awardedGoalsAgainst`) for the Match page's note. The result is still EA's, so a Rage Quit can be a Win at 0-0. Code keeps EA's name, `dnf`.
 _Avoid_: DNF, did not finish, forfeit, abandoned
 
 **Dropped Points**:

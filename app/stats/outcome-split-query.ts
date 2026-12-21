@@ -15,6 +15,7 @@ import { type ChoiceBreakdown, choiceBreakdown } from "./choices";
 import { isCountedAppearance, weQuit } from "./counted";
 import { eventCount, totalOf } from "./event-sql";
 import { DEFAULT_STATS_FILTER, type StatsFilter } from "./filter";
+import { type LeadReason, leadReasons } from "./lead-reasons";
 import { listKickoffs, listMatches, type MatchSummary } from "./matches";
 import {
   type ClubMatchTotals,
@@ -41,12 +42,14 @@ import {
 } from "./squad";
 import { type LineupRecord, lineupRecords } from "./trends";
 
-/** The findings and what follows a result stay behind: only write-ups read those. */
+/** What Analysis shows of the Outcome Split, and what is worked out beside it. */
 export interface OutcomeSplitPage
   extends Pick<
     OutcomeSplit,
     "record" | "ready" | "performance" | "byStrength" | "byHumans"
   > {
+  /** What comes before the shots (CLUBS-112), each with our record either way. */
+  leadReasons: LeadReason[];
   /** Why we win and why we lose (CLUBS-95); empty until the split is `ready`. */
   drivers: ResultDrivers;
   /**
@@ -65,20 +68,17 @@ export async function getOutcomeSplit(
   db: Db,
   filter: StatsFilter,
 ): Promise<OutcomeSplitPage> {
-  const [{ squad, split, splitMatches, withEvents }, choices] =
-    await Promise.all([
-      splitData(db, filter, {}, true),
-      clubChoiceCounts(db, filter),
-    ]);
+  const [{ squad, split, reasons }, choices] = await Promise.all([
+    splitData(db, filter),
+    clubChoiceCounts(db, filter),
+  ]);
   return {
     record: split.record,
     ready: split.ready,
     performance: split.performance,
     byStrength: split.byStrength,
     byHumans: split.byHumans,
-    drivers: split.ready
-      ? resultDrivers(splitMatches, withEvents)
-      : { win: [], lose: [] },
+    ...reasons,
     choices: choiceBreakdown(choices.players, choices.opponents),
     players: playerSplits(squad),
     lineups: lineupRecords(squad),
@@ -97,6 +97,10 @@ export interface AnalysisAsOf {
   /** Our Club's counted Appearances in them (`isCountedAppearance`), oldest first. */
   squad: SquadAppearance[];
   split: OutcomeSplit;
+  /** What comes before the shots, as on Analysis (CLUBS-112). */
+  leadReasons: LeadReason[];
+  /** Why we win and why we lose, as on Analysis. */
+  drivers: ResultDrivers;
   /** A Match's totals, both clubs, as the Outcome Split reads them. */
   performance(matchId: string): MatchPerformance;
 }
@@ -106,7 +110,7 @@ export async function getAnalysisAsOf(
   db: Db,
   end: Date,
 ): Promise<AnalysisAsOf> {
-  const { summaries, totals, squad, split } = await splitData(
+  const { summaries, totals, squad, split, reasons } = await splitData(
     db,
     DEFAULT_STATS_FILTER,
     { playedBetween: { start: new Date(0), end } },
@@ -115,6 +119,7 @@ export async function getAnalysisAsOf(
     matches: summaries,
     squad,
     split,
+    ...reasons,
     performance: (matchId) => performanceOf(totals.get(matchId)),
   };
 }
@@ -124,13 +129,11 @@ async function splitData(
   db: Db,
   filter: StatsFilter,
   scope: ScopeOptions = {},
-  /** Read Match Events too, for the result drivers. */
-  events = false,
 ) {
   const [summaries, totals, played, kickoffs] = await Promise.all([
     listMatches(db, filter, { ...scope, order: "oldest" }),
     clubMatchTotals(db, matchScope(filter, scope)),
-    squadAppearances(db, filter, { ...scope, withEvents: events }),
+    squadAppearances(db, filter, { ...scope, withEvents: true }),
     listKickoffs(db),
   ]);
   const withEvents = played.filter(isCountedAppearance);
@@ -158,13 +161,18 @@ async function splitData(
       ratingGap: ratingGap(m.skillRatings),
     };
   });
+  const split = outcomeSplit(splitMatches, squad);
   return {
     summaries,
     totals,
     squad,
-    splitMatches,
-    withEvents,
-    split: outcomeSplit(splitMatches, squad),
+    split,
+    reasons: {
+      leadReasons: leadReasons(splitMatches),
+      drivers: split.ready
+        ? resultDrivers(splitMatches, withEvents)
+        : { win: [], lose: [] },
+    },
   };
 }
 
@@ -311,6 +319,14 @@ async function clubMatchTotals(
           "possessionLostAttackingThird",
         ),
       ),
+      wonBack: totalOf(
+        eventCount(
+          "interceptions",
+          "possessionWonMiddleThird",
+          "possessionWonAttackingThird",
+        ),
+      ),
+      defendersBeaten: totalOf(eventCount("defendersBeaten")),
       fouls: totalOf(eventCount("foulsConceded")),
       dnf: matches.dnf,
       result: matches.result,
@@ -337,6 +353,8 @@ async function clubMatchTotals(
       interceptions,
       ballWon,
       ballLost,
+      wonBack,
+      defendersBeaten,
       fouls,
       ...named
     } = row;
@@ -352,6 +370,8 @@ async function clubMatchTotals(
               interceptions,
               ballWon,
               ballLost,
+              wonBack,
+              defendersBeaten,
               fouls,
             }
           : null,

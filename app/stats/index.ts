@@ -23,6 +23,7 @@ export * from "./event-stats";
 export * from "./filter";
 export * from "./formulas";
 export * from "./jobs";
+export * from "./lead-reasons";
 export * from "./matches";
 export * from "./milestones";
 export * from "./milestones-query";
