@@ -75,8 +75,8 @@ describe("recentChanges", () => {
       id: "pass",
       label: "Pass %",
       direction: "up",
-      text: "Kabeeble's pass % is up 20 points over the last 10 Appearances (90% vs 70%)",
-      counts: "10 recent Appearances, 10 before",
+      text: "Kabeeble's pass % is up 20 points over the last 10 matches (90% vs 70%)",
+      counts: "10 recent matches, 10 before",
       smallSample: false,
     });
   });
@@ -89,7 +89,7 @@ describe("recentChanges", () => {
     ];
     const [shots] = recentChanges(apps, "Star").dropping;
     expect(shots.text).toBe(
-      "Star's shots per 90 are down 2.00 over the last 10 Appearances (2.00 vs 4.00)",
+      "Star's shots per 90 are down 2.00 over the last 10 matches (2.00 vs 4.00)",
     );
     expect(shots.smallSample).toBe(true);
   });
@@ -101,7 +101,7 @@ describe("recentChanges", () => {
     ];
     const [win] = recentChanges(apps, "Star").improving;
     expect(win.text).toBe(
-      "Star's Win % when playing is up 60 points over the last 10 Appearances (80% vs 20%)",
+      "Star's Win % when playing is up 60 points over the last 10 matches (80% vs 20%)",
     );
   });
 

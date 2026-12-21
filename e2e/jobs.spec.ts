@@ -21,6 +21,11 @@ import {
   THEIR_MIDFIELDER,
   verdicts,
 } from "./support/match-events.ts";
+import {
+  jobTiles as jobChips,
+  profilePath,
+  totalsLine,
+} from "./support/profile.ts";
 import { record } from "./support/record.ts";
 import { memberCell } from "./support/squad-tables.ts";
 import { expect, test } from "./support/test.ts";
@@ -79,14 +84,14 @@ test.beforeEach(async ({ fakeEa, triggerPoll }) => {
   await record(fakeEa, triggerPoll, matches());
 });
 
-function jobChips(page: Page) {
-  return page.getByRole("group", { name: "Job", exact: true });
-}
-
-/** Clicks a job chip, retrying a click that lands before hydration. */
-async function pick(page: Page, name: string, expected: string | null) {
+/** Clicks a job, retrying a click that lands before hydration. */
+async function pick(
+  page: Page,
+  name: RegExp | string,
+  expected: string | null,
+) {
   await expect(async () => {
-    await jobChips(page).getByRole("button", { name, exact: true }).click();
+    await jobChips(page).getByRole("button", { name }).click();
     await expect
       .poll(() => new URL(page.url()).searchParams.get("job"), {
         timeout: 1000,
@@ -95,7 +100,7 @@ async function pick(page: Page, name: string, expected: string | null) {
   }).toPass();
 }
 
-async function expectPicked(page: Page, name: string) {
+async function expectPicked(page: Page, name: RegExp | string) {
   await expect(jobChips(page).locator("[aria-pressed=true]")).toHaveText(name);
 }
 
@@ -113,11 +118,12 @@ function cell(
   return memberCell(table(page, tableName), name, header);
 }
 
-function tile(page: Page, region: string, label: string) {
+/** How many matches the profile's Matches tab counts. */
+function played(page: Page) {
   return page
-    .getByRole("region", { name: region, exact: true })
+    .getByRole("region", { name: "Tracked totals", exact: true })
     .locator("div")
-    .filter({ has: page.getByText(label, { exact: true }) })
+    .filter({ has: page.getByText("Played", { exact: true }) })
     .locator("dd")
     .first();
 }
@@ -187,10 +193,9 @@ test("the stats to show apply to every job's table", async ({ page }) => {
 test("a profile sets their jobs side by side under one overall line", async ({
   page,
 }) => {
-  await page.goto(`/players/${MOVER.id}`);
-
-  await expect(tile(page, "Every match", "Played")).toHaveText("18");
-  await expect(tile(page, "Every match", "Goals")).toHaveText("24");
+  await page.goto(profilePath(MOVER.id));
+  await expect(totalsLine(page)).toHaveText(/^18 matches, 24 goals, /);
+  await page.getByText("See their jobs side by side").click();
 
   const jobs = "Job by job";
   await expect(table(page, jobs).getByRole("columnheader")).toHaveText([
@@ -208,54 +213,62 @@ test("a profile sets their jobs side by side under one overall line", async ({
   ).toHaveText("50%");
 });
 
-test("the rest of a profile is one job at a time, kept in the address", async ({
+test("one switch sets the job for the whole profile, kept in the address", async ({
   page,
 }) => {
-  await page.goto(`/players/${MOVER.id}`);
+  await page.goto(profilePath(MOVER.id, "matches"));
 
-  // What they have done most leads.
+  // What they have done most leads, each with how often and how well.
+  const upFront = /^Up front\s*12 matches, won 100%$/;
+  const defensive = /^Defensive midfield\s*6 matches, won 50%\s*Small sample$/;
   await expect(jobChips(page).getByRole("button")).toHaveText([
-    "Up front",
-    "Defensive midfield",
+    upFront,
+    defensive,
   ]);
-  await expectPicked(page, "Up front");
-  await expect(tile(page, "Tracked totals", "Appearances")).toHaveText("12");
+  await expectPicked(page, upFront);
+  await expect(played(page)).toHaveText("12");
 
-  await pick(page, "Defensive midfield", "defensive-midfield");
-  await expectPicked(page, "Defensive midfield");
-  await expect(tile(page, "Tracked totals", "Appearances")).toHaveText("6");
-  await expect(
-    page.getByText(
-      "Everything from here on is their 6 matches in defensive midfield.",
-    ),
-  ).toBeVisible();
+  await pick(page, /^Defensive midfield/, "defensive-midfield");
+  await expectPicked(page, defensive);
+  await expect(played(page)).toHaveText("6");
+  // The totals never move.
+  await expect(totalsLine(page)).toHaveText(/^18 matches, 24 goals, /);
+
+  // The other tabs count the same job.
+  const tabs = page.getByRole("navigation", {
+    name: `${MOVER.name}'s profile`,
+  });
+  await tabs.getByRole("link", { name: "Passing" }).click();
+  await expect(page).toHaveURL(
+    ({ searchParams }) =>
+      searchParams.get("tab") === "passing" &&
+      searchParams.get("job") === "defensive-midfield",
+  );
   await expect(
     page.getByRole("region", { name: "Choices on the ball" }),
-  ).toContainText(/typical opposing defensive midfielder/i);
-  // The overall line never moves.
-  await expect(tile(page, "Every match", "Played")).toHaveText("18");
+  ).toContainText(/typical defensive midfielder/i);
   // Compare picks its own job: the two may not share this one.
-  await expect(page.getByRole("link", { name: "Compare to…" })).toHaveAttribute(
-    "href",
-    `/compare?players=${MOVER.id}`,
-  );
+  await expect(
+    page.getByRole("link", { name: "Compare with someone" }),
+  ).toHaveAttribute("href", `/compare?players=${MOVER.id}`);
 
-  // Back to the default: a clean address.
-  await pick(page, "Up front", null);
-  await expect(tile(page, "Tracked totals", "Appearances")).toHaveText("12");
+  // Back to the default: no job in the address.
+  await tabs.getByRole("link", { name: "Matches" }).click();
+  await pick(page, /^Up front/, null);
+  await expect(played(page)).toHaveText("12");
 
   // A shared link to a job they never did shows the one they did most.
-  await page.goto(`/players/${MOVER.id}?job=goalkeeper`);
-  await expectPicked(page, "Up front");
+  await page.goto(profilePath(MOVER.id, "overview", "job=goalkeeper"));
+  await expectPicked(page, upFront);
 });
 
 test("someone with one job has nothing to pick and no side-by-side table", async ({
   page,
 }) => {
-  await page.goto(`/players/${KEEPER.id}`);
-  await expect(tile(page, "Tracked totals", "Appearances")).toHaveText("18");
+  await page.goto(profilePath(KEEPER.id));
+  await expect(totalsLine(page)).toHaveText(/^18 matches, /);
   await expect(jobChips(page)).toHaveCount(0);
-  await expect(table(page, "Job by job")).toHaveCount(0);
+  await expect(page.getByText("See their jobs side by side")).toHaveCount(0);
 });
 
 test("Compare sets two squad members side by side in a job both have done", async ({
@@ -319,7 +332,7 @@ test("old position links still open, on the default job", async ({ page }) => {
       await cell(page, "Squad members", /Moved Mover/, "Played"),
     ).toHaveText("18");
     await page.goto(`/players/${MOVER.id}?${query}`);
-    await expectPicked(page, "Up front");
+    await expectPicked(page, /^Up front/);
   }
 });
 
@@ -350,12 +363,19 @@ test("the pages split by job fit a 375px phone", async ({ page }) => {
   for (const path of [
     "/squad",
     `/players/${MOVER.id}`,
-    `/players/${MOVER.id}?job=defensive-midfield`,
+    profilePath(MOVER.id, "overview", "job=defensive-midfield"),
+    profilePath(MOVER.id, "passing"),
+    profilePath(MOVER.id, "matches"),
     `/compare?players=${MOVER.id},${PLAYMAKER.id}`,
     "/analysis",
   ]) {
     await page.goto(path);
     await expect(page.locator("h1")).toBeVisible();
+    const jobTable = page.getByText("See their jobs side by side");
+    if (await jobTable.isVisible()) {
+      await jobTable.click();
+      await expect(table(page, "Job by job")).toBeVisible();
+    }
     const fits = await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
     );

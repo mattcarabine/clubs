@@ -14,6 +14,7 @@ import {
   withLineup,
   withShots,
 } from "./support/match-builders.ts";
+import { profilePath } from "./support/profile.ts";
 import { daysAgo, type Fake, record } from "./support/record.ts";
 import { expect, test } from "./support/test.ts";
 import { SESSION_CLOCK, serveSession } from "./support/writeups.ts";
@@ -461,10 +462,10 @@ test("the profile panel shows Wins against Dropped Points for one job", async ({
     panel()
       .getByRole("table", { name: "Wins against draws and defeats" })
       .locator("tbody tr")
-      .filter({ has: page.getByRole("rowheader", { name: "Appearances" }) })
+      .filter({ has: page.getByRole("rowheader", { name: "Matches" }) })
       .getByRole("cell");
   // In defensive midfield: 1 Win, 2 losses.
-  await page.goto(`/players/${STAR.id}?job=defensive-midfield`);
+  await page.goto(profilePath(STAR.id, "matches", "job=defensive-midfield"));
   await expect(apps()).toHaveText(["1", "2"]);
   // CLUBS-98: named in plain words, never "Dropped Points".
   await expect(
@@ -473,7 +474,7 @@ test("the profile panel shows Wins against Dropped Points for one job", async ({
   await expect(panel().getByText(/dropped points/i)).toHaveCount(0);
 
   // Up front, the default on a tie: the other way round.
-  await page.goto(`/players/${STAR.id}`);
+  await page.goto(profilePath(STAR.id, "matches"));
   await expect(apps()).toHaveText(["2", "1"]);
 });
 
@@ -494,7 +495,7 @@ test.describe("on a 375px phone", () => {
     await fakeEa.addMatch(withLineup(win(daysAgo(1)), [{ player: BENCH }]));
     await triggerPoll();
 
-    for (const path of ["/analysis", `/players/${STAR.id}`]) {
+    for (const path of ["/analysis", profilePath(STAR.id, "matches")]) {
       await page.goto(path);
       await expect(page.locator("h1")).toBeVisible();
       if (path === "/analysis") await openEveryStat(page);

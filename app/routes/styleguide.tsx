@@ -11,6 +11,7 @@ import {
   DataTable,
   type DataTableColumn,
   DateRangePicker,
+  Disclosure,
   EmptyState,
   FormBadge,
   FormGuide,
@@ -26,6 +27,7 @@ import {
   type MilestoneCardData,
   MilestoneRow,
   MixBar,
+  MoreLink,
   OutcomeBadge,
   PageHeader,
   PlayerChip,
@@ -36,13 +38,15 @@ import {
   SmallSampleTag,
   Sparkline,
   StackedColumnChart,
+  StandingWord,
   StatGrid,
   StatTile,
   StepChart,
   type StepChartPoint,
+  TabNav,
   Tag,
   useColumnLayout,
-  YardstickList,
+  VersusBars,
 } from "~/components";
 import { crestUrl } from "~/ea/crest";
 import {
@@ -52,7 +56,7 @@ import {
   POSITION_GROUP_ABBR,
   type PositionGroup,
 } from "~/lib/domain";
-import { formatDecimal, formatPercentage } from "~/lib/number-format";
+import { formatDecimal } from "~/lib/number-format";
 import { pageMeta } from "~/lib/page-meta";
 import { choiceMix } from "~/stats/choices";
 import type { LeaderBoard } from "~/stats/club-leaders";
@@ -727,6 +731,24 @@ export default function Styleguide() {
         <JobPickerDemo />
       </Section>
 
+      <Section id="tab-nav" title="TabNav, Disclosure and MoreLink">
+        <TabNav
+          label="Example tabs"
+          current="overview"
+          tabs={[
+            { id: "overview", label: "Overview", to: "?" },
+            { id: "passing", label: "Passing", to: "?tab=passing" },
+            { id: "matches", label: "Matches", to: "?tab=matches" },
+          ]}
+        />
+        <Disclosure label="More of what they add" className="mt-6">
+          <p>What was folded away.</p>
+        </Disclosure>
+        <MoreLink to="/matches" className="mt-4">
+          Read about this session
+        </MoreLink>
+      </Section>
+
       <Section id="tag" title="Tag">
         <div className="flex flex-wrap gap-3">
           <Tag>Performance</Tag>
@@ -735,51 +757,64 @@ export default function Styleguide() {
         </div>
       </Section>
 
-      <Section id="yardstick-list" title="YardstickList and MixBar">
+      <Section id="versus-bars" title="VersusBars, StandingWord and MixBar">
         <div className="grid gap-6 bg-shale-900 p-4 lg:grid-cols-2">
-          <YardstickList
+          <VersusBars
             label="Example figures"
-            against="typical opposing midfielder"
-            items={[
-              {
-                id: "interceptions",
-                label: "Interceptions",
-                value: 2.4,
-                yardstick: 1.7,
-                standing: "better",
-                format: (v) => formatDecimal(v, 2),
-              },
+            rows={[
               {
                 id: "dribbles",
-                label: "Dribbles",
-                value: 3.6,
-                yardstick: 1.8,
-                standing: "muchBetter",
-                format: (v) => formatDecimal(v, 2),
+                title: "Defenders beaten",
+                aside: <StandingWord standing="muchBetter" />,
+                bars: [
+                  {
+                    label: "Kabeeble",
+                    value: 3.87,
+                    text: "3.87",
+                    tone: "good",
+                  },
+                  {
+                    label: "Typical forward",
+                    value: 2.35,
+                    text: "2.35",
+                    tone: "other",
+                  },
+                ],
               },
               {
                 id: "passesFailed",
-                label: "Passes that failed",
-                value: 9.5,
-                yardstick: 5.9,
-                standing: "muchWorse",
-                format: (v) => formatDecimal(v, 2),
+                title: "Passes gone astray",
+                aside: <StandingWord standing="worse" />,
+                bars: [
+                  { label: "Kabeeble", value: 7.13, text: "7.13", tone: "bad" },
+                  {
+                    label: "Typical forward",
+                    value: 5.01,
+                    text: "5.01",
+                    tone: "other",
+                  },
+                ],
               },
               {
-                id: "ballLost",
-                label: "Ball lost",
-                value: 4.1,
-                yardstick: 3.2,
-                standing: "worse",
-                format: (v) => formatDecimal(v, 2),
-              },
-              {
-                id: "forwardShare",
-                label: "Passes played forward",
-                value: 48,
-                yardstick: 46,
-                standing: null,
-                format: formatPercentage,
+                id: "tackles",
+                title: "3 or more tackles won",
+                aside: <SmallSampleTag />,
+                bars: [
+                  {
+                    label: "When they do",
+                    value: 67,
+                    text: "67%",
+                    note: "of 12",
+                    tone: "good",
+                  },
+                  {
+                    label: "When they don't",
+                    value: 31,
+                    text: "31%",
+                    note: "of 42",
+                    tone: "other",
+                  },
+                ],
               },
             ]}
           />

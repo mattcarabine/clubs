@@ -4,6 +4,7 @@ import type { MatchEvents } from "~/ea/events";
 
 import {
   bestFirst,
+  costliestFirst,
   EVENT_STATS,
   type EventAppearance,
   type EventStatLine,
@@ -178,6 +179,24 @@ describe("standingGap", () => {
     expect(standingGap("neither", 3, 2)).toBeNull();
     expect(standingGap("high", null, 2)).toBeNull();
     expect(standingGap("low", 3, null)).toBeNull();
+  });
+});
+
+describe("costliestFirst", () => {
+  it("puts the furthest behind first and one with no yardstick last", () => {
+    const line = (
+      id: EventStatLine["id"],
+      value: number,
+      yardstick: number | null,
+    ): EventStatLine => ({ id, value, yardstick, standing: null });
+    expect(
+      costliestFirst([
+        line("outOfPosition", 9, null),
+        line("ballLost", 3, 6),
+        line("foulsConceded", 6, 3),
+        line("passesFailed", 4, 4),
+      ]).map((l) => l.id),
+    ).toEqual(["foulsConceded", "passesFailed", "ballLost", "outOfPosition"]);
   });
 });
 

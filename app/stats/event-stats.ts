@@ -1237,9 +1237,24 @@ export interface EventStatLine {
  */
 export function bestFirst(lines: readonly EventStatLine[]): EventStatLine[] {
   // Below any real gap, which is never under -1.
-  const gap = (line: EventStatLine) =>
-    standingGap(EVENT_STATS[line.id].better, line.value, line.yardstick) ?? -2;
+  const gap = (line: EventStatLine) => lineGap(line) ?? -2;
   return [...lines].sort((a, b) => gap(b) - gap(a));
+}
+
+/**
+ * What costs most first (CLUBS-115): the figure furthest behind its yardstick
+ * leads, and one with none goes last.
+ */
+export function costliestFirst(
+  lines: readonly EventStatLine[],
+): EventStatLine[] {
+  // Above any real gap, which is never over 1.
+  const gap = (line: EventStatLine) => lineGap(line) ?? 2;
+  return [...lines].sort((a, b) => gap(a) - gap(b));
+}
+
+function lineGap({ id, value, yardstick }: EventStatLine): number | null {
+  return standingGap(EVENT_STATS[id].better, value, yardstick);
 }
 
 /**

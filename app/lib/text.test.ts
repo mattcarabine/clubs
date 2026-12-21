@@ -6,6 +6,8 @@ import {
   clampText,
   errorMessage,
   firstSentence,
+  fromSentence,
+  openingSentences,
   paragraphs,
   uncapitalise,
 } from "./text";
@@ -102,5 +104,37 @@ describe("clampText", () => {
 
   it("cuts a single long word mid-word", () => {
     expect(clampText("Supercalifragilistic", 6)).toBe("Super…");
+  });
+});
+
+describe("openingSentences", () => {
+  it("takes the whole sentences that fit, from the first paragraph only", () => {
+    const text = "One two. Three four! Five six?\n\nSeven.";
+    expect(openingSentences(text, 20)).toBe("One two. Three four!");
+    expect(openingSentences(text, 200)).toBe("One two. Three four! Five six?");
+  });
+
+  it("always has one, and never stops at a decimal point", () => {
+    expect(openingSentences("He scored 2.50 a game. More.", 5)).toBe(
+      "He scored 2.50 a game.",
+    );
+    expect(openingSentences("No full stop")).toBe("No full stop");
+    expect(openingSentences("")).toBe("");
+  });
+});
+
+describe("fromSentence", () => {
+  const next = /next week/i;
+  it("runs from the matching sentence to the end of its paragraph", () => {
+    expect(
+      fromSentence("Good.\n\nHe shot 1.96. Next week: press. Run.", next),
+    ).toBe("Next week: press. Run.");
+  });
+
+  it("is the last paragraph when nothing matches", () => {
+    expect(fromSentence("Good.\n\nKeep going. Shoot.", next)).toBe(
+      "Keep going. Shoot.",
+    );
+    expect(fromSentence("", next)).toBe("");
   });
 });

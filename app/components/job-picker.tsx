@@ -51,6 +51,20 @@ export function JobPicker({
   );
 }
 
+/** Writes a pick to `?job=`; the page's default, the first of `jobs`, leaves the address clean. */
+export function usePickJob(jobs: readonly Job[]) {
+  const [, setSearchParams] = useSearchParams();
+  return (job: Job | null) =>
+    setSearchParams(
+      (params) =>
+        writeStatsFilter(params, {
+          ...parseStatsFilter(params),
+          job: job === jobs[0] ? undefined : (job ?? ALL_JOBS),
+        }),
+      { preventScrollReset: true },
+    );
+}
+
 /**
  * `JobPicker` in its own strip, kept in the address as `?job=` (the page's
  * default leaves it clean). Nothing with only one thing to pick.
@@ -60,17 +74,8 @@ export function JobFilter({
   value,
   allowAll = false,
 }: Omit<JobPickerProps, "onChange">) {
-  const [, setSearchParams] = useSearchParams();
+  const pick = usePickJob(jobs);
   if (jobs.length + Number(allowAll) < 2) return null;
-  const pick = (job: Job | null) =>
-    setSearchParams(
-      (params) =>
-        writeStatsFilter(params, {
-          ...parseStatsFilter(params),
-          job: job === jobs[0] ? undefined : (job ?? ALL_JOBS),
-        }),
-      { preventScrollReset: true },
-    );
   return (
     <div className="mb-8">
       <ScrollRail>

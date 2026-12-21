@@ -9,6 +9,8 @@ export const CONTROL_PREFIX = "/__control/";
 export interface ReplyBody {
   /** The reply's text; an object is sent as its JSON (structured output). */
   content: string | Record<string, unknown>;
+  /** Only for the next request that contains this text; others pass it by. */
+  to?: string;
 }
 
 /**

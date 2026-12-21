@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 
 import { win } from "./support/match-builders.ts";
 import { membersPayload } from "./support/members.ts";
+import { profilePath } from "./support/profile.ts";
 import { jobTable, overallTable } from "./support/squad-tables.ts";
 import { expect, test } from "./support/test.ts";
 
@@ -44,15 +45,15 @@ test.describe("player profile", () => {
     await fakeEa.addMatch(win());
     await triggerPoll();
 
-    await page.goto(`/players/${KABEEBLE}`);
+    await page.goto(profilePath(KABEEBLE, "ea"));
     const block = region(page, "EA totals");
     await expect(
       block.getByText(
-        "EA's own numbers, including Matches from before tracking began",
+        "EA's own numbers, including matches from before tracking began. The job and filters above don't change them.",
       ),
     ).toBeVisible();
 
-    const season = region(page, "This Season (EA)");
+    const season = region(page, "This season (EA)");
     const figure = (label: string) =>
       season
         .getByRole("term")
@@ -71,7 +72,7 @@ test.describe("player profile", () => {
         .getByRole("definition")
         .filter({ hasText: /^112$/ }),
     ).toBeVisible();
-    await expect(block.getByText("1 Appearance")).toBeVisible();
+    await expect(block.getByText("1 match")).toBeVisible();
   });
 
   test("before any Snapshot the EA totals block says when they arrive", async ({
@@ -84,12 +85,10 @@ test.describe("player profile", () => {
     await fakeEa.addMatch(win());
     await triggerPoll();
 
-    await page.goto(`/players/${KABEEBLE}`);
+    await page.goto(profilePath(KABEEBLE, "ea"));
     const block = region(page, "EA totals");
     await expect(block.getByText("No EA totals yet")).toBeVisible();
-    await expect(
-      block.getByText(/arrive with the next Poll that reaches EA/),
-    ).toBeVisible();
+    await expect(block.getByText(/next time we hear from EA/)).toBeVisible();
   });
 });
 

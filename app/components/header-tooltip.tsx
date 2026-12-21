@@ -113,7 +113,7 @@ export function HeaderTooltip({ tip }: { tip: Tip }) {
       popover="manual"
       role="tooltip"
       aria-hidden
-      className="pointer-events-none fixed m-0 max-w-64 border-rave border-t-2 bg-shale-800 px-3 py-2 text-ink text-sm leading-snug"
+      className="pointer-events-none fixed m-0 max-w-64 border border-shale-600 bg-shale-800 px-3 py-2 text-ink text-sm leading-snug"
     >
       {tip.text}
     </div>

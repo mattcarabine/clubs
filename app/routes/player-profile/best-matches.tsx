@@ -1,7 +1,9 @@
 import { Link } from "react-router";
 
-import { EmptyState, LondonTime, OutcomeBadge } from "~/components";
-import { formatDecimal } from "~/lib/number-format";
+import { EmptyState, LondonTime } from "~/components";
+import { OUTCOME_VERB } from "~/lib/domain";
+import { formatCount, formatDecimal } from "~/lib/number-format";
+import { matchPath } from "~/lib/paths";
 import type { SquadAppearance } from "~/stats";
 
 type BestMatchesProps = {
@@ -13,42 +15,32 @@ export function BestMatches({ appearances }: BestMatchesProps) {
   if (appearances.length === 0) {
     return (
       <EmptyState
-        title="No rated Appearances"
-        description="EA rates every completed Match; ratings appear after the next Poll."
+        title="No rated matches"
+        description="EA rated none of these matches."
       />
     );
   }
   return (
-    <ol className="flex flex-col gap-1.5">
-      {appearances.map((a, i) => (
+    <ol className="divide-y divide-shale-700 border-shale-600 border-t">
+      {appearances.map((a) => (
         <li key={a.matchId}>
           <Link
-            to={`/matches/${a.matchId}`}
-            className="group grid grid-cols-[4.25rem_minmax(0,1fr)_auto] items-stretch bg-shale-900 hover:bg-shale-800"
+            to={matchPath(a.matchId)}
+            className="group grid grid-cols-[3.25rem_minmax(0,1fr)] items-baseline gap-x-2 py-2.5 hover:bg-shale-800"
           >
-            <span
-              className={`clip-slant-r flex items-center justify-center pr-2 font-display font-extrabold text-3xl text-ink tabular [--slant:0.6rem] ${i === 0 ? "bg-sound-700" : "bg-sound-900"}`}
-            >
-              <span className="sr-only">Rating </span>
+            <span className="font-display font-extrabold text-3xl text-ink leading-none tabular">
+              <span className="sr-only">Rated </span>
               {formatDecimal(a.rating)}
             </span>
-            <span className="min-w-0 px-3 py-2">
-              <span className="block truncate font-display font-bold text-ink text-xl uppercase leading-tight tracking-wide group-hover:text-sound-300">
-                <span className="text-ink-muted">v </span>
+            <span className="min-w-0">
+              <span className="wrap-anywhere block font-semibold text-ink group-hover:underline">
+                {OUTCOME_VERB[a.outcome]} {a.goalsFor}–{a.goalsAgainst} v{" "}
                 {a.opponentName}
               </span>
-              <span className="block truncate text-ink-muted text-sm">
+              <span className="block text-ink-muted text-sm">
                 <LondonTime date={a.playedAt} format="day" />
-                <span className="ml-3 text-ink-soft">
-                  {contributions(a.goals, a.assists)}
-                </span>
+                {contributions(a.goals, a.assists)}
               </span>
-            </span>
-            <span className="flex items-center gap-2 pr-3">
-              <span className="font-display font-extrabold text-2xl text-ink tabular">
-                {a.goalsFor}–{a.goalsAgainst}
-              </span>
-              <OutcomeBadge outcome={a.outcome} />
             </span>
           </Link>
         </li>
@@ -57,10 +49,13 @@ export function BestMatches({ appearances }: BestMatchesProps) {
   );
 }
 
+/** ", 2 goals, 1 assist", or nothing. */
 function contributions(goals: number, assists: number): string {
-  const parts = [
-    goals > 0 && `${goals} ${goals === 1 ? "goal" : "goals"}`,
-    assists > 0 && `${assists} ${assists === 1 ? "assist" : "assists"}`,
-  ].filter(Boolean);
-  return parts.join(", ");
+  return [
+    goals > 0 && formatCount(goals, "goal", "goals"),
+    assists > 0 && formatCount(assists, "assist", "assists"),
+  ]
+    .filter(Boolean)
+    .map((part) => `, ${part}`)
+    .join("");
 }

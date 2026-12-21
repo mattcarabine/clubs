@@ -82,9 +82,9 @@ export interface RecentChange {
   /** The stat's short name: "Pass %". */
   label: string;
   direction: ChangeDirection;
-  /** "Kabeeble's pass % is up 20 points over the last 10 Appearances (90% vs 70%)". */
+  /** "Kabeeble's pass % is up 20 points over the last 10 matches (90% vs 70%)". */
   text: string;
-  /** "10 recent Appearances, 12 before". */
+  /** "10 recent matches, 12 before". */
   counts: string;
   /** Fewer than `SMALL_BASELINE_APPEARANCES` baseline Appearances. */
   smallSample: boolean;
@@ -309,8 +309,8 @@ function statChange(
     id: stat.id,
     label: stat.label,
     direction,
-    text: `${possessive(name)} ${stat.noun} ${stat.plural ? "are" : "is"} ${direction} ${stat.formatGap(Math.abs(recent - baseline))} over the last ${formatCount(recentApps.length, "Appearance", "Appearances")} (${values.recent} vs ${values.baseline})`,
-    counts: `${formatCount(recentApps.length, "recent Appearance", "recent Appearances")}, ${baselineApps.length} before`,
+    text: `${possessive(name)} ${stat.noun} ${stat.plural ? "are" : "is"} ${direction} ${stat.formatGap(Math.abs(recent - baseline))} over the last ${formatCount(recentApps.length, "match", "matches")} (${values.recent} vs ${values.baseline})`,
+    counts: `${formatCount(recentApps.length, "recent match", "recent matches")}, ${baselineApps.length} before`,
     smallSample: baselineApps.length < SMALL_BASELINE_APPEARANCES,
     trend: trend(stat, all),
     strength: Math.abs(effect),

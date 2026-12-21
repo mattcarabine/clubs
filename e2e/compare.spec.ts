@@ -314,7 +314,7 @@ test("ticking two Squad Members on the Squad table opens Compare for them", asyn
   await expectFigures(headline(page), "Appearances", ["1", "1"]);
 });
 
-test('"Compare to…" on a profile opens Compare with a picker for the second Squad Member', async ({
+test('"Compare with someone" on a profile opens Compare with a picker for the second Squad Member', async ({
   page,
   fakeEa,
   triggerPoll,
@@ -324,7 +324,7 @@ test('"Compare to…" on a profile opens Compare with a picker for the second Sq
   ]);
 
   await page.goto(`/players/${ALPHA.id}`);
-  await page.getByRole("link", { name: "Compare to…" }).click();
+  await page.getByRole("link", { name: "Compare with someone" }).click();
   await expect(page).toHaveURL(new RegExp(`/compare\\?players=${ALPHA.id}$`));
 
   await expect(plate(page, "First")).toHaveAccessibleName(

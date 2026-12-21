@@ -90,7 +90,8 @@ export function createFakeAnthropic(instance: string): Server {
       return;
     }
 
-    const scripted = state.replies.shift();
+    const next = state.replies.findIndex(({ to }) => !to || raw.includes(to));
+    const [scripted] = next < 0 ? [] : state.replies.splice(next, 1);
     const content = scripted?.content ?? defaultReply(body, replyNumber);
     sendJson(res, 200, {
       id: `msg_fake_${replyNumber}`,

@@ -8,6 +8,7 @@ import {
   win,
   withLineup,
 } from "./support/match-builders.ts";
+import { profilePath } from "./support/profile.ts";
 import { expect, test } from "./support/test.ts";
 
 // CLUBS-74: Floor (the rating reached in 4 of 5 Matches) and Spread (how far
@@ -142,10 +143,10 @@ test("the profile says the Floor and Spread in a sentence", async ({
   triggerPoll,
 }) => {
   await recordRockAndSwingy(fakeEa, triggerPoll);
-  await page.goto(`/players/${ROCK.id}`);
+  await page.goto(profilePath(ROCK.id, "matches"));
   const panel = page.getByRole("region", { name: "Wins vs draws and defeats" });
   await expect(panel).toContainText(
-    "They rate 7.6 or better in 4 of 5 Matches, give or take 0.17.",
+    "They rate 7.6 or better in 4 of 5 matches, give or take 0.17.",
   );
 });
 
@@ -170,6 +171,6 @@ test("under 5 rated Appearances there is no Floor or Spread", async ({
     "–",
   ]);
 
-  await page.goto(`/players/${ROCK.id}`);
-  await expect(page.getByText(/or better in 4 of 5 Matches/)).toHaveCount(0);
+  await page.goto(profilePath(ROCK.id, "matches"));
+  await expect(page.getByText(/or better in 4 of 5 matches/)).toHaveCount(0);
 });

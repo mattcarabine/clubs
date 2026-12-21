@@ -11,11 +11,11 @@ const TONE = {
   warning: "bg-shale-700 text-ink",
 } as const;
 
-/** A small slanted tag beside a finding: its factor or stat, or a caveat. */
+/** A small tag beside a finding: its factor or stat, or a caveat. */
 export function Tag({ children, tone = "label" }: TagProps) {
   return (
     <span
-      className={`clip-slant px-2 py-0.5 font-display font-bold text-xs uppercase tracking-wide [--slant:0.2rem] ${TONE[tone]}`}
+      className={`inline-block whitespace-nowrap px-1.5 py-0.5 font-semibold text-xs leading-tight ${TONE[tone]}`}
     >
       {children}
     </span>

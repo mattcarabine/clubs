@@ -19,6 +19,7 @@ import {
   LondonTime,
   MatchBlocks,
   MatchRow,
+  MoreLink,
   PageHeader,
   PageTitle,
   SectionHeading,
@@ -221,9 +222,9 @@ function LastSession({
   updated: ReactNode;
 }) {
   const more = (
-    <SessionLink session={session} className="mt-4">
+    <MoreLink to={sessionPath(session.id)} className="mt-4">
       {story ? "Read the full recap" : "More about this session"}
-    </SessionLink>
+    </MoreLink>
   );
   return (
     <section aria-label={sessionLabel(label, session)}>
@@ -303,9 +304,9 @@ function EarlierSession({
         {teaser && (
           <p className="mt-2 text-base text-ink-soft leading-snug">{teaser}</p>
         )}
-        <SessionLink session={session} className="mt-2.5 text-base">
+        <MoreLink to={sessionPath(session.id)} className="mt-2.5 text-base">
           {teaser ? "Read about this session" : "More about this session"}
-        </SessionLink>
+        </MoreLink>
       </div>
       <ol className="min-w-0 divide-y divide-shale-700">
         {matches.map((match) => (
@@ -315,27 +316,6 @@ function EarlierSession({
         ))}
       </ol>
     </section>
-  );
-}
-
-/** The link from a Session here to its own page. */
-function SessionLink({
-  session,
-  className,
-  children,
-}: {
-  session: SessionSummary;
-  /** The space above it, and its size where it isn't the page's. */
-  className: string;
-  children: ReactNode;
-}) {
-  return (
-    <Link
-      to={sessionPath(session.id)}
-      className={`inline-block font-semibold text-sound-300 hover:text-ink hover:underline ${className}`}
-    >
-      {children}
-    </Link>
   );
 }
 

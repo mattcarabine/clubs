@@ -67,7 +67,7 @@ export function ChartFrame({
     <figure className="min-w-0 border-shale-700 border-t-2 bg-shale-900 p-4 sm:p-5">
       <figcaption className="mb-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
         <span>
-          <span className="block font-display font-extrabold text-2xl text-ink uppercase leading-tight tracking-wide">
+          <span className="block font-bold text-ink text-xl leading-tight">
             {title}
           </span>
           {subtitle && (

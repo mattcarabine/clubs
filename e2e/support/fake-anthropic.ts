@@ -13,8 +13,10 @@ export const fakeAnthropic = {
   /**
    * Answer the next Messages request with this text, or this object as JSON
    * (structured output). Unscripted requests get JSON fitting their schema.
+   * With `to`, it waits for the next request that contains that text.
    */
-  reply: (content: ReplyBody["content"]) => post("reply", { content }),
+  reply: (content: ReplyBody["content"], { to }: { to?: string } = {}) =>
+    post("reply", { content, to }),
 
   /**
    * Fail the next `count` requests with this HTTP status and API error type,
