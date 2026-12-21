@@ -245,7 +245,7 @@ test("a DNF stopped at 45 minutes adds per-90 values, not raw totals", async ({
   await expect(section).not.toContainText(/saves per 90/i);
 });
 
-test("reasons from 10 Matches a side drop the Small sample mark", async ({
+test("shots are what comes of the rest, never a reason (CLUBS-112)", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -258,13 +258,14 @@ test("reasons from 10 Matches a side drop the Small sample mark", async ({
   await record(fakeEa, triggerPoll, builds);
 
   await page.goto("/analysis");
-  const shots = whyWeWin(page)
-    .getByRole("listitem")
-    .filter({ hasText: "shots per 90" });
-  await expect(shots).toContainText(
-    "In wins we take 3.0 more shots per 90 than in draws and defeats.",
+  await expect(whyWeWin(page)).toContainText(
+    "Shots are what comes of it: we take 12.0 per 90 minutes in wins and 9.0 in draws and defeats.",
   );
-  await expect(shots).not.toContainText("Small sample");
+  await expect(
+    whyWeWin(page)
+      .getByRole("listitem")
+      .filter({ hasText: /shots per 90/i }),
+  ).toHaveCount(0);
 });
 
 test("a Match a Squad Member dropped out of is in no line-up (CLUBS-103)", async ({
@@ -330,10 +331,8 @@ test("a club's totals are not sampled in a Match one of its players dropped out 
   await record(fakeEa, triggerPoll, [...wins, ...losses, ...left]);
 
   await page.goto("/analysis");
-  await expect(
-    whyWeWin(page).getByRole("listitem").filter({ hasText: "shots per 90" }),
-  ).toContainText(
-    "In wins we take 3.0 more shots per 90 than in draws and defeats.",
+  await expect(whyWeWin(page)).toContainText(
+    "we take 12.0 per 90 minutes in wins and 9.0 in draws and defeats.",
   );
 });
 

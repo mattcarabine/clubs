@@ -154,6 +154,7 @@ export default function Analysis({ loaderData }: Route.ComponentProps) {
         {split.ready ? (
           <>
             <DriversSection
+              leadReasons={split.leadReasons}
               drivers={split.drivers}
               performance={split.performance}
             />

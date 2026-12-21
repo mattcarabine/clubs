@@ -51,6 +51,16 @@ export const DRIVER_STATS: Record<string, "higher" | "lower"> = {
   fouls: "lower",
 };
 
+/**
+ * Shooting is what the rest leads to, so it explains nothing (CLUBS-112).
+ * It still counts when one Session is ranked among the others.
+ */
+const SHOOTING_STATS: ReadonlySet<string> = new Set([
+  "shots",
+  "conversion",
+  "shots-on-target",
+]);
+
 /** The Squad Member whose own figure in one Job moves most the way the team's does. */
 export interface DriverPlayer {
   playerId: string;
@@ -158,6 +168,11 @@ function appearanceTotals(a: SquadAppearance): ClubMatchTotals {
       interceptions: counts.interceptions,
       ballWon: ballWon(counts),
       ballLost: ballLost(counts),
+      wonBack:
+        counts.interceptions +
+        counts.ballWonMiddleThird +
+        counts.ballWonAttackingThird,
+      defendersBeaten: counts.defendersBeaten,
       fouls: counts.foulsConceded,
     },
   };
@@ -226,7 +241,7 @@ export function resultDrivers(
   }[] = [];
   for (const metric of [...PERFORMANCE_METRICS, ...DETAIL_METRICS]) {
     const better = DRIVER_STATS[metric.id];
-    if (!better) continue;
+    if (!better || SHOOTING_STATS.has(metric.id)) continue;
     for (const club of CLUBS) {
       const samples = emptySamples();
       for (const m of matches) {

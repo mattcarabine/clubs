@@ -15,6 +15,7 @@ import { type ChoiceBreakdown, choiceBreakdown } from "./choices";
 import { isCountedAppearance, weQuit } from "./counted";
 import { eventCount, totalOf } from "./event-sql";
 import { DEFAULT_STATS_FILTER, type StatsFilter } from "./filter";
+import { type LeadReason, leadReasons } from "./lead-reasons";
 import { listKickoffs, listMatches, type MatchSummary } from "./matches";
 import {
   type ClubMatchTotals,
@@ -47,6 +48,8 @@ export interface OutcomeSplitPage
     OutcomeSplit,
     "record" | "ready" | "performance" | "byStrength" | "byHumans"
   > {
+  /** What comes before the shots (CLUBS-112), each with our record either way. */
+  leadReasons: LeadReason[];
   /** Why we win and why we lose (CLUBS-95); empty until the split is `ready`. */
   drivers: ResultDrivers;
   /**
@@ -76,6 +79,7 @@ export async function getOutcomeSplit(
     performance: split.performance,
     byStrength: split.byStrength,
     byHumans: split.byHumans,
+    leadReasons: leadReasons(splitMatches),
     drivers: split.ready
       ? resultDrivers(splitMatches, withEvents)
       : { win: [], lose: [] },
@@ -311,6 +315,14 @@ async function clubMatchTotals(
           "possessionLostAttackingThird",
         ),
       ),
+      wonBack: totalOf(
+        eventCount(
+          "interceptions",
+          "possessionWonMiddleThird",
+          "possessionWonAttackingThird",
+        ),
+      ),
+      defendersBeaten: totalOf(eventCount("defendersBeaten")),
       fouls: totalOf(eventCount("foulsConceded")),
       dnf: matches.dnf,
       result: matches.result,
@@ -337,6 +349,8 @@ async function clubMatchTotals(
       interceptions,
       ballWon,
       ballLost,
+      wonBack,
+      defendersBeaten,
       fouls,
       ...named
     } = row;
@@ -352,6 +366,8 @@ async function clubMatchTotals(
               interceptions,
               ballWon,
               ballLost,
+              wonBack,
+              defendersBeaten,
               fouls,
             }
           : null,

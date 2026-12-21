@@ -21,6 +21,21 @@ const TOTALS: ClubMatchTotals = {
   ratings: 4,
 };
 
+/** A club's totals with this many dribbles, and nothing else in detail. */
+const dribbling = (dribbles: number): Partial<ClubMatchTotals> => ({
+  detail: {
+    shotsOnTarget: 0,
+    throughBalls: 0,
+    dribbles,
+    interceptions: 0,
+    ballWon: 0,
+    ballLost: 0,
+    wonBack: 0,
+    defendersBeaten: 0,
+    fouls: 0,
+  },
+});
+
 let sequence = 0;
 
 function match(
@@ -46,16 +61,17 @@ function match(
   };
 }
 
-/** Three shot counts that vary a little, so the stat has a spread to measure against. */
-const around = (shots: number) => [shots - 1, shots, shots + 1];
+/** Three dribble counts that vary a little, so the stat has a spread to measure against. */
+const around = (dribbles: number) => [dribbles - 1, dribbles, dribbles + 1];
 
 /** The same over 12 Matches, enough a side for a Squad Member to be named. */
-const often = (shots: number) => [1, 2, 3, 4].flatMap(() => around(shots));
+const often = (dribbles: number) =>
+  [1, 2, 3, 4].flatMap(() => around(dribbles));
 
 function appearance(
   playerId: string,
   outcome: Outcome,
-  shots: number,
+  dribbles: number,
   job: Job | null = "forward",
 ): SquadAppearance {
   return {
@@ -64,7 +80,7 @@ function appearance(
     job,
     outcome,
     goals: 0,
-    shots,
+    shots: 0,
     passesMade: 0,
     passAttempts: 0,
     tacklesMade: 0,
@@ -73,24 +89,26 @@ function appearance(
     redCards: 0,
     rating: 7,
     secondsPlayed: FULL,
-  } as SquadAppearance;
+    // EA's code for a completed dribble.
+    events: { 174: dribbles },
+  } as unknown as SquadAppearance;
 }
 
 describe("resultDrivers", () => {
   it("puts what we do more of in Wins under why we win", () => {
     const { win, lose } = resultDrivers(
       [
-        ...around(12).map((shots) => match("W", { shots })),
-        ...around(6).map((shots) => match("L", { shots })),
+        ...around(12).map((dribbles) => match("W", dribbling(dribbles))),
+        ...around(6).map((dribbles) => match("L", dribbling(dribbles))),
       ],
       [],
     );
     expect(lose).toEqual([]);
-    expect(win.map((d) => d.id)).toContain("ours-shots");
-    const shots = win.find((d) => d.id === "ours-shots");
-    expect(shots).toMatchObject({
-      label: "Shots per 90",
-      text: "In wins we take 6.0 more shots per 90 than in draws and defeats",
+    expect(win.map((d) => d.id)).toContain("ours-dribbles");
+    const dribbles = win.find((d) => d.id === "ours-dribbles");
+    expect(dribbles).toMatchObject({
+      label: "Dribbles per 90",
+      text: "In wins we complete 6.0 more dribbles per 90 than in draws and defeats",
       wins: "12.0",
       dropped: "6.0",
       smallSample: true,
@@ -101,48 +119,52 @@ describe("resultDrivers", () => {
   it("puts what the Opponent does more of in Dropped Points under why we lose", () => {
     const { win, lose } = resultDrivers(
       [
-        ...around(6).map((shots) => match("W", {}, { shots })),
-        ...around(12).map((shots) => match("D", {}, { shots })),
+        ...around(6).map((dribbles) => match("W", {}, dribbling(dribbles))),
+        ...around(12).map((dribbles) => match("D", {}, dribbling(dribbles))),
       ],
       [],
     );
     expect(win).toEqual([]);
     expect(lose[0]).toMatchObject({
-      id: "opponent-shots",
-      text: "In draws and defeats opponents take 6.0 more shots per 90 than in wins",
+      id: "opponent-dribbles",
+      text: "In draws and defeats opponents complete 6.0 more dribbles per 90 than in wins",
     });
   });
 
   it("leaves out a good thing we do less of when we win, and the result itself", () => {
     const { win, lose } = resultDrivers(
       [
-        ...around(6).map((shots) => match("W", { shots, goals: 3 })),
-        ...around(12).map((shots) => match("L", { shots, goals: 0 })),
+        ...around(6).map((dribbles) =>
+          match("W", { ...dribbling(dribbles), goals: 3 }),
+        ),
+        ...around(12).map((dribbles) =>
+          match("L", { ...dribbling(dribbles), goals: 0 }),
+        ),
       ],
       [],
     );
     const ids = [...win, ...lose].map((d) => d.id);
-    expect(ids).not.toContain("ours-shots");
+    expect(ids).not.toContain("ours-dribbles");
     expect(ids).not.toContain("ours-goals");
   });
 
   it("names the Squad Member whose own figure moves most the same way", () => {
     const matches = [
-      ...around(12).map((shots) => match("W", { shots })),
-      ...around(6).map((shots) => match("L", { shots })),
+      ...around(12).map((dribbles) => match("W", dribbling(dribbles))),
+      ...around(6).map((dribbles) => match("L", dribbling(dribbles))),
     ];
     const apps = [
       // Steady either way.
-      ...often(3).map((shots) => appearance("1", "W", shots)),
-      ...often(3).map((shots) => appearance("1", "L", shots)),
+      ...often(3).map((dribbles) => appearance("1", "W", dribbles)),
+      ...often(3).map((dribbles) => appearance("1", "L", dribbles)),
       // All the difference is theirs.
-      ...often(9).map((shots) => appearance("2", "W", shots)),
-      ...often(3).map((shots) => appearance("2", "L", shots)),
+      ...often(9).map((dribbles) => appearance("2", "W", dribbles)),
+      ...often(3).map((dribbles) => appearance("2", "L", dribbles)),
     ];
-    const shots = resultDrivers(matches, apps).win.find(
-      (d) => d.id === "ours-shots",
+    const dribbles = resultDrivers(matches, apps).win.find(
+      (d) => d.id === "ours-dribbles",
     );
-    expect(shots?.player).toMatchObject({
+    expect(dribbles?.player).toMatchObject({
       playerId: "2",
       name: "Player 2",
       job: "forward",
@@ -153,48 +175,60 @@ describe("resultDrivers", () => {
 
   it("never names someone on a small sample (CLUBS-110)", () => {
     const matches = [
-      ...around(12).map((shots) => match("W", { shots })),
-      ...around(6).map((shots) => match("L", { shots })),
+      ...around(12).map((dribbles) => match("W", dribbling(dribbles))),
+      ...around(6).map((dribbles) => match("L", dribbling(dribbles))),
     ];
     const apps = [
       // The biggest split by far, but from only 3 defeats.
-      ...often(12).map((shots) => appearance("1", "W", shots)),
-      ...around(2).map((shots) => appearance("1", "L", shots)),
-      ...often(9).map((shots) => appearance("2", "W", shots)),
-      ...often(7).map((shots) => appearance("2", "L", shots)),
+      ...often(12).map((dribbles) => appearance("1", "W", dribbles)),
+      ...around(2).map((dribbles) => appearance("1", "L", dribbles)),
+      ...often(9).map((dribbles) => appearance("2", "W", dribbles)),
+      ...often(7).map((dribbles) => appearance("2", "L", dribbles)),
     ];
-    const shots = resultDrivers(matches, apps).win.find(
-      (d) => d.id === "ours-shots",
+    const dribbles = resultDrivers(matches, apps).win.find(
+      (d) => d.id === "ours-dribbles",
     );
-    expect(shots?.player?.playerId).toBe("2");
+    expect(dribbles?.player?.playerId).toBe("2");
   });
 
   it("never names someone for changing Job (CLUBS-107)", () => {
     const matches = [
-      ...around(12).map((shots) => match("W", { shots })),
-      ...around(6).map((shots) => match("L", { shots })),
+      ...around(12).map((dribbles) => match("W", dribbling(dribbles))),
+      ...around(6).map((dribbles) => match("L", dribbling(dribbles))),
     ];
-    // 9 shots up front in Wins and 3 in defence in defeats is where they
+    // 9 dribbles up front in Wins and 3 in defence in defeats is where they
     // played, not how. With no Job at all there is nothing to go by.
     const moved = [
-      ...often(9).map((shots) => appearance("1", "W", shots)),
-      ...often(3).map((shots) => appearance("1", "L", shots, "defence")),
-      ...often(9).map((shots) => appearance("2", "W", shots, null)),
-      ...often(3).map((shots) => appearance("2", "L", shots, null)),
+      ...often(9).map((dribbles) => appearance("1", "W", dribbles)),
+      ...often(3).map((dribbles) => appearance("1", "L", dribbles, "defence")),
+      ...often(9).map((dribbles) => appearance("2", "W", dribbles, null)),
+      ...often(3).map((dribbles) => appearance("2", "L", dribbles, null)),
     ];
-    const shots = resultDrivers(matches, moved).win.find(
-      (d) => d.id === "ours-shots",
+    const dribbles = resultDrivers(matches, moved).win.find(
+      (d) => d.id === "ours-dribbles",
     );
-    expect(shots).toBeDefined();
-    expect(shots?.player).toBeNull();
+    expect(dribbles).toBeDefined();
+    expect(dribbles?.player).toBeNull();
   });
 
   it("finds nothing with fewer than 3 Matches a side", () => {
     expect(
       resultDrivers(
         [
+          ...around(12).map((dribbles) => match("W", dribbling(dribbles))),
+          match("L", dribbling(2)),
+        ],
+        [],
+      ),
+    ).toEqual({ win: [], lose: [] });
+  });
+
+  it("never gives shooting as a reason: it is what the rest leads to (CLUBS-112)", () => {
+    expect(
+      resultDrivers(
+        [
           ...around(12).map((shots) => match("W", { shots })),
-          match("L", { shots: 2 }),
+          ...around(6).map((shots) => match("L", { shots })),
         ],
         [],
       ),
