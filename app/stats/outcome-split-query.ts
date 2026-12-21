@@ -29,7 +29,6 @@ import {
   type UsualComparisonRow,
   usualComparison,
 } from "./outcome-split";
-import { mainPositions } from "./positions";
 import { type ResultDrivers, resultDrivers } from "./result-drivers";
 import { isPlayedAppearanceSql, matchScope, type ScopeOptions } from "./scope";
 import { type SessionStandouts, sessionStandouts } from "./session-standouts";
@@ -42,17 +41,12 @@ import {
 } from "./squad";
 import { type LineupRecord, lineupRecords } from "./trends";
 
-export interface OutcomeSplitOptions {
-  /** Counts each Squad Member's Main Position only, in the per-player rows alone. */
-  mainPositionOnly?: boolean;
-}
-
 export interface OutcomeSplitPage extends OutcomeSplit {
   /** Why we win and why we lose (CLUBS-95); empty until the split is `ready`. */
   drivers: ResultDrivers;
   /**
    * How EA judged our passes and shots (CLUBS-100), each Squad Member in
-   * their Main Position (CLUBS-101); null before any Match Events.
+   * every Job they did (CLUBS-107); null before any Match Events.
    */
   choices: ChoiceBreakdown | null;
   players: PlayerSplitRow[];
@@ -66,7 +60,6 @@ export interface OutcomeSplitPage extends OutcomeSplit {
 export async function getOutcomeSplit(
   db: Db,
   filter: StatsFilter,
-  { mainPositionOnly = false }: OutcomeSplitOptions = {},
 ): Promise<OutcomeSplitPage> {
   const [{ summaries, squad, split, splitMatches, withEvents }, choices] =
     await Promise.all([
@@ -78,12 +71,8 @@ export async function getOutcomeSplit(
     drivers: split.ready
       ? resultDrivers(splitMatches, withEvents)
       : { win: [], lose: [] },
-    choices: choiceBreakdown(
-      choices.players,
-      choices.opponents,
-      mainPositions(squad),
-    ),
-    players: playerSplits(squad, mainPositionOnly, split.withWithout),
+    choices: choiceBreakdown(choices.players, choices.opponents),
+    players: playerSplits(squad),
     lineups: lineupRecords(squad),
     playedAt: summaries.map((m) => m.playedAt),
   };

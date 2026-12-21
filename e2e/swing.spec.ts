@@ -79,7 +79,7 @@ test("Analysis leads its Squad Members table with Swing, biggest first", async (
 
   const table = playerTable(page);
   await expect(table.getByRole("columnheader").nth(1)).toHaveText(/Swing/);
-  await expect(table.getByRole("rowheader").first()).toHaveText(ALPHA.name);
+  await expect(table.getByRole("rowheader").first()).toContainText(ALPHA.name);
 
   // Swing, Win % above their average, Win % below it.
   const alpha = playerRow(page, ALPHA.name).getByRole("cell");

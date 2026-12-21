@@ -3,7 +3,7 @@
 /**
  * CLUBS-100: "Choices on the ball", EA's verdict on each pass and shot as
  * shares, on Analysis, a profile and Compare. CLUBS-101: Analysis ranks each
- * squad member against a typical opponent in their position.
+ * squad member against a typical opponent doing the same job.
  */
 import type { Locator, Page } from "@playwright/test";
 
@@ -35,16 +35,26 @@ function verdicts(
   return { 177: best, 176: good, 175: none, 182: poor };
 }
 
+/** What puts a midfielder in attacking midfield. */
+const ATTACKING = { archetypeid: "10" };
+
 /**
  * One Match: Kabeeble takes a good or the best option with 20% of 200
  * choices, tinbs_irl with 40% of 200, and their midfielder with 30% of 300.
- * All three are midfielders.
+ * All three are
+ * in attacking midfield.
  */
 function oneMatch(): AddMatchBody {
   const match = bare(win());
-  playing(match, OUR_CLUB_ID, KABEEBLE, verdicts(10, 30, 100, 60));
-  playing(match, OUR_CLUB_ID, TINBS, verdicts(30, 50, 80, 40));
-  playing(match, OPPONENT_ID, THEIR_MIDFIELDER, verdicts(30, 60, 150, 60));
+  playing(match, OUR_CLUB_ID, KABEEBLE, verdicts(10, 30, 100, 60), ATTACKING);
+  playing(match, OUR_CLUB_ID, TINBS, verdicts(30, 50, 80, 40), ATTACKING);
+  playing(
+    match,
+    OPPONENT_ID,
+    THEIR_MIDFIELDER,
+    verdicts(30, 60, 150, 60),
+    ATTACKING,
+  );
   return match;
 }
 
@@ -63,7 +73,7 @@ test.beforeEach(async ({ fakeEa }) => {
   }
 });
 
-test("Analysis sets our club beside the opponents and each squad member against a typical opponent in their position", async ({
+test("Analysis sets our club beside the opponents and each squad member against a typical opponent in the same job", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -85,9 +95,9 @@ test("Analysis sets our club beside the opponents and each squad member against 
     "30% good or best · 20% should have passed elsewhere",
   );
 
-  // The squad members, the furthest ahead of their position's opponents first.
+  // The squad members, the furthest ahead of opponents in the same job first.
   await expect(section).toContainText(
-    "Each squad member is set against a typical opponent in their main position",
+    "In each job, the squad member furthest ahead of a typical opponent comes first.",
   );
   const members = section
     .getByRole("list")
@@ -96,15 +106,15 @@ test("Analysis sets our club beside the opponents and each squad member against 
   await expect(members).toHaveCount(2);
   await expect(members.nth(0)).toContainText("tinbs_irl");
   await expect(members.nth(0)).toContainText(
-    "40% good or best · 10 points above a typical opposing midfielder (30%)",
+    "40% good or best · 10 points above a typical opposing attacking midfielder (30%)",
   );
   await expect(members.nth(1)).toContainText("Kabeeble");
   await expect(members.nth(1)).toContainText(
-    "20% good or best · 10 points below a typical opposing midfielder (30%)",
+    "20% good or best · 10 points below a typical opposing attacking midfielder (30%)",
   );
   await expect(members.nth(1).getByRole("link")).toHaveAttribute(
     "href",
-    `/players/${KABEEBLE}`,
+    `/players/${KABEEBLE}?job=attacking-midfield`,
   );
 
   // Every share is in the bar's own name, best first.
@@ -130,7 +140,7 @@ test("Analysis sets our club beside the opponents and each squad member against 
   await expect(section).toContainText("EA judges every pass and shot.");
 });
 
-test("a forward ahead of opposing forwards ranks above a midfielder who trails opposing midfielders", async ({
+test("each job is ranked on its own, against opponents doing the same", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -141,9 +151,15 @@ test("a forward ahead of opposing forwards ranks above a midfielder who trails o
   playing(match, OPPONENT_ID, THEIR_FORWARD, verdicts(20, 40, 180, 60));
   // Two midfielders against their midfielder's 45%: Kabeeble level on 45%,
   // tinbs_irl behind on 35%, which is still more than Loltown95's 30%.
-  playing(match, OUR_CLUB_ID, KABEEBLE, verdicts(45, 90, 105, 60));
-  playing(match, OUR_CLUB_ID, TINBS, verdicts(30, 75, 135, 60));
-  playing(match, OPPONENT_ID, THEIR_MIDFIELDER, verdicts(45, 90, 105, 60));
+  playing(match, OUR_CLUB_ID, KABEEBLE, verdicts(45, 90, 105, 60), ATTACKING);
+  playing(match, OUR_CLUB_ID, TINBS, verdicts(30, 75, 135, 60), ATTACKING);
+  playing(
+    match,
+    OPPONENT_ID,
+    THEIR_MIDFIELDER,
+    verdicts(45, 90, 105, 60),
+    ATTACKING,
+  );
   await fakeEa.addMatch(match);
   await triggerPoll();
 
@@ -159,11 +175,11 @@ test("a forward ahead of opposing forwards ranks above a midfielder who trails o
   );
   await expect(members.nth(1)).toContainText("Kabeeble");
   await expect(members.nth(1)).toContainText(
-    "45% good or best · level with a typical opposing midfielder (45%)",
+    "45% good or best · level with a typical opposing attacking midfielder (45%)",
   );
   await expect(members.nth(2)).toContainText("tinbs_irl");
   await expect(members.nth(2)).toContainText(
-    "35% good or best · 10 points below a typical opposing midfielder (45%)",
+    "35% good or best · 10 points below a typical opposing attacking midfielder (45%)",
   );
   for (const member of await members.all()) {
     await expect(member).not.toContainText("Small sample");
@@ -220,9 +236,9 @@ test("a small sample is said in words and listed last, and a handful of choices 
 }) => {
   const match = bare(win());
   // Kabeeble: 25% good or best, but of only 40 choices.
-  playing(match, OUR_CLUB_ID, KABEEBLE, verdicts(2, 8, 20, 10));
+  playing(match, OUR_CLUB_ID, KABEEBLE, verdicts(2, 8, 20, 10), ATTACKING);
   // tinbs_irl: 20% of 300.
-  playing(match, OUR_CLUB_ID, TINBS, verdicts(30, 30, 180, 60));
+  playing(match, OUR_CLUB_ID, TINBS, verdicts(30, 30, 180, 60), ATTACKING);
   // Loltown95: 5 choices, too few to share out.
   playing(match, OUR_CLUB_ID, LOLTOWN, verdicts(1, 1, 2, 1));
   await fakeEa.addMatch(match);
@@ -240,7 +256,7 @@ test("a small sample is said in words and listed last, and a handful of choices 
   await expect(members.nth(1)).toContainText("Kabeeble");
   // No opponent has detail here, so there is nobody to set them against.
   await expect(members.nth(1)).toContainText(
-    "25% good or best · too few opposing midfielders to compare with",
+    "25% good or best · too few opposing attacking midfielders to compare with",
   );
   await expect(members.nth(1)).toContainText("Small sample");
   await expect(section.getByText("Loltown95")).toHaveCount(0);
@@ -248,7 +264,7 @@ test("a small sample is said in words and listed last, and a handful of choices 
   await expect(bar(section, "Our club")).toContainText("345 choices");
 });
 
-test("a profile sets the squad member beside a typical opponent in their position and our club", async ({
+test("a profile sets the squad member beside a typical opponent in the same job and our club", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -259,7 +275,7 @@ test("a profile sets the squad member beside a typical opponent in their positio
   await page.goto(`/players/${KABEEBLE}`);
   const section = choices(page);
   await expect(section).toContainText(
-    "beside a typical opposing midfielder and our club",
+    "beside a typical opposing attacking midfielder and our club",
   );
   const rows = section
     .getByRole("listitem")
@@ -268,7 +284,9 @@ test("a profile sets the squad member beside a typical opponent in their positio
   await expect(rows.nth(0)).toContainText("Kabeeble");
   await expect(rows.nth(0)).toContainText("200 choices");
   await expect(rows.nth(0)).toContainText("20% good or best");
-  await expect(rows.nth(1)).toContainText("Typical opposing midfielder");
+  await expect(rows.nth(1)).toContainText(
+    "Typical opposing attacking midfielder",
+  );
   await expect(rows.nth(1)).toContainText("30% good or best");
   await expect(rows.nth(2)).toContainText("Our club");
   await expect(rows.nth(2)).toContainText("30% good or best");

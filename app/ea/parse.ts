@@ -62,6 +62,8 @@ export interface ParsedAppearance {
   clubId: string;
   personaName: string | null;
   positionGroup: PositionGroup | null;
+  /** EA's `archetypeid`, the kind of player they built; null when it sent none. */
+  buildType: number | null;
   goals: number;
   assists: number;
   shots: number;
@@ -115,6 +117,13 @@ export function toPositionGroup(pos: unknown): PositionGroup | null {
   const group = String(pos ?? "").toLowerCase();
   return (POSITION_GROUPS as readonly string[]).includes(group)
     ? (group as PositionGroup)
+    : null;
+}
+
+/** A Build Type: a positive whole number, or null for anything else. */
+export function toBuildType(value: unknown): number | null {
+  return typeof value === "string" && /^[1-9]\d{0,3}$/.test(value)
+    ? Number(value)
     : null;
 }
 
@@ -277,6 +286,7 @@ function parseAppearance(
     clubId,
     personaName: stats.playername || null,
     positionGroup: toPositionGroup(stats.pos),
+    buildType: toBuildType(stats.archetypeid),
     goals: toInt(stats.goals),
     assists: toInt(stats.assists),
     shots: toInt(stats.shots),

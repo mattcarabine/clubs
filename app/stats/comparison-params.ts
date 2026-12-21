@@ -1,7 +1,7 @@
 /**
  * A Comparison's URL format (CLUBS-20): which two Squad Members and which
  * Matches ("All matches" or "Played together"). Lives in the URL next to the
- * filter (whose "Main position only" applies to both sides) and source, so a
+ * filter (whose Job applies to both sides) and source, so a
  * Comparison can be shared:
  *
  *   /compare?players=256171605,380993182&scope=together
@@ -92,8 +92,8 @@ export function canonicalComparisonParams(
 
 /**
  * The compare page for these Squad Members, opened from a page with the
- * global filter in `from` (the Squad table, a profile). The filter, "Main
- * position only" included, and the source carry over.
+ * global filter in `from` (the Squad table, a profile). The filter and the source
+ * carry over; a Job picked there does not, since the two may not share it.
  */
 export function comparePath(
   from: URLSearchParams,
@@ -101,11 +101,9 @@ export function comparePath(
 ): string {
   const next = writeComparisonPlayers(
     writeStatsSource(
-      // A position picked on a profile stays there: each side of Compare
-      // counts its own Main Position.
       writeStatsFilter(new URLSearchParams(), {
         ...parseStatsFilter(from),
-        position: undefined,
+        job: undefined,
       }),
       parseStatsSource(from),
     ),

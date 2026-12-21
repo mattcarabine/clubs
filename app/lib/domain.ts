@@ -36,6 +36,58 @@ export const POSITION_GROUP_ABBR: Record<PositionGroup, string> = {
   Forward: "FWD",
 };
 
+/**
+ * What a player did in one Match (docs/adr/0010): their Position Group, with
+ * midfield cut in two by EA's Build Type, since one midfielder scores and
+ * another wins the ball back. The values double as `?job=` and write-up keys.
+ */
+export type Job =
+  | "forward"
+  | "attacking-midfield"
+  | "deep-midfield"
+  | "defence"
+  | "goalkeeper";
+
+/** Up front to in goal: the order every list of Jobs uses. */
+export const JOBS = [
+  "forward",
+  "attacking-midfield",
+  "deep-midfield",
+  "defence",
+  "goalkeeper",
+] as const satisfies readonly Job[];
+
+/** A Job in the words a page needs. */
+export interface JobWords {
+  /** Its heading, chip and table label: "Deep midfield". */
+  label: string;
+  /** Where in a sentence: "their matches in deep midfield". */
+  where: string;
+  /** Who does it: "a typical opposing deep midfielder". */
+  player: string;
+}
+
+export const JOB_WORDS: Record<Job, JobWords> = {
+  forward: { label: "Up front", where: "up front", player: "forward" },
+  "attacking-midfield": {
+    label: "Attacking midfield",
+    where: "in attacking midfield",
+    player: "attacking midfielder",
+  },
+  "deep-midfield": {
+    label: "Deep midfield",
+    where: "in deep midfield",
+    player: "deep midfielder",
+  },
+  defence: { label: "Defence", where: "in defence", player: "defender" },
+  goalkeeper: { label: "In goal", where: "in goal", player: "goalkeeper" },
+};
+
+/** A Job's label, or what a table calls Appearances with none. */
+export function jobLabel(job: Job | null): string {
+  return job === null ? "Unknown" : JOB_WORDS[job].label;
+}
+
 /** Hot form or Cold form: a Squad Member's last 5 ratings well above or below their usual. */
 export type FormStatus = "hot" | "cold";
 

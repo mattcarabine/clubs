@@ -2,12 +2,12 @@
  * Compare (CLUBS-20): two Squad Members side by side as a broadcast tale of
  * the tape. Squad Member A is on the left in blue, B on the right in green.
  *
- *   /compare?players=A,B&scope=together&positions=all&source=ea
+ *   /compare?players=A,B&scope=together&job=deep-midfield
  *
  * Recorded mode shows the headline stats, both rating runs on one chart and
  * Our Club's record, over every Match each played or only their Shared
- * Matches ("Played together"). With "Main position only" (the default),
- * each side counts only its own Main Position.
+ * Matches ("Played together"), both in one Job they have each done
+ * (CLUBS-107) unless "All jobs" is picked.
  * Below them, "Rise and fall together?" (CLUBS-66) asks whether the two rate
  * well and badly in the same Matches, over every Shared Match.
  * EA totals mode shows the headline stats only: EA has no per-Match data.
@@ -23,6 +23,7 @@ import {
   ChoiceBars,
   EmptyState,
   FilterBar,
+  JobFilter,
   LineChart,
   PageHeader,
   SERIES_COLORS,
@@ -34,6 +35,7 @@ import {
   type TapeRow,
 } from "~/components";
 import { getDb } from "~/db/client";
+import { JOB_WORDS } from "~/lib/domain";
 import {
   formatCount,
   formatDecimal,
@@ -96,7 +98,7 @@ export async function loader({ request }: Route.LoaderArgs) {
           ...(await getComparison(db, filter, comparison)),
         };
   // A repeated or unknown ID leaves its side to the picker: drop it from
-  // the URL, so each side keeps its own Position Groups.
+  // the URL.
   const canonical = canonicalComparisonParams(
     params,
     comparison,
@@ -125,18 +127,13 @@ export default function Compare({ loaderData }: Route.ComponentProps) {
             : "Two Squad Members, side by side"
         }
       />
-      <FilterBar filter={filter} source={source} positions />
+      <FilterBar filter={filter} source={source} />
       <PlayerPlates
         members={members}
         players={players}
         formIndicators={
           loaderData.source === "recorded"
             ? loaderData.sides.map((s) => s.formIndicator)
-            : undefined
-        }
-        mainPositions={
-          loaderData.source === "recorded"
-            ? loaderData.sides.map((s) => s.mainPosition)
             : undefined
         }
       />
@@ -169,19 +166,28 @@ function names(data: CompareData): readonly [string, string | null] {
 }
 
 function RecordedComparison(data: CompareDataFor<"recorded">) {
-  const { sides, shared, comparison, link, players } = data;
+  const { sides, shared, comparison, link, players, jobs, job } = data;
   const twoSides = sides.length === 2;
   const scope = twoSides ? comparison.scope : "all";
+  // "…in deep midfield", or nothing when every Job counts.
+  const where = job ? ` ${JOB_WORDS[job].where}` : "";
   return (
     <>
+      <JobFilter jobs={jobs} value={job} allowAll={jobs.length > 0} />
+      {twoSides && jobs.length === 0 && (
+        <p data-testid="no-shared-job" className="mb-6 text-ink-soft text-sm">
+          They haven't done the same job in these matches, so this sets
+          everything each did side by side.
+        </p>
+      )}
       {twoSides && <ScopeToggle scope={scope} />}
       <section aria-label="Headline stats" className="mb-8">
         <SectionHeading
           title="Headline stats"
           subtitle={
             scope === "together"
-              ? `Only the ${formatCount(shared?.played ?? 0, "Match", "Matches")} they played together`
-              : "Every Match each played"
+              ? `Only the ${formatCount(shared?.played ?? 0, "match", "matches")} they played together${where && `, and what each did${where}`}`
+              : `Every match each played${where}`
           }
         />
         <TaleOfTheTape
@@ -244,7 +250,7 @@ function RecordedComparison(data: CompareDataFor<"recorded">) {
             <>
               <SectionHeading
                 title="Team record"
-                subtitle="Our Club's results in the Matches each played"
+                subtitle={`Our results in the matches each played${where}`}
               />
               <TaleOfTheTape
                 caption="Team record"

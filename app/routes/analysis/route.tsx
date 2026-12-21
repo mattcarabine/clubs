@@ -6,11 +6,10 @@
  * Outcome Split: what changes between Wins and Dropped Points ("draws and defeats" in copy), from
  * performance, personnel and circumstances, led by the five biggest
  * differences in plain English. Last, "Over time": the Skill Rating and
- * Division history, unfiltered. "Main position only" applies only to the
- * per-player table.
+ * Division history, unfiltered. Whatever is about one Squad Member is split
+ * by Job (CLUBS-107), except Our Club with and without them.
  */
 import { env } from "cloudflare:workers";
-import { useSearchParams } from "react-router";
 
 import { CLUB_SUBJECT, latestWriteup } from "~/ai/writeups";
 import {
@@ -20,15 +19,14 @@ import {
   type DataTableColumn,
   EmptyState,
   FilterBar,
-  MainPositionToggle,
   numberColumn,
   PageHeader,
-  ScrollRail,
   SectionHeading,
   SmallSampleTag,
   WinRateBarChart,
 } from "~/components";
 import { getDb } from "~/db/client";
+import { JOB_WORDS, jobLabel } from "~/lib/domain";
 import { formatLondonShortDate } from "~/lib/london-time";
 import {
   formatCount,
@@ -37,7 +35,7 @@ import {
   formatPointsGap,
 } from "~/lib/number-format";
 import { pageMeta } from "~/lib/page-meta";
-import { playerPath } from "~/lib/paths";
+import { playerJobPath, playerPath } from "~/lib/paths";
 import {
   type AfterResultSplit,
   clubSnapshots,
@@ -47,13 +45,13 @@ import {
   getOutcomeSplit,
   getPeriodComparison,
   getWinChanceAnalysis,
+  JOB_OUTLIER_GAP,
+  type JobOutlier,
   listKickoffs,
   listMatches,
   MIN_SPLIT_MATCHES,
   PLAYER_SPLIT_STATS,
   type PlayerSplitRow,
-  POSITION_OUTLIER_GAP,
-  type PositionOutlier,
   parseCompareRequest,
   resolveStatsFilter,
   resultsTimeline,
@@ -64,10 +62,10 @@ import {
   summariseRecord,
   unlistedByDay,
   unlistedMatches,
+  type WithWithout,
   winRateBucket,
   winRateGap,
 } from "~/stats";
-import { parseStatsFilter, writeStatsFilter } from "~/stats/filter";
 
 import type { Route } from "./+types/route";
 import { CampaignSection, campaignsView } from "./campaigns";
@@ -104,9 +102,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     matches,
     campaign,
   ] = await Promise.all([
-    getOutcomeSplit(db, filter, {
-      mainPositionOnly: filter.mainPositionOnly,
-    }),
+    getOutcomeSplit(db, filter),
     getWinChanceAnalysis(db, filter),
     latestWriteup(db, "club", CLUB_SUBJECT),
     clubSnapshots(db),
@@ -230,12 +226,7 @@ export default function Analysis({ loaderData }: Route.ComponentProps) {
           </>
         )}
         {split.choices && <ChoicesSection choices={split.choices} />}
-        {split.ready && (
-          <SplitDetails
-            split={split}
-            mainPositionOnly={filter.mainPositionOnly}
-          />
-        )}
+        {split.ready && <SplitDetails split={split} />}
         <WinChanceSection
           winChance={winChance}
           byStrength={split.ready ? split.byStrength : undefined}
@@ -349,20 +340,14 @@ function CircumstancesSection({
 }
 
 /** By humans, after a result, and per Squad Member. */
-function SplitDetails({
-  split,
-  mainPositionOnly,
-}: {
-  split: OutcomeSplitData;
-  mainPositionOnly: boolean;
-}) {
+function SplitDetails({ split }: { split: OutcomeSplitData }) {
   return (
     <>
       <HumansSection byHumans={split.byHumans} />
 
       <AfterResultSection splits={split.afterResult} />
 
-      <PlayerSection split={split} mainPositionOnly={mainPositionOnly} />
+      <PlayerSection split={split} />
     </>
   );
 }
@@ -410,28 +395,12 @@ function AfterResultSection({
   );
 }
 
-function PlayerSection({
-  split,
-  mainPositionOnly,
-}: {
-  split: OutcomeSplitData;
-  mainPositionOnly: boolean;
-}) {
-  const [, setSearchParams] = useSearchParams();
-  const setMainPositionOnly = (next: boolean) =>
-    setSearchParams(
-      (params) =>
-        writeStatsFilter(params, {
-          ...parseStatsFilter(params),
-          mainPositionOnly: next,
-        }),
-      { preventScrollReset: true },
-    );
+function PlayerSection({ split }: { split: OutcomeSplitData }) {
   return (
     <section aria-label="Squad Members" className="flex flex-col gap-4">
       <SectionHeading
         title="Squad members"
-        subtitle="How each squad member plays, and how much our results depend on it. The position toggle changes this table only."
+        subtitle="How each squad member plays, and how much our results depend on it. Someone who has done more than one job has a row for each."
       />
       <dl
         aria-label="Key"
@@ -444,20 +413,12 @@ function PlayerSection({
           </div>
         ))}
       </dl>
-      <div className="border-shale-700 border-t-2 bg-shale-900">
-        <ScrollRail className="px-3 py-3 sm:px-4">
-          <MainPositionToggle
-            value={mainPositionOnly}
-            onChange={setMainPositionOnly}
-          />
-        </ScrollRail>
-      </div>
       <DataTable
         caption="Squad Members in Wins against draws and defeats"
         columns={PLAYER_COLUMNS}
         rows={split.players}
-        rowKey={(r) => r.playerId}
-        rowHref={(r) => playerPath(r.playerId)}
+        rowKey={(r) => `${r.playerId}-${r.job}`}
+        rowHref={(r) => playerJobPath(r.playerId, r.job)}
         initialSort={{ columnId: "swing", direction: "desc" }}
         empty={
           <EmptyState
@@ -472,28 +433,41 @@ function PlayerSection({
 }
 
 /**
- * Under the Squad Members table (CLUBS-78): Win % by how many Squad Members
- * played, beside the position outliers when there are any.
+ * Under the Squad Members table (CLUBS-78): Our Club with and without each
+ * of them, whatever the Job, beside Win % by how many played, then the Job
+ * outliers when there are any.
  */
 function SquadSizeSplits({ split }: { split: OutcomeSplitData }) {
-  const hasOutliers = split.positionOutliers.length > 0;
   return (
-    <div
-      className={`grid gap-4 lg:gap-x-6 ${hasOutliers ? "lg:grid-cols-2" : ""}`}
-    >
+    <div className="grid gap-4 lg:grid-cols-2 lg:gap-x-6">
+      <ChartFrame
+        title="With and without"
+        subtitle={`Our win % when each of them played, whatever the job, and when they didn't. The gap needs ${MIN_SPLIT_MATCHES} matches each way.`}
+      >
+        <DataTable
+          caption="With and without"
+          columns={WITH_WITHOUT_COLUMNS}
+          rows={split.withWithout}
+          rowKey={(r) => r.playerId}
+          rowHref={(r) => playerPath(r.playerId)}
+          initialSort={{ columnId: "gap", direction: "desc" }}
+        />
+      </ChartFrame>
       <ChartFrame title="By squad members playing">
         <WinRateBarChart
           label="Win % by squad members playing"
           buckets={split.bySquadSize}
         />
       </ChartFrame>
-      {hasOutliers && (
-        <DataTable
-          caption="Position outliers"
-          columns={outlierColumns}
-          rows={split.positionOutliers}
-          rowKey={(r) => `${r.playerId}-${r.positionGroup}`}
-        />
+      {split.jobOutliers.length > 0 && (
+        <div className="min-w-0 lg:col-span-2">
+          <DataTable
+            caption="Job outliers"
+            columns={outlierColumns}
+            rows={split.jobOutliers}
+            rowKey={(r) => `${r.playerId}-${r.job}`}
+          />
+        </div>
       )}
     </div>
   );
@@ -507,10 +481,6 @@ const SQUAD_KEY: readonly [string, string][] = [
   ],
   ["Floor", "The rating they hit in 4 of 5 matches. High is reliably good."],
   ["Spread", "How much their ratings go up and down. Low is steady."],
-  [
-    "With and without",
-    `Our win % in matches they played and in ones they didn't, whatever the position. The gap needs ${MIN_SPLIT_MATCHES} matches each way.`,
-  ],
   [
     "W and D/L",
     "Their stats in wins, and in draws and defeats, per 90 minutes.",
@@ -552,13 +522,13 @@ function squadMemberColumn<
   };
 }
 
-const outlierColumns: DataTableColumn<PositionOutlier>[] = [
+const outlierColumns: DataTableColumn<JobOutlier>[] = [
   {
     id: "name",
-    header: `In a position (gap ${POSITION_OUTLIER_GAP}+ pts)`,
-    cell: (r) => `${r.name} at ${r.positionGroup}`,
+    header: `In one job (gap ${JOB_OUTLIER_GAP}+ pts)`,
+    cell: (r) => `${r.name} ${JOB_WORDS[r.job].where}`,
   },
-  ...splitColumns<PositionOutlier>("at", "otherwise"),
+  ...splitColumns<JobOutlier>("there", "otherwise"),
 ];
 
 /**
@@ -605,32 +575,29 @@ const SWING_COLUMNS: DataTableColumn<PlayerSplitRow>[] = [
   ),
 ];
 
-/** Our Win % in every Match they played against every one they didn't (CLUBS-78). */
-const WITH_WITHOUT_COLUMNS: DataTableColumn<PlayerSplitRow>[] = [
-  numberColumn(
-    "with-win",
-    "Win % with",
-    (r) => r.withWithout?.group.winPercentage ?? null,
-    formatPercentage,
-  ),
-  numberColumn(
-    "without-win",
-    "Win % without",
-    (r) => r.withWithout?.rest.winPercentage ?? null,
-    formatPercentage,
-  ),
-  numberColumn(
-    "with-gap",
-    "With gap",
-    (r) => (r.withWithout ? winRateGap(r.withWithout) : null),
-    formatPointsGap,
-  ),
+/** Our Win % in every Match they played against every one they didn't, whatever the Job (CLUBS-78). */
+const WITH_WITHOUT_COLUMNS: DataTableColumn<WithWithout>[] = [
+  squadMemberColumn(),
+  ...splitColumns<WithWithout>("with", "without"),
 ];
 
+/** The Squad Member with the Job the row is about under their name. */
+const memberInJobColumn: DataTableColumn<PlayerSplitRow> = {
+  id: "name",
+  header: "Squad member",
+  cell: (r) => (
+    <span className="flex flex-col items-start">
+      {r.former ? `${r.name} (former)` : r.name}
+      <span className="font-normal text-ink-muted text-xs">
+        {jobLabel(r.job)}
+      </span>
+    </span>
+  ),
+};
+
 const PLAYER_COLUMNS: DataTableColumn<PlayerSplitRow>[] = [
-  squadMemberColumn(),
+  memberInJobColumn,
   ...SWING_COLUMNS,
-  ...WITH_WITHOUT_COLUMNS,
   ...PLAYER_SPLIT_STATS.flatMap((stat) =>
     (["wins", "dropped"] as const).map((side) =>
       numberColumn<PlayerSplitRow, number | null>(

@@ -5,7 +5,6 @@ import {
   buildHistory,
   buildState,
   formSeries,
-  positionGroupSplit,
   proPositionName,
 } from "./player";
 import type { SnapshotPoint } from "./snapshots";
@@ -29,6 +28,7 @@ function appearance(overrides: Partial<SquadAppearance> = {}): SquadAppearance {
     dnf: false,
     teammateDroppedOut: false,
     positionGroup: "Midfielder",
+    job: "deep-midfield",
     goals: 0,
     assists: 0,
     shots: 0,
@@ -71,37 +71,6 @@ describe("formSeries", () => {
   it("leaves pass % null with no pass attempts", () => {
     const [point] = formSeries([appearance({ passAttempts: 0 })]);
     expect(point.passPercentage).toBeNull();
-  });
-});
-
-describe("positionGroupSplit", () => {
-  it("totals Appearances, average rating and G+A per Position Group", () => {
-    const split = positionGroupSplit([
-      appearance({ positionGroup: "Forward", rating: 8, goals: 2 }),
-      appearance({ positionGroup: "Midfielder", rating: 6, assists: 1 }),
-      appearance({ positionGroup: "Forward", rating: 7, assists: 1 }),
-      appearance({ positionGroup: null, rating: null }),
-    ]);
-    expect(split).toEqual([
-      {
-        positionGroup: "Forward",
-        appearances: 2,
-        averageRating: 7.5,
-        goalContributions: 3,
-      },
-      {
-        positionGroup: "Midfielder",
-        appearances: 1,
-        averageRating: 6,
-        goalContributions: 1,
-      },
-      {
-        positionGroup: null,
-        appearances: 1,
-        averageRating: null,
-        goalContributions: 0,
-      },
-    ]);
   });
 });
 

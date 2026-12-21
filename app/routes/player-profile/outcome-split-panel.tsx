@@ -1,9 +1,4 @@
-import {
-  DataTable,
-  type DataTableColumn,
-  numberColumn,
-  SmallSampleTag,
-} from "~/components";
+import { DataTable, type DataTableColumn, SmallSampleTag } from "~/components";
 import {
   formatDecimal,
   formatPercentage,
@@ -13,7 +8,6 @@ import {
   PLAYER_SPLIT_STATS,
   type PlayerOutcomeSplit,
   type PlayerSplitStat,
-  type PositionGroupWinRecord,
   type Swing,
 } from "~/stats/outcome-split";
 import type { Consistency } from "~/stats/rating-context";
@@ -26,9 +20,8 @@ type OutcomeSplitPanelProps = {
 
 /**
  * "Wins vs draws and defeats" (CLUBS-25): the Squad Member's stats in Wins
- * beside the same stats in Dropped Points, and the Win % at each Position
- * Group (every one played), all following the profile's filters and "Main
- * position only".
+ * beside the same stats in Dropped Points, over the Appearances the profile
+ * counts.
  * The profile shows it only when there are Appearances to split.
  */
 export function OutcomeSplitPanel({
@@ -56,20 +49,12 @@ export function OutcomeSplitPanel({
     <>
       <SwingLine swing={swing} />
       <ConsistencyLine consistency={consistency} />
-      <div className="grid gap-6 lg:grid-cols-2">
-        <DataTable
-          caption="Wins against draws and defeats"
-          columns={statColumns}
-          rows={PLAYER_SPLIT_STATS}
-          rowKey={(s) => s.id}
-        />
-        <DataTable
-          caption="Win % at each Position Group"
-          columns={POSITION_COLUMNS}
-          rows={split.byPositionGroup}
-          rowKey={(r) => r.positionGroup ?? "unknown"}
-        />
-      </div>
+      <DataTable
+        caption="Wins against draws and defeats"
+        columns={statColumns}
+        rows={PLAYER_SPLIT_STATS}
+        rowKey={(s) => s.id}
+      />
     </>
   );
 }
@@ -111,14 +96,3 @@ function ConsistencyLine({ consistency }: { consistency: Consistency }) {
     </p>
   );
 }
-
-const POSITION_COLUMNS: DataTableColumn<PositionGroupWinRecord>[] = [
-  {
-    id: "group",
-    header: "Position Group",
-    cell: (r) => r.positionGroup ?? "Unknown",
-  },
-  numberColumn("played", "Played", (r) => r.played),
-  numberColumn("wins", "Wins", (r) => r.wins),
-  numberColumn("win", "Win %", (r) => r.winPercentage, formatPercentage),
-];

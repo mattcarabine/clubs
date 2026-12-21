@@ -163,6 +163,11 @@ export const appearances = sqliteTable(
       .notNull()
       .references(() => clubs.clubId),
     positionGroup: text().$type<PositionGroup>(),
+    /**
+     * EA's `archetypeid`, the kind of player they built. With the Position
+     * Group it gives the Job (docs/adr/0010). Null when EA sent none.
+     */
+    buildType: integer(),
     goals: integer().notNull(),
     assists: integer().notNull(),
     shots: integer().notNull(),

@@ -13,12 +13,14 @@ import {
   coachingWeekLastMoment,
   latestCoachingWeek,
 } from "~/lib/coaching-week";
+import { jobLabel } from "~/lib/domain";
 import { formatLondonDate } from "~/lib/london-time";
 import {
   coachingPlayerIds,
   EVENT_STATS,
   formatEventStat,
   getCoachingBriefs,
+  type JobCoachingBrief,
   type PlayerCoachingBrief,
   type SquadAppearance,
 } from "~/stats";
@@ -73,10 +75,10 @@ const INSTRUCTIONS = `Write this week's coaching notes for each Squad Member in 
 - For these notes you are the club's coach rather than a pundit: encouraging but honest, specific and practical.
 - "notes": one entry per Squad Member, using their playerId. "points" holds 2 to 4 short points, each one or two plain sentences: what is working, what to work on, and one concrete focus for next week, e.g. "Conversion fell to 18% while shots rose; take one more touch."
 - Name the Squad Member in the third person, by the name in the data, never "you": the whole squad reads every note.
-- Ground every point in their numbers: this week's Matches against their recent changes, their form, their stats by Position Group, their stats in wins against draws and defeats, and their all-time totals. Every number must be in the data.
-- "playsNow" is the position they play now. Their recent changes, form and "detail" count only their Matches there. When "byPositionGroup" shows they used to play somewhere else, judge them in the position they play now: fewer goals after a move back from forward to midfield is the new job, never a loss of form.
-- Each of this week's Appearances names its "positionGroup". For Matches played somewhere other than "playsNow", say what they did there on its own terms, and never set it against their numbers in another position.
-- "detail" sets the finer side of their week (through balls, ball won and lost, poor pass choices, fouls and the like) against their usual, per 90 minutes unless a percentage. Use it to say what changed in how they played, not just what the scoreline shows, and say each stat in football words.
+- Ground every point in their numbers: this week's Matches against their recent changes, their form, their stats in each job ("byJob"), their stats in wins against draws and defeats, and their all-time totals. Every number must be in the data.
+- The squad change jobs from Match to Match: up front, attacking midfield, deep midfield, defence or in goal. Each of this week's Appearances names its "job", and "jobsThisWeek" has one entry per job, with their recent changes and "detail" in that job alone.
+- Judge each Match by the job they did in it, and never set numbers from one job against another: fewer goals in deep midfield than up front is the job, never a loss of form. "form" already allows for this.
+- "detail" sets the finer side of their week (through balls, ball won and lost, poor pass choices, fouls and the like) against their usual in the same job, per 90 minutes unless a percentage. Use it to say what changed in how they played, not just what the scoreline shows, and say each stat in football words.
 - Honest means blunt about what went badly, but always about football, never the person, and never about a gap in EA's data.
 - Vary the points' openings and phrasing from player to player, and from the recent notes in the background.
 - Each point stands alone: no numbering, dashes or bullet characters, and no sign-off.`;
@@ -176,28 +178,21 @@ function outputSchema(playerIds: readonly string[]) {
 }
 
 function briefInput(brief: PlayerCoachingBrief) {
-  const { ready, improving, dropping } = brief.recentChanges;
   return {
     playerId: brief.playerId,
     name: brief.name,
-    playsNow: brief.mainPosition ?? "Unknown",
     thisWeek: {
       totals: totalsInput(brief.weekTotals),
       appearances: brief.week.map(appearanceInput),
     },
-    recentChanges: ready
-      ? {
-          improving: improving.map(changeInput),
-          droppingOff: dropping.map(changeInput),
-        }
-      : "Not enough Appearances yet to compare",
+    jobsThisWeek: brief.jobsInWeek.map(jobInput),
     form: brief.formIndicator
       ? `${brief.formIndicator.status === "hot" ? "Well above" : "Well below"} their usual ratings: ${brief.formIndicator.text}`
       : brief.formReady
         ? "Rating close to their usual"
-        : "Too few Matches in this position yet to say",
-    byPositionGroup: brief.byPositionGroup.map((totals) => ({
-      positionGroup: totals.positionGroup ?? "Unknown",
+        : "Too few Matches in the jobs they did yet to say",
+    byJob: brief.byJob.map(({ job, totals }) => ({
+      job: jobLabel(job),
       ...totalsInput(totals),
     })),
     inWinsAgainstTheRest: {
@@ -205,8 +200,27 @@ function briefInput(brief: PlayerCoachingBrief) {
       inDrawsAndDefeats: totalsInput(brief.outcomeSplit.dropped),
     },
     allTime: totalsInput(brief.allTime),
-    ...(brief.detail && {
-      detail: brief.detail.map(({ id, week, usual }) => ({
+  };
+}
+
+/** What they did in one job this week, beside how they usually do it. */
+function jobInput({
+  job,
+  weekTotals,
+  recentChanges: { ready, improving, dropping },
+  detail,
+}: JobCoachingBrief) {
+  return {
+    job: jobLabel(job),
+    totals: totalsInput(weekTotals),
+    recentChanges: ready
+      ? {
+          improving: improving.map(changeInput),
+          droppingOff: dropping.map(changeInput),
+        }
+      : "Not enough Appearances in this job yet to compare",
+    ...(detail && {
+      detail: detail.map(({ id, week, usual }) => ({
         stat: EVENT_STATS[id].label,
         thisWeek: formatEventStat(id, week),
         usual: formatEventStat(id, usual),
@@ -227,7 +241,7 @@ function appearanceInput(a: SquadAppearance) {
     date: formatLondonDate(a.playedAt, a.playedAt),
     matchType: a.matchType,
     ...resultInput({ ...a, opponent: { name: a.opponentName } }),
-    positionGroup: a.positionGroup ?? "Unknown",
+    job: jobLabel(a.job),
     ...appearanceStatsInput(a),
   };
 }

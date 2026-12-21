@@ -69,12 +69,11 @@ test("a Squad Member with five Appearances gets a summary of how they play, with
     summary.getByRole("heading", { name: "Player summary" }),
   ).toBeVisible();
   await expect(summary).toContainText(
-    /Fake paragraphs for Midfielder \(reply \d+\)\./,
+    /Fake paragraphs for deep-midfield \(reply \d+\)\./,
   );
   await expect(summary).toContainText(
-    `How ${KAB.name} plays as a midfielder, from every match on record. The filters don't change this.`,
+    `How ${KAB.name} plays in deep midfield, from every match on record. The filters don't change this.`,
   );
-  // One position written about, so nothing to pick.
   await expect(summary.getByRole("button")).toHaveCount(0);
   await expect(page.getByRole("main")).not.toContainText(AI_LABEL);
 
@@ -83,7 +82,7 @@ test("a Squad Member with five Appearances gets a summary of how they play, with
   await expect(playerSummary(page)).toHaveCount(0);
 });
 
-test("a Squad Member gets a summary for each position they have played five times, the main one first", async ({
+test("a Squad Member gets a summary for each job they have done five times, and the profile shows the one it is counting", async ({
   page,
   fakeEa,
   fakeAnthropic,
@@ -99,21 +98,29 @@ test("a Squad Member gets a summary for each position they have played five time
   ]);
   await drainSessions(fakeAnthropic, triggerPoll);
 
-  // One call covers both positions.
+  // One call covers both jobs.
   expect(await summaryRequests(fakeAnthropic)).toHaveLength(1);
 
   await page.goto(`/players/${KAB.id}`);
   const summary = playerSummary(page);
-  // Midfield is where he plays now (most of his last 10 Matches), so it leads.
-  await expect(summary.getByRole("button")).toHaveText([
-    "Midfielder",
-    "Forward",
+  // Up front is what he has done most, so the page opens on it.
+  await expect(summary).toContainText(/Fake paragraphs for forward/);
+  await expect(summary).toContainText(`How ${KAB.name} plays up front`);
+  const jobs = page.getByRole("group", { name: "Job", exact: true });
+  await expect(jobs.getByRole("button")).toHaveText([
+    "Up front",
+    "Deep midfield",
+    "Defence",
   ]);
-  await expect(summary).toContainText(/Fake paragraphs for Midfielder/);
-  await summary.getByRole("button", { name: "Forward" }).click();
-  await expect(summary).toContainText(/Fake paragraphs for Forward/);
-  await expect(summary).toContainText(`How ${KAB.name} plays as a forward`);
-  await expect(summary).not.toContainText(/Fake paragraphs for Midfielder/);
+
+  await page.goto(`/players/${KAB.id}?job=deep-midfield`);
+  await expect(summary).toContainText(/Fake paragraphs for deep-midfield/);
+  await expect(summary).not.toContainText(/Fake paragraphs for forward/);
+
+  // Nothing is written about a job done twice.
+  await page.goto(`/players/${KAB.id}?job=defence`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(KAB.name);
+  await expect(summary).toHaveCount(0);
 });
 
 test("a summary is written once, and again only after a week they played in", async ({

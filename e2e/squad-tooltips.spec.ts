@@ -1,13 +1,14 @@
 import type { Page } from "@playwright/test";
 
 import { win } from "./support/match-builders.ts";
+import { jobTable } from "./support/squad-tables.ts";
 import { expect, test } from "./support/test.ts";
 
 // CLUBS-81: each Squad table header says what its column means, in a tooltip
 // for mice and keyboards and as its accessible description.
 
 const ABOVE_TEAM =
-  "Rating against teammates' average in the same Matches: above 0 lifts the team";
+  "Rating against teammates' average in the same matches: above 0 lifts the team";
 
 test.beforeEach(async ({ fakeEa, triggerPoll }) => {
   await fakeEa.setPayload("clubs/matches", [], "leagueMatch");
@@ -15,12 +16,8 @@ test.beforeEach(async ({ fakeEa, triggerPoll }) => {
   await triggerPoll();
 });
 
-function squadTable(page: Page) {
-  return page.getByRole("table", { name: "Squad Members" });
-}
-
 function sortButton(page: Page, name: string) {
-  return squadTable(page)
+  return jobTable(page)
     .getByRole("columnheader", { name, exact: true })
     .getByRole("button");
 }
@@ -38,7 +35,7 @@ test("each header describes its column to screen readers", async ({ page }) => {
     ABOVE_TEAM,
   );
   await expect(sortButton(page, "Form")).toHaveAccessibleDescription(
-    "Average rating over the last 5 Appearances",
+    "Average rating over their last 5 matches in that job",
   );
 });
 
@@ -47,7 +44,7 @@ test("focusing a header with the keyboard shows its tooltip, and Esc hides it", 
 }) => {
   await page.goto("/squad");
   await expect(async () => {
-    await sortButton(page, "Squad Member").focus();
+    await sortButton(page, "Squad member").focus();
     await page.keyboard.press("Tab");
     await expect(sortButton(page, "G+A")).toBeFocused();
     await expect(tooltip(page)).toHaveText("Goals plus assists", {
@@ -64,9 +61,9 @@ test("Vs team is now called Above team, on the Squad table and in its legend", a
 }) => {
   await page.goto("/squad");
   await expect(
-    squadTable(page).getByRole("columnheader", { name: "Above team" }),
+    jobTable(page).getByRole("columnheader", { name: "Above team" }),
   ).toBeVisible();
-  await expect(page.getByText(ABOVE_TEAM)).toBeVisible();
+  await expect(page.getByText(ABOVE_TEAM).first()).toBeVisible();
   await expect(page.getByText(/Vs team/i)).toHaveCount(0);
 });
 
@@ -77,7 +74,7 @@ test.describe("on desktop", () => {
     page,
   }) => {
     await page.goto("/squad");
-    const header = squadTable(page).getByRole("columnheader", {
+    const header = jobTable(page).getByRole("columnheader", {
       name: "Above team",
     });
     await expect(async () => {
@@ -103,7 +100,7 @@ test.describe("on desktop", () => {
   }) => {
     await page.setViewportSize({ width: 1440, height: 500 });
     await page.goto("/squad");
-    const header = squadTable(page).getByRole("columnheader", {
+    const header = jobTable(page).getByRole("columnheader", {
       name: "Above team",
     });
     await expect(async () => {

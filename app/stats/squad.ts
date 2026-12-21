@@ -16,10 +16,10 @@ import { alias } from "drizzle-orm/sqlite-core";
 import type { Db } from "~/db/client";
 import { appearances, clubs, matches, players } from "~/db/schema";
 import type { MatchEvents } from "~/ea/events";
-import type { MatchType, Outcome } from "~/lib/domain";
+import { JOBS, type Job, type MatchType, type Outcome } from "~/lib/domain";
 import { displayName, isFormerSquadMember } from "~/roster";
 
-import type { PositionChoices } from "./choices";
+import type { JobChoices } from "./choices";
 import { toMatchType, toOutcome, toPositionGroup } from "./convert";
 import { eventCount, totalOf } from "./event-sql";
 import {
@@ -28,8 +28,8 @@ import {
   eventStatsOf,
 } from "./event-stats";
 import type { StatsFilter } from "./filter";
-import { inPosition, mainPosition } from "./positions";
-import { aboveTeam, matchRatings } from "./rating-context";
+import { inJob, type JobCount, jobCounts, jobOf } from "./jobs";
+import { aboveTeam, type MatchRatings, matchRatings } from "./rating-context";
 import {
   type FormIndicator,
   formIndicator,
@@ -60,6 +60,8 @@ export interface SquadAppearance extends AppearanceStats {
   playedAt: Date;
   opponentClubId: string;
   opponentName: string;
+  /** What they did in this Match (`jobOf`), or null when EA leaves it unclear. */
+  job: Job | null;
   goalsFor: number;
   goalsAgainst: number;
   outcome: Outcome;
@@ -150,11 +152,19 @@ export async function squadAppearances(
       match,
       opponentName,
     }) => {
-      const { matchId, clubId: _, positionGroup, ...stats } = appearance;
+      const {
+        matchId,
+        clubId: _,
+        positionGroup: storedPosition,
+        buildType,
+        ...stats
+      } = appearance;
+      const positionGroup = toPositionGroup(storedPosition);
       return {
         ...stats,
         ...(withEvents ? { events } : {}),
-        positionGroup: toPositionGroup(positionGroup),
+        positionGroup,
+        job: jobOf(positionGroup, buildType),
         name: displayName(appearance.playerId, personaName),
         matchId,
         matchType: toMatchType(match.matchType),
@@ -173,7 +183,7 @@ export async function squadAppearances(
 
 /**
  * The opposing humans' Appearances with Match Events in the Matches a filter
- * selects, for the Yardstick (`positionTotals`). Whoever played counts, on
+ * selects, for the Yardstick (`jobTotals`). Whoever played counts, on
  * either side of a rage quit: EA zeroes a quitter's named stats, never their
  * Match Events.
  */
@@ -185,6 +195,7 @@ export async function opponentEventAppearances(
   const rows = await db
     .select({
       positionGroup: appearances.positionGroup,
+      buildType: appearances.buildType,
       secondsPlayed: appearances.secondsPlayed,
       redCards: appearances.redCards,
       events: appearances.events,
@@ -199,24 +210,24 @@ export async function opponentEventAppearances(
         matchScope(db, filter, scope),
       ),
     );
-  return rows.map((row) => ({
+  return rows.map(({ positionGroup, buildType, ...row }) => ({
     ...row,
-    positionGroup: toPositionGroup(row.positionGroup),
+    job: jobOf(toPositionGroup(positionGroup), buildType),
   }));
 }
 
 /** Both clubs' choices in some Matches, before they are shared out (`choiceBreakdown`). */
 export interface ClubChoiceCounts {
-  /** One per Squad Member with Match Events in those Matches, by Position Group. */
-  players: { playerId: string; name: string; positions: PositionChoices[] }[];
-  /** The opposing humans' together, by Position Group. */
-  opponents: PositionChoices[];
+  /** One per Squad Member with Match Events in those Matches, by Job. */
+  players: { playerId: string; name: string; jobs: JobChoices[] }[];
+  /** The opposing humans' together, by Job. */
+  opponents: JobChoices[];
 }
 
 /**
  * Each Squad Member's choices (CLUBS-100) and the opposing humans' in the
- * Matches a filter selects, per Position Group (CLUBS-101), summed in SQL so
- * the Worker never parses a Match Events map for them. Whoever played counts,
+ * Matches a filter selects, per Job (CLUBS-107), summed in SQL so the Worker
+ * never parses a Match Events map for them. Whoever played counts,
  * on either side of a rage quit: EA zeroes a quitter's named stats, never
  * their Match Events. An Appearance with no Match Events adds no choices.
  */
@@ -225,8 +236,9 @@ export async function clubChoiceCounts(
   filter: StatsFilter,
   scope: ScopeOptions = {},
 ): Promise<ClubChoiceCounts> {
-  // One group per Squad Member and Position Group, and one per Position
-  // Group for every opposing human together.
+  // One group per Squad Member and one for every opposing human together, by
+  // Position Group and Build Type: `jobOf` alone says which Job that is, so
+  // a Job can come back as several rows, which `choiceBreakdown` adds up.
   const squadMember = sql<
     string | null
   >`case when ${isOurAppearance} then ${appearances.playerId} end`;
@@ -234,6 +246,7 @@ export async function clubChoiceCounts(
     .select({
       playerId: squadMember,
       positionGroup: appearances.positionGroup,
+      buildType: appearances.buildType,
       personaName: max(players.personaName),
       bestChoices: totalOf(eventCount("bestOptionTaken")),
       goodChoices: totalOf(eventCount("goodOptionTaken")),
@@ -244,13 +257,13 @@ export async function clubChoiceCounts(
     .innerJoin(matches, eq(matches.matchId, appearances.matchId))
     .leftJoin(players, eq(players.playerId, appearances.playerId))
     .where(and(isPlayedAppearanceSql, matchScope(db, filter, scope)))
-    .groupBy(squadMember, appearances.positionGroup);
+    .groupBy(squadMember, appearances.positionGroup, appearances.buildType);
   const squad = new Map<string, ClubChoiceCounts["players"][number]>();
-  const opponents: PositionChoices[] = [];
+  const opponents: JobChoices[] = [];
   for (const row of rows) {
     const { playerId, personaName } = row;
-    const position: PositionChoices = {
-      positionGroup: toPositionGroup(row.positionGroup),
+    const choices: JobChoices = {
+      job: jobOf(toPositionGroup(row.positionGroup), row.buildType),
       counts: {
         bestChoices: row.bestChoices,
         goodChoices: row.goodChoices,
@@ -259,15 +272,15 @@ export async function clubChoiceCounts(
       },
     };
     if (playerId === null) {
-      opponents.push(position);
+      opponents.push(choices);
       continue;
     }
     const member = squad.get(playerId) ?? {
       playerId,
       name: displayName(playerId, personaName),
-      positions: [],
+      jobs: [],
     };
-    member.positions.push(position);
+    member.jobs.push(choices);
     squad.set(playerId, member);
   }
   return { players: [...squad.values()], opponents };
@@ -287,78 +300,131 @@ export interface LeaderboardRow extends PlayerTotals {
   eventStats: EventStatValues | null;
 }
 
-export interface LeaderboardOptions extends ScopeOptions {
-  /** Include Former Squad Members (default: current squad only). */
-  includeFormer?: boolean;
-  /**
-   * Count only each Squad Member's Appearances in their Main Position
-   * (default: every Appearance). Pass `filter.mainPositionOnly`.
-   */
-  mainPositionOnly?: boolean;
-  /**
-   * Read Match Events and give each row its `eventStats` (default: null).
-   * Only for a page that shows them: parsing every map costs CPU.
-   */
-  eventStats?: boolean;
-}
-
 /**
- * One row per Squad Member with totals over the filtered Matches, most
- * Appearances first. With `mainPositionOnly`, the totals count only each
- * Squad Member's Appearances in their Main Position.
+ * One row per Squad Member with totals over some Appearances (oldest first),
+ * e.g. one Session's or one Job's, most Appearances first. `ratings` is
+ * everyone's in the same Matches, for Above team: pass it when these are
+ * only some of them.
  */
-export async function squadLeaderboard(
-  db: Db,
-  filter: StatsFilter,
-  {
-    includeFormer = false,
-    mainPositionOnly = false,
-    eventStats = false,
-    ...scope
-  }: LeaderboardOptions = {},
-): Promise<LeaderboardRow[]> {
-  const appearances = await squadAppearances(db, filter, {
-    ...scope,
-    withEvents: eventStats,
-  });
-  return leaderboardRows(appearances, {
-    includeFormer,
-    mainPositionOnly,
-  });
-}
-
-/** `squadLeaderboard`'s rows from Appearances already fetched (oldest first), e.g. one Session's. */
 export function leaderboardRows(
   appearances: readonly SquadAppearance[],
   {
     includeFormer = false,
-    mainPositionOnly = false,
-  }: Pick<LeaderboardOptions, "includeFormer" | "mainPositionOnly"> = {},
+    ratings = matchRatings(appearances),
+  }: {
+    /** Include Former Squad Members (default: current squad only). */
+    includeFormer?: boolean;
+    ratings?: MatchRatings;
+  } = {},
 ): LeaderboardRow[] {
-  const byPlayer = groupBy(appearances, (a) => a.playerId);
-  const ratings = matchRatings(appearances);
-  return [...byPlayer.entries()]
+  return [...groupBy(appearances, (a) => a.playerId).entries()]
     .map(([playerId, apps]) => {
       const name = apps[apps.length - 1].name;
-      // Where they play now, whichever Appearances the totals count.
-      const main = mainPosition(apps);
-      const selected = mainPositionOnly ? inPosition(apps, main) : apps;
       return {
         playerId,
         name,
         former: isFormerSquadMember(playerId),
-        ...summariseAppearances(selected),
-        positionGroup: main,
-        recentChange: recentChanges(selected, name).biggest,
-        formIndicator: formIndicator(selected),
-        aboveTeam: aboveTeam(selected, ratings).gap,
-        eventStats: eventStatsOf(selected),
+        ...summariseAppearances(apps),
+        recentChange: recentChanges(apps, name).biggest,
+        formIndicator: formIndicator(apps),
+        aboveTeam: aboveTeam(apps, ratings).gap,
+        eventStats: eventStatsOf(apps),
       };
     })
     .filter((row) => includeFormer || !row.former)
-    .sort(
-      (a, b) => b.appearances - a.appearances || a.name.localeCompare(b.name),
-    );
+    .sort(byAppearances);
+}
+
+/** `leaderboardRows` over the filtered Matches, e.g. those against one Opponent. One query. */
+export async function squadLeaderboard(
+  db: Db,
+  filter: StatsFilter,
+  { includeFormer, ...scope }: ScopeOptions & { includeFormer?: boolean } = {},
+): Promise<LeaderboardRow[]> {
+  return leaderboardRows(await squadAppearances(db, filter, scope), {
+    includeFormer,
+  });
+}
+
+/**
+ * One Squad Member's line over every Job together: only what adds up
+ * whatever they were doing. Anything that says how well they played is in
+ * `SquadTables.jobs`, one Job at a time.
+ */
+export interface OverallRow {
+  playerId: string;
+  name: string;
+  former: boolean;
+  appearances: number;
+  goals: number;
+  assists: number;
+  manOfTheMatch: number;
+  /** The Jobs they did, most Appearances first. */
+  jobs: JobCount[];
+  /** Hot or Cold form (CLUBS-40), each Match against their usual in its Job; null for neither. */
+  formIndicator: FormIndicator | null;
+}
+
+/** The Squad page: everyone's line, then a leaderboard for each Job. */
+export interface SquadTables {
+  overall: OverallRow[];
+  /** The Jobs anyone listed did, in `JOBS` order. */
+  jobs: { job: Job; rows: LeaderboardRow[] }[];
+}
+
+/** `SquadTables` over the filtered Matches, current squad only unless `includeFormer`. One query. */
+export async function getSquadTables(
+  db: Db,
+  filter: StatsFilter,
+  options: { includeFormer?: boolean } = {},
+): Promise<SquadTables> {
+  return squadTables(
+    await squadAppearances(db, filter, { withEvents: true }),
+    options,
+  );
+}
+
+/** `getSquadTables` from Appearances already fetched (oldest first). Pure; exported for unit tests. */
+export function squadTables(
+  appearances: readonly SquadAppearance[],
+  { includeFormer = false }: { includeFormer?: boolean } = {},
+): SquadTables {
+  const ratings = matchRatings(appearances);
+  const overall = [...groupBy(appearances, (a) => a.playerId).entries()]
+    .map(([playerId, apps]): OverallRow => {
+      const totals = summariseAppearances(apps);
+      return {
+        playerId,
+        name: apps[apps.length - 1].name,
+        former: isFormerSquadMember(playerId),
+        appearances: totals.appearances,
+        goals: totals.goals,
+        assists: totals.assists,
+        manOfTheMatch: totals.manOfTheMatch,
+        jobs: jobCounts(apps),
+        formIndicator: formIndicator(apps),
+      };
+    })
+    .filter((row) => includeFormer || !row.former)
+    .sort(byAppearances);
+  return {
+    overall,
+    jobs: JOBS.flatMap((job) => {
+      const rows = leaderboardRows(inJob(appearances, job), {
+        includeFormer,
+        ratings,
+      });
+      return rows.length > 0 ? [{ job, rows }] : [];
+    }),
+  };
+}
+
+/** Most Appearances first, then by name. */
+function byAppearances(
+  a: { appearances: number; name: string },
+  b: { appearances: number; name: string },
+): number {
+  return b.appearances - a.appearances || a.name.localeCompare(b.name);
 }
 
 /** A current Squad Member in Hot or Cold form. */
@@ -369,10 +435,10 @@ export interface SquadFormRow {
 }
 
 /**
- * The current Squad Members in Hot or Cold form (CLUBS-40) among Squad table
+ * The current Squad Members in Hot or Cold form (CLUBS-40) among the overall
  * rows, biggest gap first, for the Squad page's Form watch strip.
  */
-export function formWatch(rows: readonly LeaderboardRow[]): SquadFormRow[] {
+export function formWatch(rows: readonly OverallRow[]): SquadFormRow[] {
   const watch: SquadFormRow[] = [];
   for (const { playerId, name, former, formIndicator } of rows) {
     if (former || !formIndicator) continue;

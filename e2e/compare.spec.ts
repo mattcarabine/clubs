@@ -276,18 +276,10 @@ test("on EA totals the headline stats come from EA, and the chart and scope togg
   );
   await expect(page.getByText("EA gives no per-Match data")).toBeVisible();
 
-  // "Main position only" stays, disabled with the reason.
-  const position = filters(page).getByRole("group", {
-    name: "Position",
-    exact: true,
-  });
+  // EA's totals can't be split by job, so there is none to pick.
   await expect(
-    position.getByRole("button", { name: "Main position only" }),
-  ).toBeDisabled();
-  await expect(position).toHaveAttribute(
-    "title",
-    "EA's totals can't be split by position",
-  );
+    page.getByRole("group", { name: "Job", exact: true }),
+  ).toHaveCount(0);
 });
 
 test("ticking two Squad Members on the Squad table opens Compare for them", async ({
@@ -393,12 +385,12 @@ test("an unknown first ID moves the second Squad Member to A", async ({
     [{ player: BRAVO, pos: "midfielder" }],
   ]);
 
-  await page.goto(`/compare?players=999999999,${BRAVO.id}&positions=all`);
+  await page.goto(`/compare?players=999999999,${BRAVO.id}&job=all`);
   await expect(plate(page, "First")).toHaveAccessibleName(
     `First Squad Member: ${BRAVO.name}`,
   );
   await expectFigures(headline(page), "Appearances", ["2", "–"]);
-  expect(new URL(page.url()).searchParams.get("positions")).toBe("all");
+  expect(new URL(page.url()).searchParams.get("job")).toBe("all");
 });
 
 test("a plate's picker lists the whole Squad, marks the current pick and keeps out the other side's", async ({
@@ -481,12 +473,12 @@ test("changing the FilterBar changes both columns", async ({
   await expectFigures(table, "Appearances", ["1", "1"]);
 });
 
-test("each side counts its own main position (CLUBS-82)", async ({
+test("both sides count a job they have each done (CLUBS-107)", async ({
   page,
   fakeEa,
   triggerPoll,
 }) => {
-  // Alpha: 3 as Midfielder, 2 as Forward. Bravo: 4 as Forward.
+  // Alpha: 3 in deep midfield, 2 up front. Bravo: 4 up front.
   await recordMatches(fakeEa, triggerPoll, [
     [
       { player: ALPHA, pos: "midfielder" },
@@ -509,21 +501,25 @@ test("each side counts its own main position (CLUBS-82)", async ({
 
   await page.goto(`/compare?players=${ALPHA.id},${BRAVO.id}`);
   const table = headline(page);
-  const toggle = filters(page).getByRole("button", {
-    name: "Main position only",
-  });
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  await expectFigures(table, "Appearances", ["3", "4"]);
-  const plates = page.getByRole("region", { name: "Squad Members compared" });
-  await expect(plates.getByText("Main position: Midfielder")).toBeVisible();
-  await expect(plates.getByText("Main position: Forward")).toBeVisible();
+  const jobs = page.getByRole("group", { name: "Job", exact: true });
+  await expect(jobs.getByRole("button")).toHaveText(["Up front", "All jobs"]);
+  await expectFigures(table, "Appearances", ["2", "4"]);
 
-  await clickUntil(page, toggle, "positions", "all");
+  await clickUntil(
+    page,
+    jobs.getByRole("button", { name: "All jobs" }),
+    "job",
+    "all",
+  );
   await expectFigures(table, "Appearances", ["5", "4"]);
-  await expect(plates.getByText(/Main position:/)).toHaveCount(0);
 
-  await clickUntil(page, toggle, "positions", null);
-  await expectFigures(table, "Appearances", ["3", "4"]);
+  await clickUntil(
+    page,
+    jobs.getByRole("button", { name: "Up front" }),
+    "job",
+    null,
+  );
+  await expectFigures(table, "Appearances", ["2", "4"]);
 });
 
 test("Compare fits a 375px phone", async ({ page, fakeEa, triggerPoll }) => {
@@ -536,7 +532,7 @@ test("Compare fits a 375px phone", async ({ page, fakeEa, triggerPoll }) => {
 
   for (const query of [
     `players=${ALPHA.id},${BRAVO.id}`,
-    `players=${ALPHA.id},${BRAVO.id}&scope=together&positions=all`,
+    `players=${ALPHA.id},${BRAVO.id}&scope=together&job=all`,
     `players=${ALPHA.id},${BRAVO.id}&source=ea`,
     `players=${ALPHA.id}`,
     "",

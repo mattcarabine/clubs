@@ -62,7 +62,7 @@ describe("comparePath", () => {
     expect(comparePath(params(""), ["1"])).toBe("/compare?players=1");
   });
 
-  it("carries the filter, main position only included, and source", () => {
+  it("carries the filter and source, dropping retired params", () => {
     const path = comparePath(
       params("types=league&source=ea&positions=all&former=1&page=3"),
       ["1", "2"],
@@ -71,17 +71,13 @@ describe("comparePath", () => {
     expect(Object.fromEntries(search)).toEqual({
       types: "league",
       source: "ea",
-      positions: "all",
       players: "1,2",
     });
   });
 
-  it("leaves behind a position picked on a profile, but keeps every position", () => {
-    expect(comparePath(params("positions=forward"), ["1"])).toBe(
+  it("leaves behind a Job picked on a profile, which the two may not share", () => {
+    expect(comparePath(params("job=forward"), ["1"])).toBe(
       "/compare?players=1",
-    );
-    expect(comparePath(params("positions=all"), ["1"])).toBe(
-      "/compare?positions=all&players=1",
     );
   });
 });

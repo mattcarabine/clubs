@@ -1,19 +1,11 @@
 /**
  * Pure roll-ups for one Squad Member's profile (CLUBS-10): the per-Match form
- * series, the Position Group split, best Matches, and the EA build read out
+ * series, best Matches, and the EA build read out
  * of Snapshots (EA's totals are in `ea-totals.ts`). `player-profile.ts` feeds these from D1.
  */
-import type { PositionGroup } from "~/lib/domain";
-
-import {
-  average,
-  passPercentage,
-  ROLLING_WINDOW,
-  rollingAverage,
-} from "./formulas";
+import { passPercentage, ROLLING_WINDOW, rollingAverage } from "./formulas";
 import { type SnapshotPoint, snapshotNumber } from "./snapshots";
 import type { SquadAppearance } from "./squad";
-import { groupBy } from "./summaries";
 
 /** One Appearance as a point on the profile's form charts, oldest first. */
 export interface FormPoint {
@@ -46,28 +38,6 @@ export function formSeries(
     assists: a.assists,
     passPercentage: passPercentage(a.passesMade, a.passAttempts),
   }));
-}
-
-export interface PositionGroupSplit {
-  /** Null for Appearances where EA sent no position. */
-  positionGroup: PositionGroup | null;
-  appearances: number;
-  averageRating: number | null;
-  goalContributions: number;
-}
-
-/** Appearances, average rating and G+A for each Position Group, most Appearances first. */
-export function positionGroupSplit(
-  appearances: readonly SquadAppearance[],
-): PositionGroupSplit[] {
-  return [...groupBy(appearances, (a) => a.positionGroup).entries()]
-    .map(([positionGroup, apps]) => ({
-      positionGroup,
-      appearances: apps.length,
-      averageRating: average(apps.map((a) => a.rating)),
-      goalContributions: apps.reduce((sum, a) => sum + a.goals + a.assists, 0),
-    }))
-    .sort((a, b) => b.appearances - a.appearances);
 }
 
 /** The highest-rated Appearances, best first; the more recent wins a tie. Unrated ones never count. */

@@ -77,7 +77,7 @@ A figure worked out from a Squad Member's Match Events over a set of Appearances
 _Avoid_: Hidden stat, advanced stat, metric
 
 **Yardstick**:
-What an Event Stat is set against: the same figure for the opposing humans in the same Position Group, over the same minutes. On the page it is "a typical opposing midfielder".
+What an Event Stat is set against: the same figure for the opposing humans in the same Job, over the same minutes. On the page it is "a typical opposing deep midfielder".
 _Avoid_: Benchmark, baseline (that is a Squad Member's own earlier Appearances), league average
 
 **Influence**:
@@ -95,9 +95,12 @@ _Avoid_: Passing quality, pass rating, decision score
 **Position Group**:
 The coarse position EA reports for an Appearance: Goalkeeper, Defender, Midfielder or Forward. These exact names are used in the app too.
 
-**Main Position**:
-The Position Group a Squad Member plays now: the one most of their latest 10 Appearances with a position were in, among the Matches the filters select; a tie goes to the one they played most recently. It follows a change of position within a Session or two (CLUBS-104); until then it was the group played most of all, which left a Squad Member who moved judged in their old position. With "Main position only" on (the default, CLUBS-82), their stats count only their Appearances in it, so a midfielder and a forward are each judged where they play. A profile can show one of their other positions instead.
-_Avoid_: Position, role, attack, midfield, defence, GK/DEF/MID/FWD
+**Build Type**:
+EA's `archetypeid`, a whole number for the kind of player someone set up for a Match. EA names none of them. It splits midfield into two Jobs.
+
+**Job**:
+What a player did in one Match: up front, attacking midfield, deep midfield, defence or in goal. It is their Position Group, with a Midfielder of Build Type 9 or more in attacking midfield and 8 or less in deep midfield (CLUBS-107, ADR 0010). Squad Members change Jobs from Match to Match, so their stats are kept per Job and set against others doing the same one; only Appearances, goals, assists and man of the match are ever added up across Jobs. A Midfielder with no Build Type has no Job and counts only in that overall line.
+_Avoid_: Main position, position, role, archetype, GK/DEF/MID/FWD
 
 **Rage Quit**:
 A Match ended early because one side quit; EA awards the result to the side that stayed. Shown as "We rage quit" (EA records it as our loss) or "They rage quit" (the Opponent did, and it is our Win), and counted as "rage quits". Its result always counts, and since CLUBS-87 so do our Appearances in a Match we quit. There is no filter for rage quits and nothing skips them: scoreline records, runs and feats count one like any other Match (CLUBS-91). The one exception is a profile's "What goes with winning", which leaves rage quits out because a Match cut short has fewer of everything, and says so. A club's totals in a Match it quit count too (CLUBS-93), though the tackles and saves of whoever left cannot be restored. When the side that stayed led by fewer than three, EA records the Match as 3-0. The site uses the real score everywhere (Matt, 15 Nov), read from the players' `SCORE`, and keeps EA's beside it (`matches.awardedGoalsFor` / `awardedGoalsAgainst`) for the Match page's note. The result is still EA's, so a Rage Quit can be a Win at 0-0. Code keeps EA's name, `dnf`.
@@ -116,7 +119,7 @@ One of EA's live Pro Clubs content seasons (e.g. "Closed Season 01"), lasting ro
 _Avoid_: Campaign, division season, year
 
 **Hot form**:
-A Squad Member whose average rating over their last 5 Appearances is at least 0.5 above their average over every Appearance before them (at least 10), in the active filters. Shown as "Hot", and as "In form" in the Squad page's Form watch.
+A Squad Member whose last 5 Appearances are rated at least 0.5 above their usual on average, in the active filters. Each is set against their average in the same Job before those 5 (at least 10 Appearances), so changing Job is never a change of form; at least 3 of the 5 need such a usual. Shown as "Hot", and as "In form" in the Squad page's Form watch.
 _Avoid_: On fire, purple patch
 
 **Cold form**:
@@ -217,7 +220,7 @@ A London week, Monday 00:00 to Monday 00:00. Its Coaching notes are written by t
 _Avoid_: Training week, gameweek
 
 **Player summary**:
-Two or three short paragraphs on how a Squad Member plays in one Position Group, from every recorded Match there (their Event Stats beside the Yardstick, and their share of the team's work), at the top of their profile. There is one for each Position Group they have 5 Appearances in; the Main Position's shows first and chips pick another. They are written together, and again only after a Coaching week the Squad Member played in. The Coaching notes are the weekly view; this is the lasting one.
+Two or three short paragraphs on how a Squad Member does one Job, from every recorded Match in it (their Event Stats beside the Yardstick, and their share of the team's work), on their profile. There is one for each Job they have 5 Appearances in; the profile shows the one for the Job it is counting. They are written together, and again only after a Coaching week the Squad Member played in. The Coaching notes are the weekly view; this is the lasting one.
 _Avoid_: Scouting report, bio
 
 **Season Review**:

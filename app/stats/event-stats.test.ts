@@ -12,9 +12,9 @@ import {
   eventStatValues,
   eventTotals,
   giveaways,
+  jobTotals,
   type MatchEventAppearance,
   playerEventProfile,
-  positionTotals,
   resultMovers,
   standing,
   standingGap,
@@ -31,7 +31,7 @@ function appearance(
   overrides: Partial<EventAppearance> = {},
 ): EventAppearance {
   return {
-    positionGroup: "Midfielder",
+    job: "deep-midfield",
     secondsPlayed: FULL_MATCH,
     redCards: 0,
     events,
@@ -273,14 +273,14 @@ describe("standing", () => {
 });
 
 describe("yardstickTotals", () => {
-  const opponents = positionTotals([
-    appearance({ "6": 4 }, { positionGroup: "Midfielder" }),
-    appearance({ "6": 2 }, { positionGroup: "Midfielder" }),
-    appearance({ "6": 9 }, { positionGroup: "Defender" }),
-    appearance({ "6": 50 }, { positionGroup: null }),
+  const opponents = jobTotals([
+    appearance({ "6": 4 }, { job: "deep-midfield" }),
+    appearance({ "6": 2 }, { job: "deep-midfield" }),
+    appearance({ "6": 9 }, { job: "defence" }),
+    appearance({ "6": 50 }, { job: null }),
   ]);
 
-  it("is the opposing humans in the same Position Group, over the same minutes", () => {
+  it("is the opposing humans in the same Job, over the same minutes", () => {
     const own = [appearance({ "6": 1 }, { secondsPlayed: FULL_MATCH / 2 })];
     const yardstick = yardstickTotals(own, opponents);
     expect(yardstick?.seconds).toBe(FULL_MATCH / 2);
@@ -288,18 +288,18 @@ describe("yardstickTotals", () => {
     expect(yardstick && EVENT_STATS.interceptions.value(yardstick)).toBe(3);
   });
 
-  it("weights each Position Group by the time played in it", () => {
+  it("weights each Job by the time spent in it", () => {
     const own = [
-      appearance({}, { positionGroup: "Midfielder" }),
-      appearance({}, { positionGroup: "Defender" }),
+      appearance({}, { job: "deep-midfield" }),
+      appearance({}, { job: "defence" }),
     ];
     const yardstick = yardstickTotals(own, opponents);
     // Half the time against 3 per 90, half against 9.
     expect(yardstick && EVENT_STATS.interceptions.value(yardstick)).toBe(6);
   });
 
-  it("is null when no opponent played in their Position Group", () => {
-    const own = [appearance({}, { positionGroup: "Forward" })];
+  it("is null when no opponent did their Job", () => {
+    const own = [appearance({}, { job: "forward" })];
     expect(yardstickTotals(own, opponents)).toBeNull();
   });
 });
@@ -567,7 +567,7 @@ describe("playerEventProfile", () => {
 
   it("puts each Event Stat beside its Yardstick", () => {
     const own = [inMatch({ "6": 4 })];
-    const opponents = positionTotals([appearance({ "6": 2 })]);
+    const opponents = jobTotals([appearance({ "6": 2 })]);
     const profile = playerEventProfile(own, own, opponents);
     expect(profile?.appearances).toBe(1);
     expect(profile?.lines.interceptions).toEqual({
@@ -589,7 +589,7 @@ describe("playerEventProfile", () => {
       { ...before, playerId: "p2", events: { "182": 500 } },
     ];
     // One opposing midfielder who played 9 minutes: 30 choices, scaled to 300.
-    const opponents = positionTotals([
+    const opponents = jobTotals([
       appearance({ "176": 15, "175": 15 }, { secondsPlayed: 9 * 60 }),
     ]);
     const choices = playerEventProfile(

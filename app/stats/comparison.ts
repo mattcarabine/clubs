@@ -4,7 +4,7 @@
  * season totals (which it cannot). The URL format is in `comparison-params.ts`.
  */
 import type { Db } from "~/db/client";
-import type { PositionGroup } from "~/lib/domain";
+import type { Job } from "~/lib/domain";
 
 import { type ChoiceMix, choiceMix } from "./choices";
 import type { ComparisonParams, ComparisonScope } from "./comparison-params";
@@ -16,8 +16,8 @@ import {
   eventTotals,
 } from "./event-stats";
 import type { StatsFilter } from "./filter";
+import { chosenJob, inJob, jobCounts } from "./jobs";
 import { type FormPoint, formSeries } from "./player";
-import { inMainPosition, mainPosition } from "./positions";
 import {
   type AboveTeam,
   aboveTeam,
@@ -66,16 +66,14 @@ export interface ComparedTotals {
   /** Our Club's record in the Matches this side's Appearances count. */
   record: RecordSummary;
   /**
-   * Hot or Cold form (CLUBS-40) over all this side's counted Appearances,
-   * Shared or not: form is the Squad Member's own.
+   * Hot or Cold form (CLUBS-40) over all this side's Appearances, whatever
+   * the scope or the Job: form is the Squad Member's own.
    */
   formIndicator: FormIndicator | null;
   /** Rating against teammates in the same Matches (CLUBS-66), over this side's counted Appearances. */
   aboveTeam: AboveTeam;
   /** Floor and Spread over the same Appearances (CLUBS-74). */
   consistency: Consistency;
-  /** The Main Position this side counts (CLUBS-82); null when every position counts. */
-  mainPosition: PositionGroup | null;
   /** Their Event Stats over the same Appearances (CLUBS-86); null without Match Events. */
   eventStats: EventStatValues | null;
   /** Their Choice Mix over the same Appearances (CLUBS-100); null with too few choices. */
@@ -83,18 +81,22 @@ export interface ComparedTotals {
 }
 
 export interface ComparedSides {
+  /** The Jobs that can be compared: with two sides, the ones both did (`comparableJobs`). */
+  jobs: Job[];
+  /** The Job both sides count (CLUBS-107); null when every one does. */
+  job: Job | null;
   /** One per input, in order. */
   sides: ComparedTotals[];
   /** Under "Played together" with two sides: Our Club's record in the Shared Matches. */
   shared: RecordSummary | null;
   /**
    * With two sides: whether they rate well and badly in the same Matches
-   * (CLUBS-66), over every Shared Match whatever the scope or positions.
+   * (CLUBS-66), over every Shared Match whatever the scope or Job.
    */
   link: RatingLink | null;
 }
 
-/** The Matches both Squad Members made an Appearance in, whatever their positions. */
+/** The Matches both Squad Members made an Appearance in, whatever their Jobs. */
 export function sharedMatchIds(
   a: readonly SquadAppearance[],
   b: readonly SquadAppearance[],
@@ -104,10 +106,28 @@ export function sharedMatchIds(
 }
 
 /**
- * Each side's totals under the scope. With `mainPositionOnly`, each side
- * counts only its Appearances in its own Main Position (found over all its
- * filtered Appearances); "Played together" then keeps the Shared Matches
- * among them. The shared record covers every Shared Match.
+ * The Jobs every side did, the ones the thinner side did most of first, so
+ * the default rests on the most Matches both ways; one side's own, most
+ * Appearances first. Empty when two never did the same Job.
+ */
+export function comparableJobs(inputs: readonly ComparisonSideInput[]): Job[] {
+  const counts = inputs.map(
+    ({ appearances }) =>
+      new Map(jobCounts(appearances).map((c) => [c.job, c.appearances])),
+  );
+  const fewest = (job: Job) =>
+    Math.min(...counts.map((side) => side.get(job) ?? 0));
+  return [...(counts[0]?.keys() ?? [])]
+    .filter((job) => fewest(job) > 0)
+    .sort((a, b) => fewest(b) - fewest(a));
+}
+
+/**
+ * Each side's totals under the scope, both in one Job: `picked` when they
+ * both did it, or else the first of `comparableJobs`. "All jobs", or two who
+ * never did the same one, counts every Appearance. "Played together" keeps
+ * the Shared Matches among a side's own, whatever the other did in them; the
+ * shared record covers every Shared Match.
  * `ratings` is every Squad Member's in the filtered Matches, for Above team
  * and the Rating link.
  */
@@ -115,8 +135,10 @@ export function compareSides(
   inputs: readonly ComparisonSideInput[],
   scope: ComparisonScope,
   ratings: MatchRatings,
-  mainPositionOnly: boolean,
+  picked?: StatsFilter["job"],
 ): ComparedSides {
+  const jobs = comparableJobs(inputs);
+  const job = chosenJob(jobs, picked, { allowAll: true });
   const shared =
     scope === "together" && inputs.length === 2
       ? sharedMatchIds(inputs[0].appearances, inputs[1].appearances)
@@ -124,19 +146,19 @@ export function compareSides(
   const inScope = (appearances: readonly SquadAppearance[]) =>
     shared ? appearances.filter((a) => shared.has(a.matchId)) : appearances;
   return {
+    jobs,
+    job,
     sides: inputs.map(({ appearances }) => {
-      const own = inMainPosition(appearances, mainPositionOnly);
-      const selected = inScope(own);
+      const selected = inScope(inJob(appearances, job));
       const counted = selected.filter(isCountedAppearance);
       const events = eventTotals(counted);
       return {
         totals: summariseAppearances(counted),
         form: formSeries(counted),
         record: summariseRecord(selected),
-        formIndicator: formIndicator(own.filter(isCountedAppearance)),
+        formIndicator: formIndicator(appearances.filter(isCountedAppearance)),
         aboveTeam: aboveTeam(counted, ratings),
         consistency: consistency(counted),
-        mainPosition: mainPositionOnly ? mainPosition(appearances) : null,
         eventStats: events.appearances === 0 ? null : eventStatValues(events),
         choices: choiceMix(events.counts),
       };
@@ -205,12 +227,12 @@ export async function getComparison(
       inputs,
       params.scope,
       matchRatings(appearances),
-      filter.mainPositionOnly,
+      filter.job,
     ),
   };
 }
 
-/** A Comparison of EA's season totals, which the filter and positions cannot narrow. */
+/** A Comparison of EA's season totals, which the filter and Jobs cannot narrow. */
 export async function getEaComparison(
   db: Db,
   params: ComparisonParams,

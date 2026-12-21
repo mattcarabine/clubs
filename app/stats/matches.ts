@@ -228,6 +228,7 @@ export async function getMatchDetails(
           matchId: _,
           events,
           positionGroup: storedPosition,
+          buildType: _buildType,
           ...stats
         } = appearance;
         const isOurClub = appearance.clubId !== match.opponentClubId;
@@ -235,7 +236,7 @@ export async function getMatchDetails(
         return {
           ...stats,
           ...(detail && {
-            detail: eventCounts({ ...stats, positionGroup, events }),
+            detail: eventCounts({ redCards: stats.redCards, events }),
           }),
           positionGroup,
           isOurClub,

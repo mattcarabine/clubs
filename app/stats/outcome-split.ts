@@ -10,7 +10,7 @@
  * is ranked on one scale: Cohen's d for the averages, Cohen's h for the
  * Win-rate gaps (`formulas.ts`).
  */
-import type { Outcome, PositionGroup } from "~/lib/domain";
+import { JOB_WORDS, type Job, type Outcome } from "~/lib/domain";
 import { londonParts } from "~/lib/london-time";
 import {
   formatCount,
@@ -36,7 +36,6 @@ import {
   winPercentage,
   winRateEffectSize,
 } from "./formulas";
-import { inMainPosition } from "./positions";
 import { type Consistency, consistency } from "./rating-context";
 import {
   OPPONENT_STRENGTHS,
@@ -54,7 +53,7 @@ export const MIN_SPLIT_MATCHES = 3;
 export const SMALL_SAMPLE_MATCHES = 10;
 
 /** The smallest Win-rate gap, in percentage points, that makes a position outlier. */
-export const POSITION_OUTLIER_GAP = 25;
+export const JOB_OUTLIER_GAP = 25;
 
 /** How many findings lead the page. */
 export const TOP_FINDINGS = 5;
@@ -582,17 +581,17 @@ export interface WithWithout extends GroupSplit {
   former: boolean;
 }
 
-/** A Squad Member at one Position Group, against every other Match. */
-export interface PositionOutlier extends GroupSplit {
+/** A Squad Member in one Job, against every other Match. */
+export interface JobOutlier extends GroupSplit {
   playerId: string;
   name: string;
-  positionGroup: PositionGroup;
+  job: Job;
 }
 
 /** The Appearance fields personnel splits read. */
 type PersonnelAppearance = Pick<
   SquadAppearance,
-  "matchId" | "playerId" | "name" | "positionGroup"
+  "matchId" | "playerId" | "name" | "job"
 >;
 
 /**
@@ -635,30 +634,29 @@ export function withAndWithout(
 }
 
 /**
- * "Squad Member at Position Group" against every other Match (but none they
- * dropped out of), kept only with at least `MIN_SPLIT_MATCHES` on each side
- * and a Win-rate gap of at least `POSITION_OUTLIER_GAP` points. Biggest gap
+ * A Squad Member in one Job against every other Match (but none they dropped
+ * out of), kept only with at least `MIN_SPLIT_MATCHES` on each side and a
+ * Win-rate gap of at least `JOB_OUTLIER_GAP` points. Biggest gap
  * first.
  */
-export function positionOutliers(
+export function jobOutliers(
   matches: readonly SplitMatch[],
   appearances: readonly PersonnelAppearance[],
-): PositionOutlier[] {
-  const rated = appearances.filter(
-    (a): a is PersonnelAppearance & { positionGroup: PositionGroup } =>
-      a.positionGroup !== null,
+): JobOutlier[] {
+  const placed = appearances.filter(
+    (a): a is PersonnelAppearance & { job: Job } => a.job !== null,
   );
-  return [...groupBy(rated, (a) => `${a.playerId}:${a.positionGroup}`).values()]
+  return [...groupBy(placed, (a) => `${a.playerId}:${a.job}`).values()]
     .map((apps) => {
       const played = new Set(apps.map((a) => a.matchId));
       return {
         playerId: apps[0].playerId,
         name: apps[apps.length - 1].name,
-        positionGroup: apps[0].positionGroup,
+        job: apps[0].job,
         ...splitByPlayed(matches, apps[0].playerId, played),
       };
     })
-    .filter((o) => isComparable(o) && Math.abs(gap(o)) >= POSITION_OUTLIER_GAP)
+    .filter((o) => isComparable(o) && Math.abs(gap(o)) >= JOB_OUTLIER_GAP)
     .sort((a, b) => Math.abs(gap(b)) - Math.abs(gap(a)));
 }
 
@@ -1143,7 +1141,7 @@ export interface OutcomeSplit {
   performance: PerformanceRow[];
   withWithout: WithWithout[];
   bySquadSize: SplitBucket[];
-  positionOutliers: PositionOutlier[];
+  jobOutliers: JobOutlier[];
   byTimeOfDay: SplitBucket[];
   byDayType: SplitBucket[];
   bySessionPlace: SplitBucket[];
@@ -1176,7 +1174,7 @@ export function outcomeSplit(
     CLUBS.map((club) => performanceSplit(metric, club, matches)),
   );
   const withWithoutRows = withAndWithout(matches, appearances);
-  const outliers = positionOutliers(matches, appearances);
+  const outliers = jobOutliers(matches, appearances);
   const sized = matches.filter(isSquadKnown);
   const sizes = squadSizes(sized);
   const afterResultSplits = afterResult(matches);
@@ -1222,16 +1220,11 @@ export function outcomeSplit(
           outliers
             .filter((o) => !withCounts.has(`${o.playerId}:${o.group.played}`))
             .map((o) =>
-              splitFinding(
-                `outlier-${o.playerId}-${o.positionGroup}`,
-                "Personnel",
-                o,
-                {
-                  group: `with ${o.name} at ${o.positionGroup}`,
-                  rest: "otherwise",
-                  counts: ["with", "otherwise"],
-                },
-              ),
+              splitFinding(`outlier-${o.playerId}-${o.job}`, "Personnel", o, {
+                group: `with ${o.name} ${JOB_WORDS[o.job].where}`,
+                rest: "otherwise",
+                counts: ["with", "otherwise"],
+              }),
             ),
         ),
         ...bucketFindings(
@@ -1291,7 +1284,7 @@ export function outcomeSplit(
     })),
     withWithout: withWithoutRows,
     bySquadSize: buckets(sized, sizes, squadSizeOf),
-    positionOutliers: outliers,
+    jobOutliers: outliers,
     byTimeOfDay: splitByTimeOfDay(matches),
     byDayType: buckets(matches, DAY_TYPES, (m) => dayType(m.playedAt)),
     bySessionPlace: buckets(matches, SESSION_PLACES, (m) =>
@@ -1543,45 +1536,25 @@ export function usualComparison(
 // ---------------------------------------------------------------------------
 // One Squad Member
 
-/** A Squad Member's record at one Position Group. */
-export interface PositionGroupWinRecord extends WinRecord {
-  /** Null for Appearances where EA sent no position. */
-  positionGroup: PositionGroup | null;
-}
-
 /** A Squad Member's stats in Wins against Dropped Points. */
 export interface PlayerOutcomeSplit {
   wins: PlayerTotals;
   dropped: PlayerTotals;
-  /** Win % by Position Group over every Appearance, whatever "Main position only" says, most Appearances first. */
-  byPositionGroup: PositionGroupWinRecord[];
 }
 
 /**
- * One Squad Member's Outcome Split over the Appearances that count
- * (`selected`: those in their Main Position, say; every one by default),
- * beside their record by Position Group over all of them (oldest first).
+ * One Squad Member's Outcome Split over some Appearances, e.g. one Job's.
  * Per-90s use their own minutes. Shared by the Analysis page's per-player
  * table and the profile's panel.
  */
 export function playerOutcomeSplit(
   appearances: readonly SquadAppearance[],
-  selected: readonly SquadAppearance[] = appearances,
 ): PlayerOutcomeSplit {
-  return {
-    wins: summariseAppearances(
-      selected.filter((a) => outcomeSide(a.outcome) === "wins"),
-    ),
-    dropped: summariseAppearances(
-      selected.filter((a) => outcomeSide(a.outcome) === "dropped"),
-    ),
-    byPositionGroup: [...groupBy(appearances, (a) => a.positionGroup).entries()]
-      .map(([positionGroup, apps]) => ({
-        positionGroup,
-        ...winRecord(apps.map((a) => a.outcome)),
-      }))
-      .sort((a, b) => b.played - a.played),
-  };
+  const on = (side: "wins" | "dropped") =>
+    summariseAppearances(
+      appearances.filter((a) => outcomeSide(a.outcome) === side),
+    );
+  return { wins: on("wins"), dropped: on("dropped") };
 }
 
 /**
@@ -1602,7 +1575,7 @@ export interface Swing {
   smallSample: boolean;
 }
 
-/** A Squad Member's Swing over their counted, rated Appearances (in their Main Position when asked). */
+/** A Squad Member's Swing over their counted, rated Appearances. */
 export function swing(appearances: readonly SquadAppearance[]): Swing {
   const rated = appearances.flatMap((a) =>
     a.rating !== null && isCountedAppearance(a)
@@ -1631,47 +1604,38 @@ export function playerRatingProfile(appearances: readonly SquadAppearance[]): {
   return { swing: swing(appearances), consistency: consistency(appearances) };
 }
 
-/** A row of the Analysis page's per-player table. */
+/** A row of the Analysis page's per-player table: one Squad Member in one Job. */
 export interface PlayerSplitRow extends PlayerOutcomeSplit {
   playerId: string;
   name: string;
   former: boolean;
-  /** Their Swing, in their Main Position when asked (CLUBS-70). */
+  /** Null when what they did is unclear (`jobOf`). */
+  job: Job | null;
+  /** Their Swing in that Job (CLUBS-70). */
   swing: Swing;
   /** Their Floor and Spread in the same Appearances (CLUBS-74). */
   consistency: Consistency;
-  /**
-   * Our record in every Match they played against every one they didn't,
-   * whatever the Position Group (CLUBS-78), or null when they have none.
-   */
-  withWithout: GroupSplit | null;
 }
 
 /**
- * Every Squad Member with an Appearance in the filtered Matches, most
- * Appearances first, each with their record with and without them
- * (`withAndWithout`, from the Outcome Split). "Main position only" never
- * drops anyone: everyone who played has Appearances in their Main Position.
+ * A row for every Job each Squad Member did in the filtered Matches, most
+ * Appearances first, so nothing sets a Match up front against one in midfield.
  */
 export function playerSplits(
   appearances: readonly SquadAppearance[],
-  mainPositionOnly: boolean,
-  withWithout: readonly WithWithout[],
 ): PlayerSplitRow[] {
-  const withWithoutByPlayer = new Map(withWithout.map((w) => [w.playerId, w]));
-  return [...groupBy(appearances, (a) => a.playerId).entries()]
-    .map(([playerId, apps]) => {
-      const selected = inMainPosition(apps, mainPositionOnly);
+  return [...groupBy(appearances, (a) => `${a.playerId}:${a.job}`).values()]
+    .map((apps) => {
+      const { playerId, name, job } = apps[apps.length - 1];
       return {
         playerId,
-        name: apps[apps.length - 1].name,
+        name,
+        job,
         former: isFormerSquadMember(playerId),
-        ...playerOutcomeSplit(apps, selected),
-        ...playerRatingProfile(selected),
-        withWithout: withWithoutByPlayer.get(playerId) ?? null,
+        ...playerOutcomeSplit(apps),
+        ...playerRatingProfile(apps),
       };
     })
-    .filter((row) => totalAppearances(row) > 0)
     .sort(
       (a, b) =>
         totalAppearances(b) - totalAppearances(a) ||

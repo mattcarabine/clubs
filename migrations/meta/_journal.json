@@ -141,6 +141,20 @@
       "when": 1794711139722,
       "tag": "0019_backfill_our_rating_before",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1797887707819,
+      "tag": "0020_lucky_frightful_four",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1797887708099,
+      "tag": "0021_backfill_appearance_build_type",
+      "breakpoints": true
     }
   ]
 }

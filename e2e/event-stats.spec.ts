@@ -9,6 +9,7 @@ import {
   OUR_CLUB_ID,
   win,
 } from "./support/match-builders.ts";
+import { jobTable, memberCell, overallTable } from "./support/squad-tables.ts";
 import { expect, test } from "./support/test.ts";
 
 // CLUBS-85: the Squad table and profiles rebuilt around Match Events.
@@ -59,26 +60,16 @@ function section(page: Page, name: string) {
   return page.getByRole("region", { name, exact: true });
 }
 
+/** Their midfielder's Match Events, playing deep as Kabeeble does. */
+function opposing(match: AddMatchBody, events: Events) {
+  return playing(match, OPPONENT_ID, THEIR_MIDFIELDER, events, {
+    archetypeid: "5",
+  });
+}
+
 /** One figure's row in a list set against the yardstick. */
 function yardstick(scope: Locator, id: string) {
   return scope.locator(`[data-yardstick="${id}"]`);
-}
-
-function squadTable(page: Page) {
-  return page.getByRole("table", { name: "Squad Members" });
-}
-
-async function squadCell(page: Page, name: string, header: string) {
-  const headers = await squadTable(page)
-    .getByRole("columnheader")
-    .allTextContents();
-  const index = headers.findIndex((h) => h.trim() === header);
-  expect(index, `column ${header}`).toBeGreaterThan(0);
-  return squadTable(page)
-    .locator("tbody tr")
-    .filter({ has: page.getByRole("rowheader", { name: new RegExp(name) }) })
-    .getByRole("cell")
-    .nth(index - 1);
 }
 
 test.beforeEach(async ({ fakeEa }) => {
@@ -182,7 +173,7 @@ test("a small gap is better or worse, a big one much better or much worse", asyn
   const match = bare(win());
   // Kabeeble: 5 interceptions to their midfielder's 4, and lost the ball 6 times to 3.
   playing(match, OUR_CLUB_ID, KABEEBLE, { 6: 5, 106: 6 });
-  playing(match, OPPONENT_ID, THEIR_MIDFIELDER, { 6: 4, 106: 3 });
+  opposing(match, { 6: 4, 106: 3 });
   await fakeEa.addMatch(match);
   await triggerPoll();
 
@@ -223,7 +214,7 @@ test("what they add and give away runs from their best to their worst", async ({
     106: 3,
     2: 3,
   });
-  playing(match, OPPONENT_ID, THEIR_MIDFIELDER, {
+  opposing(match, {
     6: 2,
     0: 4,
     152: 3,
@@ -306,16 +297,16 @@ test("what they add and give away runs from their best to their worst", async ({
   ]);
 });
 
-test("what they add and give away sits beside a typical opponent in their position", async ({
+test("what they add and give away sits beside a typical opponent doing the same job", async ({
   page,
   fakeEa,
   triggerPoll,
 }) => {
   const match = bare(win());
-  // Kabeeble, a midfielder: 4 interceptions, lost the ball 3 times.
+  // Kabeeble, in deep midfield: 4 interceptions, lost the ball 3 times.
   playing(match, OUR_CLUB_ID, KABEEBLE, { 6: 4, 106: 3, 217: 3, 218: 1 });
   // Their midfielder: 2 interceptions, lost it 6 times.
-  playing(match, OPPONENT_ID, THEIR_MIDFIELDER, { 6: 2, 106: 6 });
+  opposing(match, { 6: 2, 106: 6 });
   await fakeEa.addMatch(match);
   await triggerPoll();
 
@@ -325,7 +316,7 @@ test("what they add and give away sits beside a typical opponent in their positi
     /Interceptions\s*4\.00/,
   );
   await expect(yardstick(adds, "interceptions")).toContainText(
-    "Typical opposing midfielder: 2.00",
+    "Typical opposing deep midfielder: 2.00",
   );
   // Twice a typical opponent's is much better, and says so.
   await expect(yardstick(adds, "interceptions")).toContainText("Much better");
@@ -334,7 +325,7 @@ test("what they add and give away sits beside a typical opponent in their positi
   const costs = section(page, "What they give away");
   await expect(yardstick(costs, "ballLost")).toContainText(/Ball lost\s*3\.00/);
   await expect(yardstick(costs, "ballLost")).toContainText(
-    "Typical opposing midfielder: 6.00",
+    "Typical opposing deep midfielder: 6.00",
   );
   await expect(yardstick(costs, "ballLost")).toContainText("Much better");
 
@@ -343,12 +334,6 @@ test("what they add and give away sits beside a typical opponent in their positi
     name: "Attacking",
   });
   await expect(yardstick(attacking, "shotAccuracy")).toContainText("75%");
-
-  // With every position counted, the yardstick says so.
-  await page.goto(`${PROFILE}?positions=all`);
-  await expect(
-    yardstick(section(page, "What they add"), "interceptions"),
-  ).toContainText("Typical opponent in the same positions: 2.00");
 });
 
 test("a profile says how they give the ball away", async ({
@@ -373,7 +358,7 @@ test("a profile says how they give the ball away", async ({
     106: 3,
   });
   // Their midfielder: 17 of 20 short passes, 2 of 10 long.
-  playing(match, OPPONENT_ID, THEIR_MIDFIELDER, {
+  opposing(match, {
     24: 17,
     25: 3,
     28: 2,
@@ -413,7 +398,7 @@ test("a profile says how they give the ball away", async ({
   const cameOff = section(page, "Passes that came off");
   await expect(yardstick(cameOff, "short")).toContainText(/Short passes\s*80%/);
   await expect(yardstick(cameOff, "short")).toContainText(
-    "Typical opposing midfielder: 85%",
+    "Typical opposing deep midfielder: 85%",
   );
   await expect(
     yardstick(cameOff, "short").getByText("Worse", { exact: true }),
@@ -501,37 +486,47 @@ test("the Squad table shows one part of the game at a time", async ({
     "true",
   );
   await expect(
-    squadTable(page).getByRole("columnheader", { name: "G+A", exact: true }),
+    jobTable(page).getByRole("columnheader", { name: "G+A", exact: true }),
   ).toBeVisible();
 
   await views.getByRole("button", { name: "Discipline" }).click();
   await expect(page).toHaveURL(/[?&]view=discipline/);
   await expect(
-    squadTable(page).getByRole("columnheader", { name: "G+A", exact: true }),
+    jobTable(page).getByRole("columnheader", { name: "G+A", exact: true }),
   ).toHaveCount(0);
   // 3 yellows, 3 fouls and a red in 180 minutes.
-  await expect(await squadCell(page, "Kabeeble", "Yellow/90")).toHaveText(
-    "1.50",
-  );
-  await expect(await squadCell(page, "Kabeeble", "Fouls/90")).toHaveText(
-    "1.50",
-  );
-  await expect(await squadCell(page, "Kabeeble", "Red/90")).toHaveText("0.50");
-  await expect(await squadCell(page, "Kabeeble", "Played")).toHaveText("2");
+  await expect(
+    await memberCell(jobTable(page), "Kabeeble", "Yellow/90"),
+  ).toHaveText("1.50");
+  await expect(
+    await memberCell(jobTable(page), "Kabeeble", "Fouls/90"),
+  ).toHaveText("1.50");
+  await expect(
+    await memberCell(jobTable(page), "Kabeeble", "Red/90"),
+  ).toHaveText("0.50");
+  await expect(
+    await memberCell(jobTable(page), "Kabeeble", "Played"),
+  ).toHaveText("2");
   // A teammate with no detailed stats shows a dash, not a zero.
-  await expect(await squadCell(page, "tinbs_irl", "Yellow/90")).toHaveText("–");
+  await expect(
+    await memberCell(
+      jobTable(page, "attacking-midfield"),
+      "tinbs_irl",
+      "Yellow/90",
+    ),
+  ).toHaveText("–");
   // The key under the table says what each header means.
   await expect(
     page.getByText("Yellow cards per 90 minutes. Lower is better"),
   ).toBeVisible();
 
   // Compare ticks survive a change of view.
-  await squadTable(page)
+  await overallTable(page)
     .getByRole("checkbox", { name: "Compare Kabeeble" })
     .check();
   await views.getByRole("button", { name: "Defending" }).click();
   await expect(
-    squadTable(page).getByRole("checkbox", { name: "Compare Kabeeble" }),
+    overallTable(page).getByRole("checkbox", { name: "Compare Kabeeble" }),
   ).toBeChecked();
 
   // The view is part of the address, so a link opens on it.
@@ -541,7 +536,7 @@ test("the Squad table shows one part of the game at a time", async ({
     "true",
   );
   await expect(
-    squadTable(page).getByRole("columnheader", {
+    jobTable(page).getByRole("columnheader", {
       name: "Passes/90",
       exact: true,
     }),
@@ -561,7 +556,7 @@ test("EA totals have no views, since EA's own totals have none of this", async (
     0,
   );
   await expect(
-    squadTable(page).getByRole("columnheader", { name: "G+A", exact: true }),
+    overallTable(page).getByRole("columnheader", { name: "G+A", exact: true }),
   ).toBeVisible();
 });
 
@@ -590,7 +585,7 @@ test.describe("on a 375px phone", () => {
 
     for (const view of ["attacking", "passing", "onTheBall", "defending"]) {
       await page.goto(`/squad?view=${view}`);
-      await expect(squadTable(page)).toBeVisible();
+      await expect(jobTable(page)).toBeVisible();
       expect(await fits(), view).toBe(true);
     }
   });

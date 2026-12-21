@@ -4,7 +4,7 @@
  * turns the sums into the figures pages show (per 90 minutes, or a share),
  * and three views set a figure against something:
  *
- * - `yardstickTotals`: the opposing humans in the same Position Groups, over
+ * - `yardstickTotals`: the opposing humans doing the same Jobs, over
  *   the same minutes (the Yardstick);
  * - `teamShares`: Our Club's total in the same Matches;
  * - `resultMovers`: our Win % in the Matches they did more of it.
@@ -13,7 +13,7 @@
  * the figures and the viewer judges. Pure and client-safe.
  */
 import { type MatchEvents, matchEventCount } from "~/ea/events";
-import type { Outcome, PositionGroup } from "~/lib/domain";
+import type { Job, Outcome } from "~/lib/domain";
 import { formatDecimal, formatPercentage } from "~/lib/number-format";
 
 import {
@@ -38,7 +38,7 @@ export const STRAIGHT_RED_CODE = "96";
 
 /** What an Appearance needs to be totalled. */
 export interface EventAppearance {
-  positionGroup: PositionGroup | null;
+  job: Job | null;
   secondsPlayed: number;
   redCards: number;
   /** Null when EA sent none; absent when the query left them out. */
@@ -101,12 +101,15 @@ export type EventCount = (typeof EVENT_COUNTS)[number];
 
 export type EventCounts = Record<EventCount, number>;
 
+/** What the counts of one Appearance are read from. */
+type CountedAppearance = Pick<EventAppearance, "events" | "redCards">;
+
 /**
  * Yellow cards in one Appearance. EA's two yellow-card counters over-count
  * (checked on production, CLUBS-85), so: two when a red came without the
  * straight-red counter (a second yellow), otherwise one at most.
  */
-export function yellowCards(appearance: EventAppearance): number {
+export function yellowCards(appearance: CountedAppearance): number {
   const { events, redCards } = appearance;
   if (!events) return 0;
   if (redCards >= 1 && !events[STRAIGHT_RED_CODE]) return 2;
@@ -114,7 +117,7 @@ export function yellowCards(appearance: EventAppearance): number {
 }
 
 /** One Appearance's counts, or null when it has no Match Events. */
-export function eventCounts(appearance: EventAppearance): EventCounts | null {
+export function eventCounts(appearance: CountedAppearance): EventCounts | null {
   const { events } = appearance;
   if (!events) return null;
   const n = (...stats: Parameters<typeof matchEventCount>[1][]) =>
@@ -727,35 +730,34 @@ export function standing(
   return far ? "muchWorse" : "worse";
 }
 
-/** Each Position Group's totals, for the Yardstick. */
-export type PositionTotals = ReadonlyMap<PositionGroup, EventTotals>;
+/** Each Job's totals, for the Yardstick. */
+export type JobTotals = ReadonlyMap<Job, EventTotals>;
 
-/** Totals per Position Group; Appearances with no position are left out. */
-export function positionTotals(
+/** Totals per Job; Appearances with none are left out. */
+export function jobTotals(
   appearances: readonly EventAppearance[],
-): Map<PositionGroup, EventTotals> {
-  const totals = new Map<PositionGroup, EventTotals>();
-  for (const [group, rows] of groupBy(appearances, (a) => a.positionGroup)) {
-    if (group !== null) totals.set(group, eventTotals(rows));
+): Map<Job, EventTotals> {
+  const totals = new Map<Job, EventTotals>();
+  for (const [job, rows] of groupBy(appearances, (a) => a.job)) {
+    if (job !== null) totals.set(job, eventTotals(rows));
   }
   return totals;
 }
 
 /**
  * The Yardstick for a set of Appearances: what the opposing humans in the
- * same Position Groups did (every opponent in `opponents`, usually all in
- * the filtered Matches), over the same minutes. Each group's opponents are
- * scaled to the time these Appearances spent in it, so any Event Stat of the
- * result reads like the Squad Member's own. Null when no opponent played in
- * any of the groups.
+ * same Jobs did (every opponent in `opponents`, usually all in the filtered
+ * Matches), over the same minutes. Each Job's opponents are scaled to the
+ * time these Appearances spent in it, so any Event Stat of the result reads
+ * like the Squad Member's own. Null when no opponent did any of the Jobs.
  */
 export function yardstickTotals(
   appearances: readonly EventAppearance[],
-  opponents: PositionTotals,
+  opponents: JobTotals,
 ): EventTotals | null {
   const yardstick = emptyTotals();
-  for (const [group, own] of positionTotals(appearances)) {
-    const theirs = opponents.get(group);
+  for (const [job, own] of jobTotals(appearances)) {
+    const theirs = opponents.get(job);
     if (!theirs || theirs.seconds === 0 || own.seconds === 0) continue;
     addScaled(yardstick, theirs, own.seconds / theirs.seconds);
   }
@@ -1215,7 +1217,7 @@ export function giveaways(
 export interface EventStatLine {
   id: EventStatId;
   value: number | null;
-  /** The same figure for the opposing humans in the same Position Groups, or null. */
+  /** The same figure for the opposing humans doing the same Jobs, or null. */
   yardstick: number | null;
   standing: Standing | null;
 }
@@ -1230,6 +1232,42 @@ export function bestFirst(lines: readonly EventStatLine[]): EventStatLine[] {
   const gap = (line: EventStatLine) =>
     standingGap(EVENT_STATS[line.id].better, line.value, line.yardstick) ?? -2;
   return [...lines].sort((a, b) => gap(b) - gap(a));
+}
+
+/**
+ * Every Event Stat over some Appearances beside its Yardstick, or null when
+ * none of them has Match Events.
+ */
+export function eventStatLines(
+  own: readonly EventAppearance[],
+  opponents: JobTotals,
+): Record<EventStatId, EventStatLine> | null {
+  const totals = eventTotals(own);
+  return totals.appearances === 0
+    ? null
+    : linesOf(totals, yardstickTotals(own, opponents));
+}
+
+function linesOf(
+  totals: EventTotals,
+  against: EventTotals | null,
+): Record<EventStatId, EventStatLine> {
+  return Object.fromEntries(
+    EVENT_STAT_IDS.map((id): [EventStatId, EventStatLine] => {
+      const definition: EventStatDefinition = EVENT_STATS[id];
+      const value = definition.value(totals);
+      const yardstick = against ? definition.value(against) : null;
+      return [
+        id,
+        {
+          id,
+          value,
+          yardstick,
+          standing: standing(definition.better, value, yardstick),
+        },
+      ];
+    }),
+  ) as Record<EventStatId, EventStatLine>;
 }
 
 /** Everything a profile shows from one Squad Member's Match Events. */
@@ -1252,39 +1290,23 @@ export interface PlayerEventProfile {
 export function playerEventProfile(
   own: readonly MatchEventAppearance[],
   team: readonly MatchEventAppearance[],
-  opponents: PositionTotals,
+  opponents: JobTotals,
 ): PlayerEventProfile | null {
   const totals = eventTotals(own);
   if (totals.appearances === 0) return null;
   const against = yardstickTotals(own, opponents);
-  const lines = Object.fromEntries(
-    EVENT_STAT_IDS.map((id): [EventStatId, EventStatLine] => {
-      const definition: EventStatDefinition = EVENT_STATS[id];
-      const value = definition.value(totals);
-      const yardstick = against ? definition.value(against) : null;
-      return [
-        id,
-        {
-          id,
-          value,
-          yardstick,
-          standing: standing(definition.better, value, yardstick),
-        },
-      ];
-    }),
-  ) as Record<EventStatId, EventStatLine>;
   const inTheirMatches = teamInTheirMatches(own, team);
   // The Yardstick is scaled to their minutes, so its mix is held to how many
-  // choices the opposing humans in those Position Groups really made.
+  // choices the opposing humans in those Jobs really made.
   const opposingChoices = [
-    ...new Set(inTheirMatches.counted.map((a) => a.positionGroup)),
-  ].reduce((sum, group) => {
-    const theirs = group === null ? undefined : opponents.get(group);
+    ...new Set(inTheirMatches.counted.map((a) => a.job)),
+  ].reduce((sum, job) => {
+    const theirs = job === null ? undefined : opponents.get(job);
     return theirs ? sum + choiceTotal(theirs.counts) : sum;
   }, 0);
   return {
     appearances: totals.appearances,
-    lines,
+    lines: linesOf(totals, against),
     teamShares: teamShares(own, team, inTheirMatches),
     movers: resultMovers(own),
     mixes: styleMixes(totals),

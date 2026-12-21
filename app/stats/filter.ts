@@ -4,12 +4,12 @@
  *
  *   ?types=league&range=30d&season=2
  *   ?from=2026-10-05&to=2026-10-12
- *   ?positions=all
+ *   ?job=deep-midfield
  *   ?campaign=current|previous|3
  *
  * Defaults (Competitive Matches, DNF included, all dates, all Seasons, no
- * Campaign, main position only) are left out of the URL, so an unfiltered page has a clean
- * address.
+ * Campaign, the page's own pick of Job) are left out of the URL, so an
+ * unfiltered page has a clean address.
  *
  * Adding a dimension: add a field to `StatsFilter` and `DEFAULT_STATS_FILTER`,
  * read it in `parseStatsFilter`, write it in `writeStatsFilter`, turn it into
@@ -17,11 +17,7 @@
  * data the URL can't carry (a Campaign's kick-offs) is filled in by
  * `resolveStatsFilter`, which every loader calls.
  */
-import {
-  type MatchType,
-  POSITION_GROUPS,
-  type PositionGroup,
-} from "~/lib/domain";
+import { JOBS, type Job, type MatchType } from "~/lib/domain";
 import {
   addCalendarDays,
   type CalendarDate,
@@ -158,6 +154,9 @@ export interface CampaignSelection {
   kickoffs?: CampaignKickoffs | null;
 }
 
+/** `?job=all`: every Job together. */
+export const ALL_JOBS = "all";
+
 export interface StatsFilter {
   /** Never empty; always in `MATCH_TYPES` order. */
   matchTypes: readonly MatchType[];
@@ -165,19 +164,12 @@ export interface StatsFilter {
   /** One Season's number; absent means all Seasons. */
   season?: number;
   /**
-   * Count only each Squad Member's Appearances in their Main Position
-   * (CLUBS-82, `positions.ts`). Only player-level stats apply it (Squad,
-   * profile, Analysis's Squad members, Compare), through `inMainPosition`;
-   * `matchScope` ignores it, since it narrows Appearances, not Matches.
+   * The Job a page about one or two Squad Members counts (CLUBS-107), or
+   * "all" for every one together. Only a profile and Compare apply it, to
+   * Jobs their Squad Members did (`chosenJob`); absent is the page's own
+   * pick. `matchScope` ignores it: it narrows Appearances, not Matches.
    */
-  mainPositionOnly: boolean;
-  /**
-   * One Position Group to count in place of the Main Position (CLUBS-104).
-   * Only a profile applies it, for a Squad Member who has played there;
-   * every other page counts the Main Position. Never set with
-   * `mainPositionOnly` off.
-   */
-  position?: PositionGroup;
+  job?: Job | typeof ALL_JOBS;
   /**
    * One Campaign's Matches: League only, from its first Match to its last.
    * Absent means no Campaign narrowing.
@@ -188,7 +180,6 @@ export interface StatsFilter {
 export const DEFAULT_STATS_FILTER: StatsFilter = {
   matchTypes: COMPETITIVE_MATCH_TYPES,
   dates: ALL_DATES,
-  mainPositionOnly: true,
 };
 
 /** The URL search params the filter owns. */
@@ -198,16 +189,16 @@ export const FILTER_PARAMS = {
   from: "from",
   to: "to",
   season: "season",
-  /**
-   * `?positions=all` counts every position and `?positions=forward` one
-   * Position Group (on a profile); absent means main position only.
-   */
-  mainPositionOnly: "positions",
+  job: "job",
   campaign: "campaign",
 } as const;
 
-/** The old "Include rage quits" parameter (`?dnf=0`), now ignored. */
-const RETIRED_DNF_PARAM = "dnf";
+/**
+ * Parameters of old links, ignored and dropped on the next change: "Include
+ * rage quits" (`?dnf=0`, CLUBS-91) and "Main position only"
+ * (`?positions=all`, CLUBS-107).
+ */
+const RETIRED_PARAMS = ["dnf", "positions"] as const;
 
 /** Reset whenever the filter changes, since the old page may no longer exist. */
 const PAGE_PARAM = "page";
@@ -218,8 +209,7 @@ export function parseStatsFilter(params: URLSearchParams): StatsFilter {
     matchTypes: parseMatchTypes(params.get(FILTER_PARAMS.matchTypes)),
     dates: parseDates(params),
     season: parseSeason(params.get(FILTER_PARAMS.season)),
-    mainPositionOnly: params.get(FILTER_PARAMS.mainPositionOnly) !== "all",
-    position: parsePosition(params.get(FILTER_PARAMS.mainPositionOnly)),
+    job: parseJob(params.get(FILTER_PARAMS.job)),
     campaign: parseCampaign(params.get(FILTER_PARAMS.campaign)),
   };
 }
@@ -243,8 +233,7 @@ export function writeStatsFilter(
     FILTER_PARAMS.matchTypes,
     writeMatchTypes(filter.matchTypes),
   );
-  // "Include rage quits" is gone (CLUBS-91): drop it from old links.
-  next.delete(RETIRED_DNF_PARAM);
+  for (const param of RETIRED_PARAMS) next.delete(param);
   const { dates } = filter;
   setOrDelete(
     next,
@@ -266,11 +255,7 @@ export function writeStatsFilter(
     FILTER_PARAMS.season,
     filter.season === undefined ? null : String(filter.season),
   );
-  setOrDelete(
-    next,
-    FILTER_PARAMS.mainPositionOnly,
-    filter.mainPositionOnly ? (filter.position?.toLowerCase() ?? null) : "all",
-  );
+  setOrDelete(next, FILTER_PARAMS.job, filter.job ?? null);
   setOrDelete(
     next,
     FILTER_PARAMS.campaign,
@@ -284,8 +269,7 @@ export function isDefaultStatsFilter(filter: StatsFilter): boolean {
     sameMatchTypes(filter.matchTypes, DEFAULT_STATS_FILTER.matchTypes) &&
     filter.dates.kind === "all" &&
     filter.season === undefined &&
-    filter.mainPositionOnly &&
-    filter.position === undefined &&
+    filter.job === undefined &&
     filter.campaign === undefined
   );
 }
@@ -303,9 +287,8 @@ export function toggleMatchType(
     : filter;
 }
 
-function parsePosition(raw: string | null): PositionGroup | undefined {
-  const wanted = raw?.toLowerCase();
-  return POSITION_GROUPS.find((group) => group.toLowerCase() === wanted);
+function parseJob(raw: string | null): StatsFilter["job"] {
+  return raw === ALL_JOBS ? ALL_JOBS : JOBS.find((job) => job === raw);
 }
 
 function parseMatchTypes(raw: string | null): readonly MatchType[] {
