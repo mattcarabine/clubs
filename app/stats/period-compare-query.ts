@@ -3,7 +3,7 @@
  * pairs them with the filter's own. One extra query, only while `?vs=` asks.
  */
 import type { Db } from "~/db/client";
-import { londonDateKey, WEEKDAYS } from "~/lib/london-time";
+import { WEEKDAYS } from "~/lib/london-time";
 
 import { dateRangeLabel, type StatsFilter } from "./filter";
 import { listMatches, type MatchSummary } from "./matches";
@@ -11,21 +11,17 @@ import { splitByTimeOfDay, TIME_OF_DAY } from "./outcome-split";
 import {
   type ComparedBucket,
   type ComparedFigure,
-  type CompareOptions,
-  type CompareRequest,
   compareFigures,
-  compareOptions,
-  compareSide,
+  earlierSide,
   pairBuckets,
 } from "./period-compare";
-import { listSeasons } from "./seasons";
 import { summariseRecord } from "./summaries";
 import { splitByWeekday } from "./trends";
 
 export interface PeriodComparisonView {
-  /** "Last 7 days" / "Season 2". */
+  /** "Last 7 days". */
   currentLabel: string;
-  /** "7 days before (14 Oct – 20 Oct)" / "Season 1". */
+  /** "7 days before (14 Oct – 20 Oct)". */
   previousLabel: string;
   previousPlayed: number;
   figures: ComparedFigure[];
@@ -34,37 +30,30 @@ export interface PeriodComparisonView {
 }
 
 export interface PeriodComparison {
-  /** What the filter can be compared with; null hides the control. */
-  options: CompareOptions | null;
-  /** The `?vs=` in force, or null when off or not allowed. */
-  active: CompareRequest;
+  /** Whether the filter has anything to compare with; false hides the control. */
+  available: boolean;
+  /** Null while no comparison is asked for, or none is available. */
   view: PeriodComparisonView | null;
 }
 
 /**
- * The comparison `request` asks for over `matches` (the filter's own, any
- * order), or just the options when it asks for none.
+ * The comparison over `matches` (the filter's own, any order) when `wanted`,
+ * or just whether there could be one.
  */
 export async function getPeriodComparison(
   db: Db,
   filter: StatsFilter,
   matches: readonly MatchSummary[],
-  request: CompareRequest,
+  wanted: boolean,
   now: Date,
 ): Promise<PeriodComparison> {
-  const seasons = (await listSeasons(db)).map((s) => s.number);
-  const options = compareOptions(filter, seasons, londonDateKey(now));
-  const side = compareSide(filter, options, request, now);
-  if (!side) return { options, active: null, view: null };
+  const side = earlierSide(filter, now);
+  if (!side || !wanted) return { available: side !== null, view: null };
   const earlier = await listMatches(db, side.filter);
   return {
-    options,
-    active: side.request,
+    available: true,
     view: {
-      currentLabel:
-        filter.dates.kind === "all"
-          ? `Season ${filter.season}`
-          : dateRangeLabel(filter.dates, now),
+      currentLabel: dateRangeLabel(filter.dates, now),
       previousLabel: side.label,
       previousPlayed: earlier.length,
       figures: compareFigures(

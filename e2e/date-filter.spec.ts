@@ -19,7 +19,6 @@ import {
   presetOption,
   showMonth,
 } from "./support/date-picker.ts";
-import { leaderboardWithGamesPlayed } from "./support/leaderboard.ts";
 import { win } from "./support/match-builders.ts";
 import { expect, test } from "./support/test.ts";
 
@@ -313,33 +312,6 @@ for (const query of [
     await expect(dateTrigger(page)).toHaveText("All dates");
   });
 }
-
-test("the custom range combines with the Season filter", async ({
-  page,
-  fakeEa,
-  triggerPoll,
-}) => {
-  // Season 1: Matches on 1 and 10 Oct.
-  await fakeEa.addMatch(win({ playedAt: new Date("2026-10-01T19:00Z") }));
-  await fakeEa.addMatch(win({ playedAt: new Date("2026-10-10T19:00Z") }));
-  await triggerPoll();
-  // EA resets the season totals: Season 2 starts now.
-  await fakeEa.setPayload(
-    "currentSeasonLeaderboard/search",
-    leaderboardWithGamesPlayed(2),
-  );
-  await triggerPoll();
-  await fakeEa.addMatch(win({ playedAt: new Date(Date.now() + 60_000) }));
-  await triggerPoll();
-
-  // The window is the intersection of the dates and the Season.
-  await page.goto("/test/stats?from=2026-10-05&to=2099-12-31&season=1");
-  await expect(played(page)).toHaveText("1");
-  await page.goto("/test/stats?from=2026-10-05&to=2099-12-31&season=2");
-  await expect(played(page)).toHaveText("1");
-  await page.goto("/test/stats?from=2026-10-01&to=2026-10-12&season=2");
-  await expect(played(page)).toHaveText("0");
-});
 
 test("a range across New Year shows both years on the trigger", async ({
   page,

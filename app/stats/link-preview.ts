@@ -12,7 +12,6 @@ import { formatCount } from "~/lib/number-format";
 import { joinPreviewFacts, type PagePreview } from "~/lib/page-meta";
 import { firstSentence } from "~/lib/text";
 
-import type { Award } from "./awards";
 import { type QuitInput, rageQuitLabel } from "./counted";
 import type { MatchDetail } from "./matches";
 import { type PerformerTotals, sessionTopPerformer } from "./sessions";
@@ -97,7 +96,7 @@ type RecordLine = Pick<
 >;
 
 /** "W4 D0 L4". */
-export function formatRecord({
+function formatRecord({
   wins,
   draws,
   losses,
@@ -156,31 +155,6 @@ export function playerPreview(
       `${totals.goals} G`,
       `${totals.assists} A`,
       `${totals.manOfTheMatch} MOTM`,
-    ]),
-  };
-}
-
-/**
- * Headline: "Season 3 Review · A Bloo Bloo". Description: "W12 D3 L6 · 21
- * Matches · 48 scored, 30 conceded · Player of the Season: Kabeeble ·
- * Golden Boot: Trevor", the first two Awards.
- */
-export function seasonReviewPreview(
-  clubName: string,
-  review: {
-    number: number;
-    record: RecordLine;
-    awards: readonly Pick<Award, "title" | "name">[];
-  },
-): PagePreview {
-  return {
-    title: `Season ${review.number} Review · ${clubName}`,
-    description: joinPreviewFacts([
-      formatRecord(review.record),
-      ...recordFacts(review.record),
-      ...review.awards
-        .slice(0, 2)
-        .map((award) => `${award.title}: ${award.name}`),
     ]),
   };
 }

@@ -1,9 +1,8 @@
 /**
  * Analysis's "Compare to" (CLUBS-60, ADR 0008): the filtered Matches against
  * an earlier period. A date range compares with the same number of London
- * calendar days just before it; a Season with another Season. A selected
- * Campaign never compares, since each Division plays at a different level,
- * and "All dates" has nothing before it.
+ * calendar days just before it. "All dates" has nothing before it, so it
+ * never compares.
  *
  * Pure and client-safe: the loader picks the earlier filter here, runs it,
  * and pairs the two sides' figures and Win % buckets with the helpers below.
@@ -13,6 +12,7 @@ import {
   type CalendarDate,
   calendarDaysBetween,
   formatCalendarRange,
+  londonDateKey,
 } from "~/lib/london-time";
 import { formatCount } from "~/lib/number-format";
 
@@ -27,40 +27,14 @@ import type { ChangeDirection } from "./recent-change";
 import type { RecordSummary } from "./summaries";
 import type { SplitBucket } from "./trends";
 
-/** `?vs=prev` compares a date range with the one before it; `?vs=2` with Season 2. */
+/** `?vs=prev` compares a date range with the one before it. */
 export const COMPARE_PARAM = "vs";
-const PREVIOUS = "prev";
+export const COMPARE_PREVIOUS = "prev";
 
-/** What `?vs=` asks for, before checking it against the filter. */
-export type CompareRequest = "previous" | number | null;
-
-export function parseCompareRequest(params: URLSearchParams): CompareRequest {
-  const raw = params.get(COMPARE_PARAM);
-  if (raw === PREVIOUS) return "previous";
-  if (raw !== null && /^[1-9]\d*$/.test(raw)) return Number(raw);
-  return null;
+/** Whether the URL asks for a comparison. Anything but `?vs=prev` does not. */
+export function wantsComparison(params: URLSearchParams): boolean {
+  return params.get(COMPARE_PARAM) === COMPARE_PREVIOUS;
 }
-
-/** The `?vs=` value for a request; null removes it. */
-export function writeCompareRequest(request: CompareRequest): string | null {
-  if (request === null) return null;
-  return request === "previous" ? PREVIOUS : String(request);
-}
-
-/** How the filter's Matches can be compared, if at all. */
-export type CompareOptions =
-  | {
-      kind: "period";
-      /** The filter's own days and the same number just before them. */
-      current: CalendarRange;
-      previous: CalendarRange;
-    }
-  | {
-      kind: "season";
-      season: number;
-      /** The other recorded Seasons: the one before first (the default), then the rest oldest first. */
-      others: number[];
-    };
 
 /**
  * The N calendar days just before `range`, where N is its length: the last 7
@@ -89,67 +63,28 @@ function calendarRangeOf(
   }
 }
 
-/**
- * How `filter` can be compared. A date range takes precedence over a Season,
- * since the days are the narrower choice; a Campaign rules comparing out.
- */
-export function compareOptions(
-  filter: StatsFilter,
-  seasons: readonly number[],
-  today: CalendarDate,
-): CompareOptions | null {
-  if (filter.campaign) return null;
-  const current = calendarRangeOf(filter.dates, today);
-  if (current) {
-    return { kind: "period", current, previous: previousRange(current) };
-  }
-  const { season } = filter;
-  if (season === undefined) return null;
-  const others = seasons.filter((n) => n !== season);
-  if (others.length === 0) return null;
-  const before = others.filter((n) => n < season).at(-1) ?? others[0];
-  return {
-    kind: "season",
-    season,
-    others: [before, ...others.filter((n) => n !== before)],
-  };
-}
-
 /** The earlier side of a comparison: its filter and how to name it. */
 export interface CompareSide {
   filter: StatsFilter;
-  /** "The 7 days before" / "Season 1". */
+  /** "7 days before (14 Oct – 20 Oct)". */
   label: string;
-  /** The `?vs=` value that selects it. */
-  request: CompareRequest;
 }
 
 /**
- * The filter to compare `filter` with, when `request` asks for a comparison
- * the options allow. Anything else (a stale `?vs=`, a Season not recorded)
- * means no comparison, never an error.
+ * What `filter` compares with: the same Matches over the days just before its
+ * date range. Null for "All dates", which has nothing before it.
  */
-export function compareSide(
+export function earlierSide(
   filter: StatsFilter,
-  options: CompareOptions | null,
-  request: CompareRequest,
   now: Date,
 ): CompareSide | null {
-  if (!options || request === null) return null;
-  if (options.kind === "period") {
-    if (request !== "previous") return null;
-    const { previous } = options;
-    return {
-      filter: { ...filter, dates: { kind: "custom", ...previous } },
-      label: `${formatCount(calendarDaysBetween(previous.from, previous.to) + 1, "day", "days")} before (${formatCalendarRange(previous.from, previous.to, now)})`,
-      request,
-    };
-  }
-  if (request === "previous" || !options.others.includes(request)) return null;
+  const current = calendarRangeOf(filter.dates, londonDateKey(now));
+  if (!current) return null;
+  const { from, to } = previousRange(current);
+  const days = calendarDaysBetween(from, to) + 1;
   return {
-    filter: { ...filter, season: request },
-    label: `Season ${request}`,
-    request,
+    filter: { ...filter, dates: { kind: "custom", from, to } },
+    label: `${formatCount(days, "day", "days")} before (${formatCalendarRange(from, to, now)})`,
   };
 }
 

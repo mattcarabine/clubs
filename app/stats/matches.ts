@@ -103,7 +103,7 @@ export async function listMatches(
   { order = "newest", limit, offset, ...scope }: MatchListOptions = {},
 ): Promise<MatchSummary[]> {
   let query = selectSummaries(db)
-    .where(matchScope(db, filter, scope))
+    .where(matchScope(filter, scope))
     // Match ID breaks ties so pages never shuffle or repeat across offsets.
     .orderBy(
       ...(order === "newest"
@@ -125,7 +125,7 @@ export async function countMatches(
   const [row] = await db
     .select({ total: count() })
     .from(matches)
-    .where(matchScope(db, filter, scope));
+    .where(matchScope(filter, scope));
   return row?.total ?? 0;
 }
 

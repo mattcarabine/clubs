@@ -1,6 +1,8 @@
 /**
- * Analysis's "Over time" (ADR 0008, from Trends): EA's Skill Rating each time
- * it changed and the Division history. Neither follows the filters.
+ * Analysis's "Over time" (ADR 0008, from Trends): the Division EA has had us
+ * in (CLUBS-108) and its Skill Rating, each time they changed. Both are EA's
+ * own numbers, so they ignore the filters. `toDivisionSteps` runs in the
+ * loader, so dates are formatted once, in London time, on the server.
  */
 import {
   ChartFrame,
@@ -8,11 +10,15 @@ import {
   LineChart,
   LondonTime,
   SectionHeading,
+  StepChart,
+  type StepChartPoint,
+  type StepMarker,
 } from "~/components";
+import { formatLondonShortDate } from "~/lib/london-time";
 import { formatCount, formatSigned } from "~/lib/number-format";
 import type { UnlistedDay } from "~/stats";
-
-import { type CampaignsView, DivisionHistory } from "./campaigns";
+import type { DivisionMove, DivisionStep } from "~/stats/division-history";
+import { type DivisionNumber, divisionName } from "~/stats/divisions";
 
 export interface SkillRatingView {
   labels: string[];
@@ -21,21 +27,68 @@ export interface SkillRatingView {
   unlisted: UnlistedDay[];
 }
 
+/** Best Division last, so the best is at the top of the chart. */
+const DIVISION_LEVELS: readonly DivisionNumber[] = [6, 5, 4, 3, 2, 1];
+
+const MOVE_MARKER: Record<DivisionMove, StepMarker> = {
+  promotion: "up",
+  relegation: "down",
+  reset: "reset",
+};
+
+const MARKER_LABELS: Record<StepMarker, string> = {
+  up: "Promotion",
+  down: "Relegation",
+  reset: "Moved by EA as a season ended",
+};
+
+/** The Division history as the chart draws it. */
+export function toDivisionSteps(
+  history: readonly DivisionStep[],
+): StepChartPoint[] {
+  return history.map(({ at, division, move }) => {
+    const marker = move ? MOVE_MARKER[move] : undefined;
+    return {
+      label: formatLondonShortDate(at),
+      level: DIVISION_LEVELS.indexOf(division),
+      marker,
+      note: marker ? MARKER_LABELS[marker] : "First reading",
+    };
+  });
+}
+
 export function OverTimeSection({
+  divisionSteps,
   skillRating,
-  campaigns,
 }: {
+  divisionSteps: StepChartPoint[];
   skillRating: SkillRatingView;
-  campaigns: CampaignsView;
 }) {
   return (
     <section aria-label="Over time" className="flex flex-col gap-6">
       <SectionHeading
         title="Over time"
-        subtitle="How EA's skill rating and our division have moved. The filters don't change these."
+        subtitle="Our ups and downs, in EA's own numbers. The filters don't change these."
       />
+      {/* One reading draws no line, and the Season snapshot names it already. */}
+      {divisionSteps.length > 1 && <DivisionChart steps={divisionSteps} />}
       <SkillRatingSection skillRating={skillRating} />
-      <DivisionHistory view={campaigns} />
+    </section>
+  );
+}
+
+function DivisionChart({ steps }: { steps: StepChartPoint[] }) {
+  return (
+    <section aria-label="Division" className="min-w-0">
+      <ChartFrame title="Our division">
+        <StepChart
+          label="Division over time"
+          levels={DIVISION_LEVELS.map(divisionName)}
+          points={steps}
+          endLabel="Now"
+          markerLabels={MARKER_LABELS}
+        />
+      </ChartFrame>
     </section>
   );
 }

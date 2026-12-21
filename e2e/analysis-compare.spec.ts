@@ -1,13 +1,11 @@
 import type { Page } from "@playwright/test";
 
-import { leaderboardWithGamesPlayed } from "./support/leaderboard.ts";
 import { draw, loss, win } from "./support/match-builders.ts";
 import { daysAgo, record } from "./support/record.ts";
 import { expect, test } from "./support/test.ts";
 
 // CLUBS-60: Analysis's "Compare to". A date range compares with the same
-// number of days just before it; a Season with another Season; a Campaign or
-// "All dates" never.
+// number of days just before it; "All dates" never compares.
 
 test.beforeEach(async ({ fakeEa }) => {
   // Only the Matches each test adds.
@@ -101,47 +99,19 @@ test("an earlier period with no Matches says so, with no changes", async ({
   await expect(comparison(page).getByText(/better|worse/)).toHaveCount(0);
 });
 
-test("Season 2 offers Season 1 first, and never with a Campaign or All dates", async ({
+test("All dates has nothing to compare with, nor does an old link to a Season (CLUBS-108)", async ({
   page,
   fakeEa,
   triggerPoll,
 }) => {
-  const HOUR_MS = 60 * 60 * 1000;
-  // Season 1: a Win and a loss, then EA resets the season totals.
-  await fakeEa.addMatch(win({ playedAt: new Date(Date.now() - 3 * HOUR_MS) }));
-  await fakeEa.addMatch(loss({ playedAt: new Date(Date.now() - 2 * HOUR_MS) }));
-  await fakeEa.setPayload(
-    "currentSeasonLeaderboard/search",
-    leaderboardWithGamesPlayed(31),
-  );
-  await triggerPoll();
-  await fakeEa.setPayload(
-    "currentSeasonLeaderboard/search",
-    leaderboardWithGamesPlayed(1),
-  );
-  // Season 2: one Win.
-  await fakeEa.addMatch(win({ playedAt: new Date(Date.now() + 60_000) }));
-  await triggerPoll();
+  await record(fakeEa, triggerPoll, [win(daysAgo(2))]);
 
-  await page.goto("/analysis?season=2");
-  // The Season before is the first choice after "Nothing".
-  await expect(control(page).getByRole("button")).toHaveText([
-    "Nothing",
-    "Season 1",
-  ]);
-  await control(page).getByRole("button", { name: "Season 1" }).click();
-  await expect(page).toHaveURL(/[?&]vs=1(&|$)/);
-  await expect(comparison(page)).toContainText(
-    "Season 2 against Season 1: 2 matches then.",
-  );
-  await expect(figure(page, "Win %")).toContainText("was 50%");
-
-  // Nothing to compare: every date, or a Campaign.
-  await page.goto("/analysis");
-  await expect(control(page)).toHaveCount(0);
-  await page.goto("/analysis?range=7d&campaign=current&vs=prev");
-  await expect(control(page)).toHaveCount(0);
-  await expect(comparison(page)).toHaveCount(0);
+  for (const query of ["", "?vs=prev", "?season=2&vs=1"]) {
+    await page.goto(`/analysis${query}`);
+    await expect(page.getByRole("region", { name: "Results" })).toBeVisible();
+    await expect(control(page)).toHaveCount(0);
+    await expect(comparison(page)).toHaveCount(0);
+  }
 });
 
 test("the comparison fits a 375px phone", async ({

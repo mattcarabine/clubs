@@ -9,10 +9,8 @@ import {
   count,
   desc,
   eq,
-  gte,
   inArray,
   isNotNull,
-  lt,
   max,
   notInArray,
   type SQL,
@@ -176,8 +174,6 @@ export interface MilestoneQuery {
   matchIds?: readonly string[];
   /** Only those detected together (one write-up call). */
   batchKey?: string;
-  /** Only those achieved from `start` up to (not including) `end`, e.g. one Season's (CLUBS-45). */
-  achievedBetween?: { start: Date; end: Date };
   /** Newest first, at most this many (and at most 90, for D1's bound-parameter cap). */
   limit?: number;
   /** Every kick-off (`listKickoffs`), when already read, to save reading them again. */
@@ -199,7 +195,6 @@ export async function listMilestones(
     category,
     matchIds,
     batchKey,
-    achievedBetween,
     limit = MILESTONE_PAGE_SIZE,
     kickoffs: known,
   }: MilestoneQuery = {},
@@ -212,12 +207,6 @@ export async function listMilestones(
   }
   if (matchIds) conditions.push(inArray(milestones.matchId, [...matchIds]));
   if (batchKey) conditions.push(eq(milestones.batchKey, batchKey));
-  if (achievedBetween) {
-    conditions.push(
-      gte(milestones.achievedAt, achievedBetween.start),
-      lt(milestones.achievedAt, achievedBetween.end),
-    );
-  }
 
   const [rows, kickoffs] = await Promise.all([
     db

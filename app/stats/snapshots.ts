@@ -8,7 +8,11 @@ import { and, asc, desc, eq, max, ne } from "drizzle-orm";
 import type { Db } from "~/db/client";
 import { matches, pollRuns, rawPayloads, snapshots } from "~/db/schema";
 import type { SnapshotEndpoint } from "~/ea/parse";
+
 import { isShownMatch } from "./scope";
+
+/** The Snapshot source with Our Club's Division: EA's current-season leaderboard. */
+export const LEADERBOARD_SOURCE = "currentSeasonLeaderboard/search";
 
 export interface SnapshotPoint {
   takenAt: Date;

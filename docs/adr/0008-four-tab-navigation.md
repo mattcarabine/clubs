@@ -10,3 +10,5 @@ By October 2026 the nav had seven tabs: Matchday, Squad, Matches, Opponents, Tre
 This ships in three steps: CLUBS-58 (Matches as home, Opponents out of the nav), CLUBS-59 (Trends into Analysis) and CLUBS-60 (period compare). Until CLUBS-59 lands, the nav keeps Trends as a fifth tab.
 
 Consequences: there is no page about Opponents in general, and there is no landing page separate from the Match list. A new page must earn a tab by not overlapping these four. Otherwise it is reached by a link from one of them, as Compare, Sessions and Opponents are.
+
+Update, 2026-12-21 (CLUBS-108): the owner dropped Campaigns, the Season filter (so comparing one Season with another too) and Season Reviews. Campaigns and Seasons were worked out by us, from league rules EA doesn't publish and from drops in its totals, and both went wrong. The Division timeline stays in "Over time", now drawn from EA's own Division and relegation count.

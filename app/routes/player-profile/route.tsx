@@ -47,7 +47,6 @@ import {
   listMilestones,
   playerSummaryKey,
   RECENT_WINDOW,
-  resolveStatsFilter,
   statsFilterFromRequest,
 } from "~/stats";
 import { playerPreview } from "~/stats/link-preview";
@@ -95,7 +94,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const db = getDb(env.DB);
-  const filter = await resolveStatsFilter(db, statsFilterFromRequest(request));
+  const filter = statsFilterFromRequest(request);
   const [profile, coachingNotes, written, milestones] = await Promise.all([
     getPlayerProfile(db, params.playerId, filter),
     writeupHistory(db, "coaching", params.playerId, COACHING_WEEKS_SHOWN),

@@ -38,7 +38,6 @@ import {
   type MatchSkillRatings,
   type MatchSummary,
   pollState,
-  resolveStatsFilter,
   type SessionSummary,
   statsFilterFromRequest,
   summariseMatchSides,
@@ -66,7 +65,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const db = getDb(env.DB);
   // First, so the version it carries is never newer than the data below.
   const poll = await pollState(db);
-  const filter = await resolveStatsFilter(db, statsFilterFromRequest(request));
+  const filter = statsFilterFromRequest(request);
   const page = parsePage(new URL(request.url).searchParams);
   const { sessions, pages, total } = await listSessionPage(db, filter, {
     page,

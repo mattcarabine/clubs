@@ -14,7 +14,7 @@ export const FORM_WINDOW = 5;
 export const ROLLING_WINDOW = 5;
 
 /** League points for each Outcome. */
-export const POINTS: Record<Outcome, number> = { W: 3, D: 1, L: 0 };
+const POINTS: Record<Outcome, number> = { W: 3, D: 1, L: 0 };
 
 /** `part / whole`, or null when `whole` is 0. */
 export function ratio(part: number, whole: number): number | null {

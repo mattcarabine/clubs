@@ -7,7 +7,6 @@ import { and, eq, sql } from "drizzle-orm";
 
 import type { Db } from "~/db/client";
 import { snapshots } from "~/db/schema";
-import { SEASON_SOURCE } from "~/poll/seasons";
 
 import {
   type ClubRecord,
@@ -17,6 +16,13 @@ import {
 import { toDivisionNumber } from "./divisions";
 import { DEFAULT_STATS_FILTER } from "./filter";
 import { listMatches } from "./matches";
+import { LEADERBOARD_SOURCE } from "./snapshots";
+
+/** Our Club's rows from EA's season leaderboard. */
+const isOurLeaderboard = and(
+  eq(snapshots.subject, "club"),
+  eq(snapshots.source, LEADERBOARD_SOURCE),
+);
 
 export async function getClubRecords(db: Db): Promise<ClubRecord[]> {
   const [matches, divisionHigh] = await Promise.all([
@@ -40,9 +46,7 @@ async function bestDivision(db: Db): Promise<DivisionHigh | null> {
       best: field("bestDivision"),
     })
     .from(snapshots)
-    .where(
-      and(eq(snapshots.subject, "club"), eq(snapshots.source, SEASON_SOURCE)),
-    );
+    .where(isOurLeaderboard);
   const current = toDivisionNumber(row?.current ?? null);
   const best = toDivisionNumber(row?.best ?? null);
   if (best !== null && (current === null || best < current)) {
@@ -54,8 +58,7 @@ async function bestDivision(db: Db): Promise<DivisionHigh | null> {
     .from(snapshots)
     .where(
       and(
-        eq(snapshots.subject, "club"),
-        eq(snapshots.source, SEASON_SOURCE),
+        isOurLeaderboard,
         sql`json_extract(${snapshots.stats}, '$.currentDivision') = ${current}`,
       ),
     );

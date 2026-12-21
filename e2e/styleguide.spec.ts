@@ -60,14 +60,6 @@ test("every component section renders", async ({ page }) => {
   ).toBeVisible();
   await expect(section("stat-tile").getByText("Win rate")).toBeVisible();
   await expect(
-    section("campaign-panel").getByText(
-      "Promotion Series: 4 Wins in a row needed",
-    ),
-  ).toBeVisible();
-  await expect(
-    section("campaign-panel").getByText("Relegation Match next"),
-  ).toBeVisible();
-  await expect(
     section("charts").getByRole("img", { name: "Division over time" }),
   ).toBeVisible();
   await expect(
@@ -173,21 +165,4 @@ test("the date-range picker opens its presets and calendar", async ({
     dialog.getByRole("radio", { name: "Custom range" }),
   ).toBeChecked();
   await expect(dialog.getByRole("grid").first()).toBeVisible();
-});
-
-test("the StoryDeck takes the arrow keys only while it has focus", async ({
-  page,
-}) => {
-  const deck = page
-    .getByTestId("sg-story")
-    .getByRole("region", { name: "Sample Season Review" });
-  const pip = (n: number) =>
-    deck.getByRole("button", { name: new RegExp(`^${n} of 3`) });
-  await expect(pip(1)).toHaveAttribute("aria-current", "step");
-  await page.keyboard.press("ArrowRight");
-  await expect(pip(1)).toHaveAttribute("aria-current", "step");
-
-  await deck.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(pip(2)).toHaveAttribute("aria-current", "step");
 });

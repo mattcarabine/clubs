@@ -1,14 +1,16 @@
 import { axisLabelIndices, linearScale, tickAnchor } from "./scale";
 import { useElementWidth } from "./use-element-width";
 
-export type StepMarker = "up" | "down";
+/** A move up, a move down, or a change that is neither (e.g. EA's season reset). In key order. */
+const MARKERS = ["up", "down", "reset"] as const;
+export type StepMarker = (typeof MARKERS)[number];
 
 export type StepChartPoint = {
   /** X-axis label, e.g. the date of the change. */
   label: string;
   /** Index into `levels`. */
   level: number;
-  /** A move up or down, drawn as a triangle pointing that way. */
+  /** A move up or down is a triangle pointing that way; a reset is a diamond. */
   marker?: StepMarker;
   /** What happened here, for the screen-reader table, e.g. "Promotion". */
   note: string;
@@ -36,7 +38,8 @@ const MARKER_SIZE = 6;
 
 /**
  * A step line over ordered levels (Division over time): the line holds a
- * level until the next change, with triangle markers for moves up and down.
+ * level until the next change, with triangle markers for moves up and down
+ * and a diamond for a reset. The key names the markers in use.
  * Static, so no tooltip; a screen-reader table carries every point.
  */
 export function StepChart({
@@ -124,7 +127,9 @@ export function StepChart({
         </svg>
       </div>
       <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-ink-soft text-sm">
-        {(["up", "down"] as const).map((marker) => (
+        {MARKERS.filter((marker) =>
+          points.some((p) => p.marker === marker),
+        ).map((marker) => (
           <li key={marker} className="flex items-center gap-2">
             <svg aria-hidden viewBox="-8 -8 16 16" className="size-3.5">
               <Marker cx={0} cy={0} marker={marker} />
@@ -162,6 +167,7 @@ export function StepChart({
 const MARKER_FILL: Record<StepMarker, string> = {
   up: "var(--color-win)",
   down: "var(--color-loss)",
+  reset: "var(--color-draw)",
 };
 
 function Marker({
@@ -181,11 +187,9 @@ function Marker({
   }
   const s = MARKER_SIZE;
   const tip = marker === "up" ? -s : s;
-  return (
-    <path
-      d={`M${cx},${cy + tip}L${cx + s},${cy - tip}L${cx - s},${cy - tip}Z`}
-      fill={MARKER_FILL[marker]}
-      {...ring}
-    />
-  );
+  const d =
+    marker === "reset"
+      ? `M${cx},${cy - s}L${cx + s},${cy}L${cx},${cy + s}L${cx - s},${cy}Z`
+      : `M${cx},${cy + tip}L${cx + s},${cy - tip}L${cx - s},${cy - tip}Z`;
+  return <path d={d} fill={MARKER_FILL[marker]} {...ring} />;
 }

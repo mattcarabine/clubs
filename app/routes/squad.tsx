@@ -71,7 +71,6 @@ import {
   parseStatsSource,
   RECENT_WINDOW,
   type RecentChange,
-  resolveStatsFilter,
 } from "~/stats";
 
 import type { Route } from "./+types/squad";
@@ -120,7 +119,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const params = new URL(request.url).searchParams;
   const includeFormer = params.get(FORMER_PARAM) === "1";
   const db = getDb(env.DB);
-  const filter = await resolveStatsFilter(db, parseStatsFilter(params));
+  const filter = parseStatsFilter(params);
   if (parseStatsSource(params) === "ea") {
     return {
       source: "ea" as const,

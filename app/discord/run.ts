@@ -57,7 +57,7 @@ import { postWebhook, type WebhookResult } from "./webhook";
 /** Polls a post waits for its recap: 3 Polls, 15 minutes. */
 export const RECAP_WAIT_POLLS = 3;
 /** Tries before a post gives up; each may go through several layouts. */
-export const MAX_POST_ATTEMPTS = 3;
+const MAX_POST_ATTEMPTS = 3;
 /** Pictures that can't be drawn before a post goes as text. */
 const MAX_DRAW_FAILURES = 2;
 /**
@@ -69,7 +69,7 @@ const LEASE_MS = 4 * 60_000;
 export const RELEASE_BASELINE = "release-baseline";
 
 /** How long one webhook call may take. */
-export const DEFAULT_POST_TIMEOUT_MS = 10_000;
+const DEFAULT_POST_TIMEOUT_MS = 10_000;
 
 type PostRow = typeof sessionPosts.$inferSelect;
 

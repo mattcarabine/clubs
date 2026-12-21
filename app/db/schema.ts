@@ -226,11 +226,8 @@ export const snapshots = sqliteTable(
 );
 
 /**
- * EA's live Seasons, detected by the Poll when the current-season leaderboard
- * Snapshot's `gamesPlayed` goes down. Season 1 starts at epoch 0, before
- * tracking began; each later Season at its first Match's kick-off. A Match belongs to the latest Season that started at or
- * before it was played. That is worked out at query time (`app/stats/scope.ts`),
- * so Matches stored before a boundary was detected land in the right Season.
+ * No longer read or written (CLUBS-108): the Seasons an earlier version
+ * detected. Kept until nothing live uses it, then dropped in a migration.
  */
 export const seasons = sqliteTable("seasons", {
   number: integer().primaryKey(),
@@ -238,8 +235,8 @@ export const seasons = sqliteTable("seasons", {
 });
 
 /**
- * `empty`: the writer had nothing to write about for this version (e.g. a
- * finished Season with no recorded Matches), so it is never checked again.
+ * `empty`: the writer had nothing to write about for this version, so it is
+ * never checked again.
  */
 export type AiJobStatus = "pending" | "done" | "failed" | "empty";
 
@@ -383,11 +380,7 @@ export const sessionPosts = sqliteTable("session_posts", {
 
 export type SeasonReviewPostStatus = "pending" | "posted" | "failed";
 
-/**
- * The Discord post announcing each Season Review (CLUBS-45), keyed by the
- * Season's number, so a review is announced once. A row appears only once
- * the review is written (`app/discord/season-review.ts`).
- */
+/** No longer read or written (CLUBS-108): the Discord posts for Season Reviews. Kept as `seasons` is. */
 export const seasonReviewPosts = sqliteTable("season_review_posts", {
   season: integer().primaryKey(),
   status: text().$type<SeasonReviewPostStatus>().notNull(),

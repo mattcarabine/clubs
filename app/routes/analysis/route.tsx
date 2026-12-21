@@ -1,13 +1,13 @@
 /**
  * Analysis (CLUBS-25), with Trends merged in (CLUBS-59, ADR 0008). Above the
- * FilterBar, what ignores it: EA's Season snapshot, the current Campaign and
- * the State of the club. Then, over the filtered Matches, results and how they
- * moved (the record, goal difference, rolling goals and Win %), and the
- * Outcome Split: what changes between Wins and Dropped Points ("draws and defeats" in copy), from
- * performance, personnel and circumstances, led by the five biggest
- * differences in plain English. Last, "Over time": the Skill Rating and
- * Division history, unfiltered. Whatever is about one Squad Member is split
- * by Job (CLUBS-107), except Our Club with and without them.
+ * FilterBar, what ignores it: EA's Season snapshot and the State of the club.
+ * Then, over the filtered Matches, results and how they moved (the record,
+ * goal difference, rolling goals and Win %), and the Outcome Split: what
+ * changes between Wins and Dropped Points ("draws and defeats" in copy),
+ * from performance, personnel and circumstances, led by the five biggest
+ * differences in plain English. Last, "Over time": EA's Division and Skill
+ * Rating history, unfiltered. Whatever is about one Squad Member is split by
+ * Job (CLUBS-107), except Our Club with and without them.
  */
 import { env } from "cloudflare:workers";
 
@@ -39,21 +39,20 @@ import { playerJobPath, playerPath } from "~/lib/paths";
 import {
   type AfterResultSplit,
   clubSnapshots,
+  divisionHistory,
   formatDroppedCount,
   type GroupSplit,
-  getCampaignProgress,
   getOutcomeSplit,
   getPeriodComparison,
   getWinChanceAnalysis,
   JOB_OUTLIER_GAP,
   type JobOutlier,
+  LEADERBOARD_SOURCE,
   listKickoffs,
   listMatches,
   MIN_SPLIT_MATCHES,
   PLAYER_SPLIT_STATS,
   type PlayerSplitRow,
-  parseCompareRequest,
-  resolveStatsFilter,
   resultsTimeline,
   skillRatingHistory,
   splitByWeekday,
@@ -63,12 +62,12 @@ import {
   unlistedByDay,
   unlistedMatches,
   type WithWithout,
+  wantsComparison,
   winRateBucket,
   winRateGap,
 } from "~/stats";
 
 import type { Route } from "./+types/route";
-import { CampaignSection, campaignsView } from "./campaigns";
 import { ChoicesSection } from "./choices";
 import { ClubSnapshot } from "./club-snapshot";
 import { CompareControl, ComparisonSection } from "./compare";
@@ -77,7 +76,7 @@ import { FindingList } from "./findings";
 import { HumansSection } from "./humans";
 import { LineupsSection } from "./lineups";
 import { OutcomeTables } from "./outcome-table";
-import { OverTimeSection } from "./over-time";
+import { OverTimeSection, toDivisionSteps } from "./over-time";
 import { ResultsSection, RollingSections } from "./results";
 import { WinChanceSection } from "./win-chance";
 
@@ -92,7 +91,7 @@ export function meta({ location }: Route.MetaArgs) {
 
 export async function loader({ request }: Route.LoaderArgs) {
   const db = getDb(env.DB);
-  const filter = await resolveStatsFilter(db, statsFilterFromRequest(request));
+  const filter = statsFilterFromRequest(request);
   const [
     { playedAt, lineups, ...split },
     winChance,
@@ -100,7 +99,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     snapshots,
     kickoffs,
     matches,
-    campaign,
+    leaderboards,
   ] = await Promise.all([
     getOutcomeSplit(db, filter),
     getWinChanceAnalysis(db, filter),
@@ -108,24 +107,23 @@ export async function loader({ request }: Route.LoaderArgs) {
     clubSnapshots(db),
     listKickoffs(db),
     listMatches(db, filter, { order: "oldest" }),
-    getCampaignProgress(db),
+    clubSnapshots(db, LEADERBOARD_SOURCE),
   ]);
-  if (campaign.mismatch) {
-    console.warn("Campaign tracking may be off", campaign.mismatch);
-  }
   const skillRating = skillRatingHistory(snapshots);
+  const divisions = divisionHistory(leaderboards);
   const comparison = await getPeriodComparison(
     db,
     filter,
     matches,
-    parseCompareRequest(new URL(request.url).searchParams),
+    wantsComparison(new URL(request.url).searchParams),
     new Date(),
   );
   return {
     filter,
     comparison,
     club: summariseClubSnapshots(snapshots),
-    campaigns: campaignsView(campaign),
+    division: divisions.at(-1)?.division ?? null,
+    divisionSteps: toDivisionSteps(divisions),
     record: summariseRecord(matches),
     timeline: resultsTimeline(matches),
     timelineLabels: matches.map((m) => formatLondonShortDate(m.playedAt)),
@@ -149,7 +147,8 @@ export default function Analysis({ loaderData }: Route.ComponentProps) {
   const {
     filter,
     club,
-    campaigns,
+    division,
+    divisionSteps,
     record,
     timeline,
     timelineLabels,
@@ -168,11 +167,8 @@ export default function Analysis({ loaderData }: Route.ComponentProps) {
         title="Analysis"
         subtitle="How our results are going, and what's different when we win."
       />
-      {/* EA's totals, the Campaign and the State of the club ignore the filter, so they sit above the FilterBar. */}
-      {club && <ClubSnapshot club={club} />}
-      <div className="mb-8">
-        <CampaignSection view={campaigns} />
-      </div>
+      {/* EA's totals and the State of the club ignore the filter, so they sit above the FilterBar. */}
+      {club && <ClubSnapshot club={club} division={division} />}
       {stateOfTheClub && (
         <section aria-label="State of the club" className="mb-8">
           <SectionHeading
@@ -187,11 +183,8 @@ export default function Analysis({ loaderData }: Route.ComponentProps) {
         </section>
       )}
       <FilterBar filter={filter} />
-      {comparison.options && (
-        <CompareControl
-          options={comparison.options}
-          active={comparison.active}
-        />
+      {comparison.available && (
+        <CompareControl active={comparison.view !== null} />
       )}
       <div className="flex flex-col gap-10">
         {comparison.view && <ComparisonSection comparison={comparison.view} />}
@@ -231,7 +224,10 @@ export default function Analysis({ loaderData }: Route.ComponentProps) {
           winChance={winChance}
           byStrength={split.ready ? split.byStrength : undefined}
         />
-        <OverTimeSection skillRating={skillRating} campaigns={campaigns} />
+        <OverTimeSection
+          divisionSteps={divisionSteps}
+          skillRating={skillRating}
+        />
       </div>
     </>
   );

@@ -34,7 +34,7 @@ export const MATCH_PLAYER_FIELDS = [
   "SCORE",
 ] as const;
 
-/** Snapshot fields read by `app/stats/` and `app/poll/seasons.ts`, per endpoint. */
+/** Snapshot fields read by `app/stats/`, per endpoint. */
 export const SNAPSHOT_FIELDS = {
   "members/stats": ["name", "proOverall", "proPos"],
   "members/career/stats": [
@@ -58,6 +58,8 @@ export const SNAPSHOT_FIELDS = {
     "clubId",
     "gamesPlayed",
     "currentDivision",
+    "bestDivision",
+    "relegations",
   ],
 } as const;
 

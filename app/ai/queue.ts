@@ -28,8 +28,8 @@ export interface AiWriter<S extends Subject = Subject> {
   subjects(db: Db, now: Date): Promise<S[]>;
   /**
    * The work for one subject, or null when there is nothing to write about
-   * (it no longer exists, or a finished Season had no Matches). The queue
-   * then settles that version as `empty`, so it is never checked again.
+   * (e.g. it no longer exists). The queue then settles that version as
+   * `empty`, so it is never checked again.
    */
   task(db: Db, subject: S): Promise<GenerateTask | null>;
 }

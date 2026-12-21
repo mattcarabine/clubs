@@ -22,7 +22,6 @@ import {
   isDefaultStatsFilter,
   type OpponentRecord,
   opponentRecords,
-  resolveStatsFilter,
   statsFilterFromRequest,
 } from "~/stats";
 
@@ -39,7 +38,7 @@ export function meta({ location }: Route.MetaArgs) {
 
 export async function loader({ request }: Route.LoaderArgs) {
   const db = getDb(env.DB);
-  const filter = await resolveStatsFilter(db, statsFilterFromRequest(request));
+  const filter = statsFilterFromRequest(request);
   const opponents = await opponentRecords(db, filter);
   return { clubName: env.EA_CLUB_NAME, filter, opponents };
 }
