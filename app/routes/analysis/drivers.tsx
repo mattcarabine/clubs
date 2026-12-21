@@ -65,20 +65,21 @@ export function DriversSection({
   drivers: ResultDrivers;
   performance: readonly PerformanceRow[];
 }) {
+  const hasLead = leadReasons.length > 0;
   return (
     <section aria-label="Why we win and lose">
       <SectionHeading
         title="Why we win, why we lose"
         subtitle="What goes with our wins before anyone shoots, and who shows it most. A pattern in these matches, not proof."
       />
-      {leadReasons.length > 0 && (
+      {hasLead && (
         <div className="mb-4 grid gap-4 lg:grid-cols-2 lg:gap-x-6">
           {leadReasons.map((reason) => (
             <LeadReasonCard key={reason.id} reason={reason} />
           ))}
         </div>
       )}
-      <DriverPanels drivers={drivers} hasLead={leadReasons.length > 0} />
+      <DriverPanels drivers={drivers} hasLead={hasLead} />
       <ShotsLine performance={performance} />
       <details className="mt-4">
         <summary className="cursor-pointer font-display font-bold text-ink-soft text-lg uppercase tracking-wide hover:text-ink">

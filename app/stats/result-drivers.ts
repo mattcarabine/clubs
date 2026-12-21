@@ -8,7 +8,7 @@
  */
 import type { Job } from "~/lib/domain";
 
-import { ballLost, ballWon, eventCounts } from "./event-stats";
+import { ballLost, ballWon, eventCounts, wonBack } from "./event-stats";
 import { effectSize, type WeightedValue, weightedMean } from "./formulas";
 import {
   type ClubMatchTotals,
@@ -168,10 +168,7 @@ function appearanceTotals(a: SquadAppearance): ClubMatchTotals {
       interceptions: counts.interceptions,
       ballWon: ballWon(counts),
       ballLost: ballLost(counts),
-      wonBack:
-        counts.interceptions +
-        counts.ballWonMiddleThird +
-        counts.ballWonAttackingThird,
+      wonBack: wonBack(counts),
       defendersBeaten: counts.defendersBeaten,
       fouls: counts.foulsConceded,
     },

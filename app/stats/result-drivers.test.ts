@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Job, Outcome } from "~/lib/domain";
 
 import type { ClubMatchTotals, SplitMatch } from "./outcome-split";
-import { resultDrivers } from "./result-drivers";
+import { type ResultDrivers, resultDrivers } from "./result-drivers";
 import type { SquadAppearance } from "./squad";
 
 const FULL = 90 * 60;
@@ -94,19 +94,20 @@ function appearance(
   } as unknown as SquadAppearance;
 }
 
+/** Six more dribbles for us in Wins than in defeats, three Matches of each. */
+const MORE_IN_WINS = [
+  ...around(12).map((dribbles) => match("W", dribbling(dribbles))),
+  ...around(6).map((dribbles) => match("L", dribbling(dribbles))),
+];
+
+const ourDribbles = ({ win }: ResultDrivers) =>
+  win.find((d) => d.id === "ours-dribbles");
+
 describe("resultDrivers", () => {
   it("puts what we do more of in Wins under why we win", () => {
-    const { win, lose } = resultDrivers(
-      [
-        ...around(12).map((dribbles) => match("W", dribbling(dribbles))),
-        ...around(6).map((dribbles) => match("L", dribbling(dribbles))),
-      ],
-      [],
-    );
-    expect(lose).toEqual([]);
-    expect(win.map((d) => d.id)).toContain("ours-dribbles");
-    const dribbles = win.find((d) => d.id === "ours-dribbles");
-    expect(dribbles).toMatchObject({
+    const drivers = resultDrivers(MORE_IN_WINS, []);
+    expect(drivers.lose).toEqual([]);
+    expect(ourDribbles(drivers)).toMatchObject({
       label: "Dribbles per 90",
       text: "In wins we complete 6.0 more dribbles per 90 than in draws and defeats",
       wins: "12.0",
@@ -149,10 +150,6 @@ describe("resultDrivers", () => {
   });
 
   it("names the Squad Member whose own figure moves most the same way", () => {
-    const matches = [
-      ...around(12).map((dribbles) => match("W", dribbling(dribbles))),
-      ...around(6).map((dribbles) => match("L", dribbling(dribbles))),
-    ];
     const apps = [
       // Steady either way.
       ...often(3).map((dribbles) => appearance("1", "W", dribbles)),
@@ -161,9 +158,7 @@ describe("resultDrivers", () => {
       ...often(9).map((dribbles) => appearance("2", "W", dribbles)),
       ...often(3).map((dribbles) => appearance("2", "L", dribbles)),
     ];
-    const dribbles = resultDrivers(matches, apps).win.find(
-      (d) => d.id === "ours-dribbles",
-    );
+    const dribbles = ourDribbles(resultDrivers(MORE_IN_WINS, apps));
     expect(dribbles?.player).toMatchObject({
       playerId: "2",
       name: "Player 2",
@@ -174,10 +169,6 @@ describe("resultDrivers", () => {
   });
 
   it("never names someone on a small sample (CLUBS-110)", () => {
-    const matches = [
-      ...around(12).map((dribbles) => match("W", dribbling(dribbles))),
-      ...around(6).map((dribbles) => match("L", dribbling(dribbles))),
-    ];
     const apps = [
       // The biggest split by far, but from only 3 defeats.
       ...often(12).map((dribbles) => appearance("1", "W", dribbles)),
@@ -185,17 +176,11 @@ describe("resultDrivers", () => {
       ...often(9).map((dribbles) => appearance("2", "W", dribbles)),
       ...often(7).map((dribbles) => appearance("2", "L", dribbles)),
     ];
-    const dribbles = resultDrivers(matches, apps).win.find(
-      (d) => d.id === "ours-dribbles",
-    );
+    const dribbles = ourDribbles(resultDrivers(MORE_IN_WINS, apps));
     expect(dribbles?.player?.playerId).toBe("2");
   });
 
   it("never names someone for changing Job (CLUBS-107)", () => {
-    const matches = [
-      ...around(12).map((dribbles) => match("W", dribbling(dribbles))),
-      ...around(6).map((dribbles) => match("L", dribbling(dribbles))),
-    ];
     // 9 dribbles up front in Wins and 3 in defence in defeats is where they
     // played, not how. With no Job at all there is nothing to go by.
     const moved = [
@@ -204,9 +189,7 @@ describe("resultDrivers", () => {
       ...often(9).map((dribbles) => appearance("2", "W", dribbles, null)),
       ...often(3).map((dribbles) => appearance("2", "L", dribbles, null)),
     ];
-    const dribbles = resultDrivers(matches, moved).win.find(
-      (d) => d.id === "ours-dribbles",
-    );
+    const dribbles = ourDribbles(resultDrivers(MORE_IN_WINS, moved));
     expect(dribbles).toBeDefined();
     expect(dribbles?.player).toBeNull();
   });

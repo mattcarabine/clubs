@@ -45,8 +45,9 @@ function built(body: ReturnType<typeof win>, beaten: number, wonBack: number) {
 function goodThenBad(each: number, end = 1) {
   return Array.from({ length: 2 * each }, (_, i) => {
     const good = i < each;
-    const odd = i % each === 0;
-    const result = good === odd ? loss : win;
+    const exception = i % each === 0;
+    const won = exception ? !good : good;
+    const result = won ? win : loss;
     return built(
       result(daysAgo(end + 2 * each - 1 - i)),
       good ? 8 : 2,
@@ -90,12 +91,10 @@ test("the section leads with our win % either side of one-on-ones and winning th
     section.getByRole("listitem").filter({ hasText: /shots|conversion/i }),
   ).toHaveCount(0);
 
-  const overflow = await page.evaluate(
-    () =>
-      document.documentElement.scrollWidth -
-      document.documentElement.clientWidth,
+  const fits = await page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
   );
-  expect(overflow).toBeLessThanOrEqual(0);
+  expect(fits).toBe(true);
 });
 
 test("a few matches say small sample, and the filters apply", async ({

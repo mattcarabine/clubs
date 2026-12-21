@@ -292,6 +292,14 @@ const BALL_LOST = [
 /** How often the ball was won back, anywhere on the pitch. */
 export const ballWon = (counts: EventCounts) => sumCounts(counts, BALL_WON);
 
+/** Interceptions, and balls won in the middle and final thirds (CLUBS-112). */
+export const wonBack = (counts: EventCounts) =>
+  sumCounts(counts, [
+    "interceptions",
+    "ballWonMiddleThird",
+    "ballWonAttackingThird",
+  ]);
+
 /** How often the ball was lost, anywhere on the pitch. */
 export const ballLost = (counts: EventCounts) => sumCounts(counts, BALL_LOST);
 
