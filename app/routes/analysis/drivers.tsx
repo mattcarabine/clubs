@@ -73,7 +73,9 @@ export function DriversSection({
         subtitle="What goes with our wins before anyone shoots, and who shows it most. A pattern in these matches, not proof."
       />
       {hasLead && (
-        <div className="mb-4 grid gap-4 lg:grid-cols-2 lg:gap-x-6">
+        <div
+          className={`mb-4 grid gap-4 lg:gap-x-6 ${leadReasons.length > 1 ? "lg:grid-cols-2" : ""}`}
+        >
           {leadReasons.map((reason) => (
             <LeadReasonCard key={reason.id} reason={reason} />
           ))}
@@ -145,8 +147,8 @@ function ReasonSide({
 }
 
 /**
- * Shots, named as what the rest leads to and never as a reason (CLUBS-112).
- * Nothing when we take about as many either way.
+ * Shots, named as part of the result and never as a reason (CLUBS-112).
+ * Nothing unless we take clearly more in Wins.
  */
 function ShotsLine({
   performance,
@@ -154,13 +156,15 @@ function ShotsLine({
   performance: readonly PerformanceRow[];
 }) {
   const shots = performance.find((row) => row.id === "shots");
-  if (!shots || shots.ours.level || shots.opponent.gap === null) return null;
+  // Only when we take clearly more in wins: the other way round is no result.
+  const more = shots?.ours.gap?.startsWith("+") && !shots.ours.level;
+  if (!shots || !more || shots.opponent.gap === null) return null;
   const { ours, opponent } = shots;
   return (
     <p className="mt-3 text-ink-soft text-sm">
-      Shots are what comes of it: we take {ours.wins} per 90 minutes in wins and{" "}
-      {ours.dropped} in draws and defeats. Opponents take {opponent.wins} and{" "}
-      {opponent.dropped}.
+      Shots are part of the result, not a reason for it: we take {ours.wins} per
+      90 minutes in wins and {ours.dropped} in draws and defeats. Opponents take{" "}
+      {opponent.wins} and {opponent.dropped}.
     </p>
   );
 }
@@ -178,7 +182,7 @@ function DriverPanels({
     return (
       <EmptyState
         title="No clear reasons yet"
-        description="Nothing separates our wins from our draws and defeats in these matches. More matches may show something."
+        description="Nothing before the shots separates our wins from our draws and defeats in these matches. More matches may show something."
       />
     );
   }

@@ -3,15 +3,8 @@
  * ball back, and shooting is never a reason.
  */
 import { whyWeWin } from "./support/analysis.ts";
-import { lasting, loss, OUR_CLUB_ID, win } from "./support/match-builders.ts";
-import {
-  bare,
-  KABEEBLE,
-  OPPONENT_ID,
-  playing,
-  THEIR_MIDFIELDER,
-} from "./support/match-events.ts";
-import { daysAgo, record } from "./support/record.ts";
+import { goodThenBad } from "./support/lead-reasons.ts";
+import { record } from "./support/record.ts";
 import { expect, test } from "./support/test.ts";
 
 test.beforeEach(async ({ fakeEa }) => {
@@ -20,41 +13,6 @@ test.beforeEach(async ({ fakeEa }) => {
     await fakeEa.setPayload("clubs/matches", [], variant);
   }
 });
-
-/** EA's codes: a defender beaten, the ball lost in midfield, an interception, the ball won in the middle third. */
-const BEATEN = 112;
-const LOST = 106;
-const INTERCEPTION = 6;
-const WON_MIDDLE = 109;
-
-/** One Match: how many of 10 one-on-ones we won (they win half), and how often we won the ball back. */
-function built(body: ReturnType<typeof win>, beaten: number, wonBack: number) {
-  const match = playing(lasting(bare(body), 90), OUR_CLUB_ID, KABEEBLE, {
-    [BEATEN]: beaten,
-    [LOST]: 10 - beaten,
-    [INTERCEPTION]: wonBack - 1,
-    [WON_MIDDLE]: 1,
-  });
-  return playing(match, OPPONENT_ID, THEIR_MIDFIELDER, {
-    [BEATEN]: 5,
-    [LOST]: 5,
-  });
-}
-
-/** `each` good Matches, all but one won, then `each` bad ones, all but one lost; the last `end` days ago. */
-function goodThenBad(each: number, end = 1) {
-  return Array.from({ length: 2 * each }, (_, i) => {
-    const good = i < each;
-    const exception = i % each === 0;
-    const won = exception ? !good : good;
-    const result = won ? win : loss;
-    return built(
-      result(daysAgo(end + 2 * each - 1 - i)),
-      good ? 8 : 2,
-      good ? 12 : 4,
-    );
-  });
-}
 
 test("the section leads with our win % either side of one-on-ones and winning the ball back", async ({
   page,
@@ -83,13 +41,10 @@ test("the section leads with our win % either side of one-on-ones and winning th
   await expect(wonBack).toContainText(/10 or more\s*90% won\s*9 of 10 matches/);
   await expect(wonBack).toContainText(/Under 8\s*10% won\s*1 of 10 matches/);
 
-  // They come before the panels, which never give shooting as a reason.
+  // They come before the panels.
   await expect(section.getByRole("heading", { level: 3 }).first()).toHaveText(
     "One-on-ones",
   );
-  await expect(
-    section.getByRole("listitem").filter({ hasText: /shots|conversion/i }),
-  ).toHaveCount(0);
 
   const fits = await page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,

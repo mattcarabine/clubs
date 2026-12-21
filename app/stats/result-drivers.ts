@@ -52,13 +52,16 @@ export const DRIVER_STATS: Record<string, "higher" | "lower"> = {
 };
 
 /**
- * Shooting is what the rest leads to, so it explains nothing (CLUBS-112).
- * It still counts when one Session is ranked among the others.
+ * Never a reason (ADR 0013), though each still counts when one Session is
+ * ranked among the others. Shooting is part of the result; pass completion
+ * is the same in Wins and Dropped Points; and through balls include assists.
  */
-const SHOOTING_STATS: ReadonlySet<string> = new Set([
+const NOT_REASONS: ReadonlySet<string> = new Set([
   "shots",
   "conversion",
   "shots-on-target",
+  "pass",
+  "through-balls",
 ]);
 
 /** The Squad Member whose own figure in one Job moves most the way the team's does. */
@@ -238,7 +241,7 @@ export function resultDrivers(
   }[] = [];
   for (const metric of [...PERFORMANCE_METRICS, ...DETAIL_METRICS]) {
     const better = DRIVER_STATS[metric.id];
-    if (!better || SHOOTING_STATS.has(metric.id)) continue;
+    if (!better || NOT_REASONS.has(metric.id)) continue;
     for (const club of CLUBS) {
       const samples = emptySamples();
       for (const m of matches) {

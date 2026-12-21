@@ -245,7 +245,7 @@ test("a DNF stopped at 45 minutes adds per-90 values, not raw totals", async ({
   await expect(section).not.toContainText(/saves per 90/i);
 });
 
-test("shots are what comes of the rest, never a reason (CLUBS-112)", async ({
+test("shots are part of the result, never a reason (CLUBS-112)", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -259,7 +259,7 @@ test("shots are what comes of the rest, never a reason (CLUBS-112)", async ({
 
   await page.goto("/analysis");
   await expect(whyWeWin(page)).toContainText(
-    "Shots are what comes of it: we take 12.0 per 90 minutes in wins and 9.0 in draws and defeats.",
+    "Shots are part of the result, not a reason for it: we take 12.0 per 90 minutes in wins and 9.0 in draws and defeats.",
   );
   await expect(
     whyWeWin(page)

@@ -11,9 +11,10 @@ We tested 894 stats that are not goals, shots or assists (both clubs, us against
 
 Decisions (CLUBS-112):
 
-- **The section leads with those two**, and shooting is never given as a reason, only as what comes of the rest.
+- **The section leads with those two.** Shooting is never given as a reason, only as part of the result, and neither are pass completion or through balls.
 - **They are shown as win rates, not averages.** The averages differ by a point or two and look like nothing; our Win % on either side is what the viewer wants to know.
-- **The cut-offs for winning the ball back are fixed** at 10 and 8 per 90, about the top and bottom third when tested, so the figure means the same whatever the filters.
+- **The cut-offs for winning the ball back are fixed** at 10 and 8 per 90, about the top and bottom third when tested, so the figure means the same whatever the filters. A Rage Quit counts once it has run 20 minutes: a shorter one says too little about how either club played.
+- **The State of the club gets the same reasons.** It was still given the Outcome Split's findings, which ranked shots first, so it told us we shoot less when we lose. It now gets the Lead Reasons, the drivers with who shows each most, and our record by the Opponent's humans and strength. How we do after a result is gone from it too, since it shows nothing (ADR 0012). This replaces ADR 0012's decision to leave the write-ups' input unchanged.
 
 Considered and rejected: a Squad Member's choices on the ball in emphatic Wins (it rested on the earlier Matches and could be the score itself), and comparing heavy defeats with narrow ones (17 heavy defeats, and nothing told them apart).
 

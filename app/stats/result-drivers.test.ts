@@ -206,12 +206,12 @@ describe("resultDrivers", () => {
     ).toEqual({ win: [], lose: [] });
   });
 
-  it("never gives shooting as a reason: it is what the rest leads to (CLUBS-112)", () => {
+  it("never gives shooting or pass completion as a reason (CLUBS-112)", () => {
     expect(
       resultDrivers(
         [
-          ...around(12).map((shots) => match("W", { shots })),
-          ...around(6).map((shots) => match("L", { shots })),
+          ...around(12).map((shots) => match("W", { shots, passesMade: 90 })),
+          ...around(6).map((shots) => match("L", { shots, passesMade: 60 })),
         ],
         [],
       ),
