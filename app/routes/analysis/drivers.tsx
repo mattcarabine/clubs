@@ -70,7 +70,7 @@ export function DriversSection({
     <section aria-label="Why we win and lose">
       <SectionHeading
         title="Why we win, why we lose"
-        subtitle="What goes with our wins before anyone shoots, and who shows it most. A pattern in these matches, not proof."
+        subtitle="What goes with our wins, starting before anyone shoots, and who shows it most. A pattern in these matches, not proof."
       />
       {hasLead && (
         <div

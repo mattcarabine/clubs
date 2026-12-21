@@ -206,15 +206,33 @@ describe("resultDrivers", () => {
     ).toEqual({ win: [], lose: [] });
   });
 
-  it("never gives shooting or pass completion as a reason (CLUBS-112)", () => {
+  it("never gives the number of shots or pass completion as a reason (CLUBS-112)", () => {
     expect(
       resultDrivers(
         [
-          ...around(12).map((shots) => match("W", { shots, passesMade: 90 })),
-          ...around(6).map((shots) => match("L", { shots, passesMade: 60 })),
+          ...around(12).map((shots) =>
+            match("W", { shots, goals: shots / 4, passesMade: 90 }),
+          ),
+          ...around(6).map((shots) =>
+            match("L", { shots, goals: shots / 4, passesMade: 60 }),
+          ),
         ],
         [],
       ),
     ).toEqual({ win: [], lose: [] });
+  });
+
+  it("keeps conversion as a reason, for them as well as us (CLUBS-112)", () => {
+    const { win, lose } = resultDrivers(
+      [
+        ...around(4).map((goals) => match("W", { goals }, { goals: 1 })),
+        ...around(1).map((goals) =>
+          match("L", { goals: 1 }, { goals: goals + 3 }),
+        ),
+      ],
+      [],
+    );
+    expect(win.map((d) => d.id)).toEqual(["ours-conversion"]);
+    expect(lose.map((d) => d.id)).toEqual(["opponent-conversion"]);
   });
 });

@@ -62,5 +62,7 @@ test("the State of the club is given one-on-ones and winning the ball back as re
     }),
   );
   expect(moreOfInDrawsAndDefeats).not.toHaveLength(0);
-  expect(JSON.stringify(club.whyWeWinAndLose)).not.toMatch(/shots|conversion/i);
+  expect(JSON.stringify(club.whyWeWinAndLose)).not.toMatch(
+    /shots per 90|shots on target/i,
+  );
 });

@@ -53,12 +53,12 @@ export const DRIVER_STATS: Record<string, "higher" | "lower"> = {
 
 /**
  * Never a reason (ADR 0013), though each still counts when one Session is
- * ranked among the others. Shooting is part of the result; pass completion
- * is the same in Wins and Dropped Points; and through balls include assists.
+ * ranked among the others. How much we shoot is part of the result; pass
+ * completion is the same in Wins and Dropped Points; and through balls
+ * include assists. Conversion does count: finishing is a skill of its own.
  */
 const NOT_REASONS: ReadonlySet<string> = new Set([
   "shots",
-  "conversion",
   "shots-on-target",
   "pass",
   "through-balls",
