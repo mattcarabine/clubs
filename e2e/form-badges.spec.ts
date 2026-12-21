@@ -5,6 +5,7 @@ import type { Locator, Page } from "@playwright/test";
 import type { AddMatchBody } from "./fake-ea/control.ts";
 import { type Lineup, win, withLineup } from "./support/match-builders.ts";
 import { daysAgo, record } from "./support/record.ts";
+import { memberRow, overallTable } from "./support/squad-tables.ts";
 import { expect, test } from "./support/test.ts";
 
 // CLUBS-40: Hot and Cold form badges, the last 5 ratings against the usual,
@@ -28,7 +29,7 @@ test.beforeEach(async ({ fakeEa }) => {
 
 /**
  * 15 Matches a day apart. The first 10 are League Matches with everyone in
- * their usual role (Hot Hand at Midfielder); the last 5 are Playoff Matches,
+ * their usual job (Hot Hand in defensive midfield); the last 5 are Playoff Matches,
  * with Hot Hand at `hotRecentPos`. New Boy misses the first Match, so has
  * only 9 before the last 5.
  */
@@ -56,13 +57,6 @@ function season(hotRecentPos = "midfielder"): AddMatchBody[] {
   });
 }
 
-function squadRow(page: Page, name: string): Locator {
-  return page
-    .getByRole("table", { name: "Squad Members" })
-    .locator("tbody tr")
-    .filter({ has: page.getByRole("rowheader", { name: new RegExp(name) }) });
-}
-
 /** A badge, found by its tooltip. */
 function badge(scope: Locator | Page, detail: string): Locator {
   return scope.locator(`[title="${detail}"]`);
@@ -76,17 +70,17 @@ test("Hot and Cold show on the Squad table with the two averages as the tooltip"
   await record(fakeEa, triggerPoll, season());
 
   await page.goto("/squad");
-  const hot = badge(squadRow(page, HOT.name), HOT_DETAIL);
+  const hot = badge(memberRow(overallTable(page), HOT.name), HOT_DETAIL);
   await expect(hot).toHaveCount(1);
   await expect(hot).toContainText("Hot");
-  const cold = badge(squadRow(page, COLD.name), COLD_DETAIL);
+  const cold = badge(memberRow(overallTable(page), COLD.name), COLD_DETAIL);
   await expect(cold).toContainText("Cold");
 
   // A small change, and fewer than 10 Appearances before the last 5: none.
   for (const name of [STEADY.name, NEWBIE.name]) {
-    await expect(squadRow(page, name).locator("[title^='Last 5']")).toHaveCount(
-      0,
-    );
+    await expect(
+      memberRow(overallTable(page), name).locator("[title^='Last 5']"),
+    ).toHaveCount(0);
   }
 });
 
@@ -145,20 +139,25 @@ test("Squad lists who is in form and out of form, only when someone qualifies", 
   await expect(outOfForm).toContainText(COLD_DETAIL);
 });
 
-test("badges follow the FilterBar and main position only", async ({
+test("badges follow the FilterBar, and a change of job is never a change of form", async ({
   page,
   fakeEa,
   triggerPoll,
 }) => {
-  // Hot Hand's last 5 at Forward, which makes it their main position (5 of
-  // the last 10, and the latest), with no Matches there before them.
+  // Hot Hand's last 5 are up front, with no Matches there before them.
   await record(fakeEa, triggerPoll, season("forward"));
 
-  // League only: the 10 earlier Matches, with no 10 before the last 5.
-  await page.goto("/squad?types=league&positions=all");
-  await expect(page.locator("[title^='Last 5']")).toHaveCount(0);
+  for (const path of [
+    // League only: the 10 earlier Matches, with no 10 before the last 5.
+    "/squad?types=league",
+    `/players/${COLD.id}?types=league`,
+  ]) {
+    await page.goto(path);
+    await expect(page.locator("h1"), path).toBeVisible();
+    await expect(page.locator("[title^='Last 5']"), path).toHaveCount(0);
+  }
 
-  // In their main position alone, Hot Hand has nothing before the last 5.
+  // Rated higher than usual, but there is no usual up front to go by.
   for (const path of [
     "/squad",
     `/players/${HOT.id}`,
@@ -168,11 +167,6 @@ test("badges follow the FilterBar and main position only", async ({
     await expect(page.locator("h1"), path).toBeVisible();
     await expect(badge(page, HOT_DETAIL), path).toHaveCount(0);
   }
-  // Counting every position, they are Hot.
-  await page.goto("/squad?positions=all");
-  await expect(badge(squadRow(page, HOT.name), HOT_DETAIL)).toHaveCount(1);
-  await page.goto(`/players/${HOT.id}?types=league`);
-  await expect(badge(page, HOT_DETAIL)).toHaveCount(0);
 });
 
 test.describe("on a 375px phone", () => {
@@ -203,22 +197,19 @@ test.describe("on a 375px phone", () => {
     // the headline stats keep their place beside it (CLUBS-22).
     const nameColumnWidth = async () =>
       (
-        await page
-          .getByRole("table", { name: "Squad Members" })
-          .getByRole("columnheader", { name: "Squad Member" })
+        await overallTable(page)
+          .getByRole("columnheader", { name: "Squad member" })
           .boundingBox()
       )?.width;
     await page.goto("/squad?types=league");
     await expect(page.locator("[title^='Last 5']")).toHaveCount(0);
     const withoutBadges = await nameColumnWidth();
     await page.goto("/squad");
-    await expect(
-      badge(page.getByRole("table", { name: "Squad Members" }), HOT_DETAIL),
-    ).toHaveCount(1);
+    await expect(badge(overallTable(page), HOT_DETAIL)).toHaveCount(1);
     expect(await nameColumnWidth()).toBe(withoutBadges);
 
     // On phones the badge is just its arrow; the word is only read out.
-    const hot = badge(squadRow(page, HOT.name), HOT_DETAIL);
+    const hot = badge(memberRow(overallTable(page), HOT.name), HOT_DETAIL);
     await expect(hot).toContainText("Hot");
     expect((await hot.boundingBox())?.width).toBeLessThan(32);
   });

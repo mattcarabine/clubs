@@ -5,7 +5,6 @@ import {
   useSearchParams,
 } from "react-router";
 
-import type { PositionGroup } from "~/lib/domain";
 import type { loader as rootLoader } from "~/root";
 
 import {
@@ -29,11 +28,6 @@ import {
 
 import { Chip, ChipGroup } from "./chip";
 import { DateRangePicker } from "./date-range-picker";
-import {
-  EA_POSITIONS_DISABLED,
-  MainPositionToggle,
-} from "./main-position-toggle";
-import { ALL_POSITIONS, PositionPicker } from "./position-picker";
 import { ScrollRail } from "./scroll-rail";
 
 type FilterBarProps = {
@@ -45,20 +39,6 @@ type FilterBarProps = {
    * because EA's totals cannot be narrowed.
    */
   source?: StatsSource;
-  /**
-   * Shows the "Main position only" toggle (`?positions=all` turns it off).
-   * Only pages that list Squad Members (Squad, Compare) pass it; team-level
-   * pages leave it off, and a profile passes `playedPositions` instead. On EA
-   * totals it stays visible but disabled.
-   */
-  positions?: boolean;
-  /**
-   * A profile's (CLUBS-104): the Position Groups this Squad Member played in
-   * the filtered Matches, their Main Position first. In place of the toggle
-   * it shows one chip each and "All positions" (`?positions=forward` picks
-   * one, and the Main Position is the default).
-   */
-  playedPositions?: readonly PositionGroup[];
 };
 
 /**
@@ -68,9 +48,7 @@ type FilterBarProps = {
  * Campaign is tracked. Every change rewrites the URL, so the page's
  * loader reruns with the new filter and the view can be shared.
  *
- * With a `source`, it leads with the Recorded / EA totals toggle; with
- * `positions`, the "Main position only" toggle follows it, or a profile's
- * position chips with `playedPositions`.
+ * With a `source`, it leads with the Recorded / EA totals toggle.
  *
  * While a filter change is loading, the chips show the pending URL and the
  * next change builds on it, so quick successive clicks all count.
@@ -109,43 +87,6 @@ export function FilterBar(props: FilterBarProps) {
     </ChipGroup>
   );
 
-  const { playedPositions } = props;
-  const positionPicker = playedPositions ? (
-    <PositionPicker
-      positions={playedPositions}
-      value={
-        filter.mainPositionOnly
-          ? // A picked position they never played falls back to the main one.
-            ((filter.position && playedPositions.includes(filter.position)
-              ? filter.position
-              : playedPositions[0]) ?? ALL_POSITIONS)
-          : ALL_POSITIONS
-      }
-      onChange={(pick) =>
-        updateFilter((f) => ({
-          ...f,
-          mainPositionOnly: pick !== ALL_POSITIONS,
-          // The Main Position is the default, so it leaves the address clean.
-          position:
-            pick === ALL_POSITIONS || pick === playedPositions[0]
-              ? undefined
-              : pick,
-        }))
-      }
-    />
-  ) : (
-    props.positions && (
-      <MainPositionToggle
-        value={filter.mainPositionOnly}
-        onChange={(mainPositionOnly) =>
-          // A position picked on a profile never outlives the toggle.
-          updateFilter((f) => ({ ...f, mainPositionOnly, position: undefined }))
-        }
-        disabledReason={source === "ea" ? EA_POSITIONS_DISABLED : undefined}
-      />
-    )
-  );
-
   if (source === "ea") {
     return (
       <section
@@ -153,16 +94,11 @@ export function FilterBar(props: FilterBarProps) {
         aria-busy={pending !== null}
         className="mb-6 border-shale-700 border-t-2 bg-shale-900"
       >
-        <ScrollRail className={RAIL_PADDING}>
-          {sourceToggle}
-          {positionPicker}
-        </ScrollRail>
+        <ScrollRail className={RAIL_PADDING}>{sourceToggle}</ScrollRail>
         {/* Under the rail, so phones never scroll the note out of view. */}
         <p className="max-w-md px-3 pb-3 text-ink-muted text-sm leading-snug sm:px-4">
           EA's own totals, including Matches from before tracking began. The
-          Match filters don't apply to them.
-          {/* Phones have no tooltips, so the disabled chips' reason is said here too. */}
-          {props.positions && " Nor can they be split by position."}
+          Match filters don't apply to them, and they can't be split by job.
         </p>
       </section>
     );
@@ -176,7 +112,6 @@ export function FilterBar(props: FilterBarProps) {
     >
       <ScrollRail className={RAIL_PADDING}>
         {sourceToggle}
-        {positionPicker}
 
         <ChipGroup label="Match Type">
           {MATCH_TYPES.map((type) => {

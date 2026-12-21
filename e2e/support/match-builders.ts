@@ -222,6 +222,8 @@ export type Lineup = {
   rating?: number;
   /** EA's Position Group for the Appearance, e.g. "forward". */
   pos?: string;
+  /** EA's Build Type, which splits midfielders: 9 and up attack. The recorded player's is 5. */
+  buildType?: number;
   /** Any other EA fields to set, as EA sends them: `{ shots: "4" }`. */
   stats?: EaPlayerStats;
 }[];
@@ -235,17 +237,20 @@ export function withLineup(body: AddMatchBody, lineup: Lineup): AddMatchBody {
   const recorded = body.match.players[OUR_CLUB_ID];
   const template = Object.values(recorded)[0];
   body.match.players[OUR_CLUB_ID] = Object.fromEntries(
-    lineup.map(({ player, goals = 0, rating, pos = template.pos, stats }) => [
-      player.id,
-      {
-        ...template,
-        playername: player.name,
-        goals: String(goals),
-        rating: rating === undefined ? template.rating : rating.toFixed(2),
-        pos,
-        ...stats,
-      },
-    ]),
+    lineup.map(
+      ({ player, goals = 0, rating, pos = template.pos, buildType, stats }) => [
+        player.id,
+        {
+          ...template,
+          playername: player.name,
+          goals: String(goals),
+          rating: rating === undefined ? template.rating : rating.toFixed(2),
+          pos,
+          ...(buildType !== undefined && { archetypeid: String(buildType) }),
+          ...stats,
+        },
+      ],
+    ),
   );
   return body;
 }

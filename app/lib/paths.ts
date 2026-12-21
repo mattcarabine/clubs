@@ -1,8 +1,16 @@
+import type { Job } from "./domain";
+
 /** App URLs used from more than one page. */
 
 /** A Squad Member's profile. */
 export function playerPath(playerId: string): string {
   return `/players/${playerId}`;
+}
+
+/** The same profile, counting only one Job (`?job=`); null for whichever the page picks. */
+export function playerJobPath(playerId: string, job: Job | null): string {
+  const path = playerPath(playerId);
+  return job === null ? path : `${path}?job=${job}`;
 }
 
 /** A Match's page. */

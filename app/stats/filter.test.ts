@@ -17,58 +17,43 @@ import {
 const params = (query: string) => new URLSearchParams(query);
 
 describe("parseStatsFilter", () => {
-  it("defaults to Competitive Matches, all dates, main position only", () => {
+  it("defaults to Competitive Matches, all dates, the page's own pick of Job", () => {
     expect(parseStatsFilter(params(""))).toEqual({
       matchTypes: ["League", "Playoff"],
       dates: { kind: "all" },
-      mainPositionOnly: true,
     });
   });
 
   it("reads every field", () => {
     expect(
       parseStatsFilter(
-        params("types=playoff,league&dnf=0&range=30d&positions=all"),
+        params("types=playoff,league&dnf=0&range=30d&job=defensive-midfield"),
       ),
     ).toEqual({
       matchTypes: ["League", "Playoff"],
       dates: { kind: "preset", preset: "30d" },
-      mainPositionOnly: false,
+      job: "defensive-midfield",
     });
   });
 
-  it("treats any other positions value, such as an old ?pos= link, as main position only", () => {
-    expect(parseStatsFilter(params("positions=main")).mainPositionOnly).toBe(
-      true,
-    );
-    expect(parseStatsFilter(params("pos=forward")).mainPositionOnly).toBe(true);
+  it("reads a Job or every Job, and nothing else (CLUBS-107)", () => {
+    expect(parseStatsFilter(params("job=forward")).job).toBe("forward");
+    expect(parseStatsFilter(params("job=all")).job).toBe("all");
+    expect(parseStatsFilter(params("job=wingback")).job).toBeUndefined();
   });
 
-  it("reads one picked position, which keeps main position only on (CLUBS-104)", () => {
-    expect(parseStatsFilter(params("positions=forward"))).toMatchObject({
-      mainPositionOnly: true,
-      position: "Forward",
-    });
-    expect(parseStatsFilter(params("positions=all")).position).toBeUndefined();
-    expect(parseStatsFilter(params("positions=wingback")).position).toBe(
-      undefined,
-    );
-  });
-
-  it("writes a picked position, and drops it when every position counts", () => {
-    const picked: StatsFilter = {
-      ...DEFAULT_STATS_FILTER,
-      position: "Forward",
-    };
-    expect(writeStatsFilter(params(""), picked).toString()).toBe(
-      "positions=forward",
-    );
+  it("opens an old link that picked a position, and drops it once the filter changes", () => {
+    for (const query of ["positions=all", "positions=forward", "pos=forward"]) {
+      expect(parseStatsFilter(params(query))).toEqual(DEFAULT_STATS_FILTER);
+    }
     expect(
-      writeStatsFilter(params(""), {
-        ...picked,
-        mainPositionOnly: false,
-      }).toString(),
-    ).toBe("positions=all");
+      writeStatsFilter(params("positions=forward"), DEFAULT_STATS_FILTER).size,
+    ).toBe(0);
+  });
+
+  it("writes a picked Job, which is not the default filter", () => {
+    const picked: StatsFilter = { ...DEFAULT_STATS_FILTER, job: "forward" };
+    expect(writeStatsFilter(params(""), picked).toString()).toBe("job=forward");
     expect(isDefaultStatsFilter(picked)).toBe(false);
   });
 
@@ -176,10 +161,10 @@ describe("writeStatsFilter", () => {
       matchTypes: ["Playoff"],
       dates: { kind: "preset", preset: "7d" },
       season: 2,
-      mainPositionOnly: false,
+      job: "forward",
     };
     expect(writeStatsFilter(params(""), filter).toString()).toBe(
-      "types=playoff&range=7d&season=2&positions=all",
+      "types=playoff&range=7d&season=2&job=forward",
     );
   });
 
@@ -218,12 +203,11 @@ describe("writeStatsFilter", () => {
       {
         matchTypes: ["Playoff"],
         dates: { kind: "preset", preset: "30d" },
-        mainPositionOnly: false,
+        job: "all",
       },
       {
         matchTypes: ["League"],
         dates: { kind: "custom", from: "2026-01-01", to: "2026-10-17" },
-        mainPositionOnly: true,
       },
       { ...DEFAULT_STATS_FILTER, season: 3 },
     ];

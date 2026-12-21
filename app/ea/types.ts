@@ -43,5 +43,7 @@ export interface EaPlayerStats {
   playername?: string;
   /** goalkeeper | defender | midfielder | forward */
   pos?: string;
+  /** The kind of player they built, "1" to "13" so far (docs/adr/0010). */
+  archetypeid?: string;
   [field: string]: string | undefined;
 }

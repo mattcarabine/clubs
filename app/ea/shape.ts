@@ -16,6 +16,7 @@ export const MATCH_CLUB_FIELDS = ["result", "goals"] as const;
 export const MATCH_PLAYER_FIELDS = [
   "playername",
   "pos",
+  "archetypeid",
   "goals",
   "assists",
   "shots",

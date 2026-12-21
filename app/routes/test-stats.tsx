@@ -145,7 +145,7 @@ export default function TestStats({ loaderData }: Route.ComponentProps) {
         <section>
           <SectionHeading title="Squad" />
           <DataTable
-            caption="Squad Members"
+            caption="Squad members"
             columns={LEADERBOARD_COLUMNS}
             rows={leaderboard}
             rowKey={(r) => r.playerId}

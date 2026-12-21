@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 
 import { win } from "./support/match-builders.ts";
 import { membersPayload } from "./support/members.ts";
+import { jobTable, overallTable } from "./support/squad-tables.ts";
 import { expect, test } from "./support/test.ts";
 
 // CLUBS-19: EA's own season and career totals on the profile and the Squad table.
@@ -29,13 +30,9 @@ function filters(page: Page) {
   return region(page, "Stats filters");
 }
 
-function squadTable(page: Page) {
-  return page.getByRole("table", { name: "Squad Members" });
-}
-
 /** Squad Member names in table order. */
 function tableNames(page: Page) {
-  return squadTable(page).locator("tbody").getByRole("rowheader");
+  return overallTable(page).locator("tbody").getByRole("rowheader");
 }
 
 test.describe("player profile", () => {
@@ -123,15 +120,17 @@ test.describe("Squad table", () => {
       ).toHaveCount(0);
     }
     await expect(
-      filters(page).getByText("The Match filters don't apply to them."),
+      filters(page).getByText(
+        "Match filters don't apply to them, and they can't be split by job.",
+      ),
     ).toBeVisible();
 
-    const headers = squadTable(page).getByRole("columnheader");
+    const headers = overallTable(page).getByRole("columnheader");
     await expect(headers.filter({ hasText: /\/90/ })).toHaveCount(0);
     await expect(headers.filter({ hasText: /^Form$/ })).toHaveCount(0);
     await expect(headers.filter({ hasText: /^Pass %/ })).toHaveCount(1);
 
-    await squadTable(page)
+    await overallTable(page)
       .getByRole("button", { name: "G", exact: true })
       .click();
     // IGrav97 has EA totals but no Appearance, so is not a known Squad Member.
@@ -164,7 +163,7 @@ test.describe("Squad table", () => {
     // The filter stays in the URL for the way back.
     await expect(page).toHaveURL(/types=league/);
     await expect(
-      page.getByText(/^EA's season totals for 4 Squad Members/),
+      page.getByText(/^EA's season totals for 4 squad members/),
     ).toBeVisible();
     await expect(tableNames(page)).toHaveCount(LINEUP.length);
 
@@ -180,7 +179,7 @@ test.describe("Squad table", () => {
       filters(page).getByRole("group", { name: "Match Type" }),
     ).toBeVisible();
     await expect(
-      squadTable(page).getByRole("columnheader").filter({ hasText: /^Form/ }),
+      jobTable(page).getByRole("columnheader").filter({ hasText: /^Form/ }),
     ).toHaveCount(1);
   });
 
@@ -201,8 +200,8 @@ test.describe("Squad table", () => {
     expect(pageFits).toBe(true);
 
     // Before any sideways scroll, the name and the key rates are on screen.
-    for (const header of ["Squad Member", "Rating", "Pass %"]) {
-      const cell = squadTable(page)
+    for (const header of ["Squad member", "Rating", "Pass %"]) {
+      const cell = overallTable(page)
         .getByRole("columnheader")
         .filter({ hasText: new RegExp(`^${header}`) });
       const right = await cell.evaluate(

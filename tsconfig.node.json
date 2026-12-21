@@ -10,6 +10,7 @@
     "scripts/**/*",
     "live/**/*",
     "app/lib/coaching-week.ts",
+    "app/lib/domain.ts",
     "app/lib/london-time.ts",
     "app/lib/relative-time.ts",
     "app/lib/site.ts",

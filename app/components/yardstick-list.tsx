@@ -111,7 +111,8 @@ function YardstickRow({
   );
 }
 
-function StandingWord({
+/** "Much better" to "Much worse", in the colour that is good for us. Place it on `shale-900`. */
+export function StandingWord({
   standing,
 }: {
   standing: YardstickStanding;

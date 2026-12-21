@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
+import type { Job } from "~/lib/domain";
+import { playerBaselines, RECENT_BASELINE_DAYS } from "./session-brief";
 
-import { playerBaseline, RECENT_BASELINE_DAYS } from "./session-brief";
 import type { AppearanceStats } from "./summaries";
 
 const DAY = 86_400_000;
 const SESSION_START = Date.UTC(2026, 9, 18, 19);
 
-function appearance(daysBefore: number, rating: number | null) {
+function appearance(
+  daysBefore: number,
+  rating: number | null,
+  job: Job | null = "forward",
+) {
   const stats: AppearanceStats = {
     positionGroup: "Forward",
     goals: 1,
@@ -24,15 +29,20 @@ function appearance(daysBefore: number, rating: number | null) {
     cleanSheet: false,
     secondsPlayed: 5400,
   };
-  return { ...stats, playedAt: new Date(SESSION_START - daysBefore * DAY) };
+  return {
+    ...stats,
+    job,
+    playedAt: new Date(SESSION_START - daysBefore * DAY),
+  };
 }
 
-describe("playerBaseline", () => {
+describe("playerBaselines", () => {
   const player = { playerId: "p1", name: "Kabeeble" };
 
   it("sets every earlier Appearance beside the last 30 days'", () => {
-    const baseline = playerBaseline(
+    const [baseline] = playerBaselines(
       player,
+      ["forward"],
       [
         appearance(RECENT_BASELINE_DAYS + 5, 9.1),
         appearance(10, 7),
@@ -48,18 +58,50 @@ describe("playerBaseline", () => {
   });
 
   it("has nothing to compare for a debut", () => {
-    expect(playerBaseline(player, [], SESSION_START)).toEqual({
-      ...player,
-      allTime: null,
-      recent: null,
-      bestRating: null,
-      bestRecentRating: null,
-    });
+    expect(playerBaselines(player, ["forward"], [], SESSION_START)).toEqual([
+      {
+        ...player,
+        job: "forward",
+        debut: true,
+        allTime: null,
+        recent: null,
+        bestRating: null,
+        bestRecentRating: null,
+      },
+    ]);
+  });
+
+  it("has one for each Job done, from that Job alone (CLUBS-107)", () => {
+    const baselines = playerBaselines(
+      player,
+      ["defensive-midfield", "forward", "defence"],
+      [
+        appearance(3, 9),
+        appearance(2, 9),
+        appearance(1, 6, "defensive-midfield"),
+        appearance(1, 3, null),
+      ],
+      SESSION_START,
+    );
+    expect(
+      baselines.map((b) => [
+        b.job,
+        b.allTime?.appearances ?? null,
+        b.bestRating,
+        b.debut,
+      ]),
+    ).toEqual([
+      ["defensive-midfield", 1, 6, false],
+      ["forward", 2, 9, false],
+      // They had played, but never there.
+      ["defence", null, null, false],
+    ]);
   });
 
   it("ignores unrated Appearances for the best rating", () => {
-    const baseline = playerBaseline(
+    const [baseline] = playerBaselines(
       player,
+      ["forward"],
       [appearance(1, null)],
       SESSION_START,
     );

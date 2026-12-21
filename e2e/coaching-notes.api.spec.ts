@@ -82,7 +82,7 @@ test("the first Poll after Monday 09:00 London writes notes for everyone who pla
   expect((await coachingRows(db)).writeups).toHaveLength(2);
 });
 
-test("the request carries the week's Appearances, Recent changes, form, per-position stats, Outcome Split and all-time totals, and no raw EA payloads", async ({
+test("the request carries the week's Appearances, Recent changes, form, stats per Job, Outcome Split and all-time totals, and no raw EA payloads", async ({
   fakeEa,
   fakeAnthropic,
   triggerPoll,
@@ -124,20 +124,20 @@ test("the request carries the week's Appearances, Recent changes, form, per-posi
   const prompt = promptText(request.body);
   for (const text of [
     `"name":"${KAB.name}"`,
-    // Where they play now (CLUBS-104): what Recent changes and form count.
-    '"playsNow":"Midfielder"',
+    // The one Job they did this week (CLUBS-107).
+    '"jobsThisWeek":[{"job":"Defensive midfield","totals":{"appearances":5,',
     // Recent changes (CLUBS-37), in the profile's own words.
     '"recentChanges":{"improving":[{"change":',
     `{"change":"${KAB.name}'s average rating is up 1.5 over the last 10 Appearances (7.5 vs 6.0)"`,
     // Hot form (CLUBS-40), in football words (CLUBS-48).
     '"form":"Well above their usual ratings: Last 5: 9.0 avg vs',
-    // Stats by Position Group.
-    '"byPositionGroup":[{"positionGroup":"Midfielder","appearances":20',
-    '{"positionGroup":"Forward","appearances":3',
+    // Stats by Job.
+    '"byJob":[{"job":"Defensive midfield","appearances":20',
+    '{"job":"Up front","appearances":3',
     '"inWinsAgainstTheRest":{"inWins":',
     '"allTime":{"appearances":23',
     '"thisWeek":{"totals":{"appearances":5,',
-    '"positionGroup":"Midfielder","minutes":',
+    '"job":"Defensive midfield","minutes":',
   ]) {
     expect(prompt).toContain(text);
   }
@@ -146,7 +146,7 @@ test("the request carries the week's Appearances, Recent changes, form, per-posi
   }
 });
 
-test("a Squad Member who changed position is judged where they play now (CLUBS-104)", async ({
+test("each Job a Squad Member did is judged against their usual in it (CLUBS-107)", async ({
   fakeEa,
   fakeAnthropic,
   triggerPoll,
@@ -177,13 +177,13 @@ test("a Squad Member who changed position is judged where they play now (CLUBS-1
   const [request] = await coachingRequests(fakeAnthropic);
   const prompt = promptText(request.body);
   for (const text of [
-    '"playsNow":"Forward"',
+    '"jobsThisWeek":[{"job":"Up front"',
     // Five Matches up front are not set against fifteen in midfield.
-    '"recentChanges":"Not enough Appearances yet to compare"',
-    '"form":"Too few Matches in this position yet to say"',
+    '"recentChanges":"Not enough Appearances in this job yet to compare"',
+    '"form":"Too few Matches in the jobs they did yet to say"',
     // The whole record is still there to read.
-    '"byPositionGroup":[{"positionGroup":"Midfielder","appearances":15',
-    '{"positionGroup":"Forward","appearances":5',
+    '"byJob":[{"job":"Defensive midfield","appearances":15',
+    '{"job":"Up front","appearances":5',
   ]) {
     expect(prompt).toContain(text);
   }

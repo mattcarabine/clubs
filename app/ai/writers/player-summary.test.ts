@@ -2,61 +2,74 @@ import { describe, expect, it } from "vitest";
 
 import { MAX_PARAGRAPH_LENGTH, playerSummaryWriteups } from "./player-summary";
 
-const POSITIONS = ["Midfielder", "Forward"] as const;
+const JOBS = ["defensive-midfield", "forward"] as const;
 
-function summary(positionGroup: string, paragraphs: unknown[] = ["Plays."]) {
-  return { positionGroup, paragraphs };
+function summary(job: string, paragraphs: unknown[] = ["Plays."]) {
+  return { job, paragraphs };
 }
 
 describe("playerSummaryWriteups", () => {
-  it("stores one write-up per Position Group, its paragraphs joined", () => {
+  it("stores one write-up per Job, its paragraphs joined", () => {
     expect(
       playerSummaryWriteups(
         {
           summaries: [
-            summary("Midfielder", ["Wins  the ball\nhigh.", "Gives it away."]),
-            summary("Forward"),
+            summary("defensive-midfield", [
+              "Wins  the ball\nhigh.",
+              "Gives it away.",
+            ]),
+            summary("forward"),
           ],
         },
         "7",
-        POSITIONS,
+        JOBS,
       ),
     ).toEqual([
       {
         kind: "player-summary",
-        subjectKey: "7/Midfielder",
+        subjectKey: "7/defensive-midfield",
         text: "Wins the ball high.\n\nGives it away.",
       },
-      { kind: "player-summary", subjectKey: "7/Forward", text: "Plays." },
+      { kind: "player-summary", subjectKey: "7/forward", text: "Plays." },
     ]);
   });
 
-  const forward = summary("Forward");
+  const forward = summary("forward");
   it.each([
-    ["a missing position", { summaries: [forward] }],
+    ["a missing Job", { summaries: [forward] }],
     [
-      "a position not in the input",
-      { summaries: [summary("Midfielder"), forward, summary("Defender")] },
+      "a Job not in the input",
+      {
+        summaries: [summary("defensive-midfield"), forward, summary("defence")],
+      },
     ],
-    ["a position twice", { summaries: [forward, forward] }],
-    ["no paragraphs", { summaries: [summary("Midfielder", []), forward] }],
+    ["a Job twice", { summaries: [forward, forward] }],
+    [
+      "no paragraphs",
+      { summaries: [summary("defensive-midfield", []), forward] },
+    ],
     [
       "four paragraphs",
-      { summaries: [summary("Midfielder", ["a", "b", "c", "d"]), forward] },
+      {
+        summaries: [
+          summary("defensive-midfield", ["a", "b", "c", "d"]),
+          forward,
+        ],
+      },
     ],
     [
       "an empty paragraph",
-      { summaries: [summary("Midfielder", ["a", " "]), forward] },
+      { summaries: [summary("defensive-midfield", ["a", " "]), forward] },
     ],
     [
       "a non-text paragraph",
-      { summaries: [summary("Midfielder", ["a", 3]), forward] },
+      { summaries: [summary("defensive-midfield", ["a", 3]), forward] },
     ],
     [
       "a paragraph too long",
       {
         summaries: [
-          summary("Midfielder", ["a".repeat(MAX_PARAGRAPH_LENGTH + 1)]),
+          summary("defensive-midfield", ["a".repeat(MAX_PARAGRAPH_LENGTH + 1)]),
           forward,
         ],
       },
@@ -64,6 +77,6 @@ describe("playerSummaryWriteups", () => {
     ["an extra field", { summaries: [], title: "b" }],
     ["plain text", "a"],
   ])("stores nothing for %s", (_, output) => {
-    expect(playerSummaryWriteups(output, "7", POSITIONS)).toEqual([]);
+    expect(playerSummaryWriteups(output, "7", JOBS)).toEqual([]);
   });
 });

@@ -6,9 +6,10 @@
  * so a brief never changes once the Session is over unless a Match joins it.
  */
 import type { Db } from "~/db/client";
-import type { Outcome } from "~/lib/domain";
+import type { Job, Outcome } from "~/lib/domain";
 
 import { weQuit } from "./counted";
+import { inJob, jobCounts, type WithJob } from "./jobs";
 import { getMatchDetails, listKickoffs, type MatchDetail } from "./matches";
 import {
   type Deviation,
@@ -24,6 +25,8 @@ import {
   type LeaderboardRow,
   leaderboardRows,
   type SquadAppearance,
+  type SquadTables,
+  squadTables,
 } from "./squad";
 import {
   type AppearanceStats,
@@ -55,15 +58,18 @@ export interface BriefMatch extends MatchDetail {
   angle: Deviation | null;
 }
 
-/** A Squad Member's form going into the Session. */
+/** What a Squad Member usually did, going into the Session, in one Job they did in it. */
 export interface PlayerBaseline {
   playerId: string;
   name: string;
-  /** Every Appearance before the Session; null for a debut. */
+  job: Job;
+  /** They had never played before the Session, in any Job. */
+  debut: boolean;
+  /** Every Appearance in the Job before the Session; null with none. */
   allTime: PlayerTotals | null;
-  /** Appearances in the `RECENT_BASELINE_DAYS` before the Session; null with none. */
+  /** Appearances in the Job in the `RECENT_BASELINE_DAYS` before the Session; null with none. */
   recent: PlayerTotals | null;
-  /** The best single-Match rating before the Session. */
+  /** The best single-Match rating in the Job before the Session. */
   bestRating: number | null;
   /** The best in the `RECENT_BASELINE_DAYS` before it. */
   bestRecentRating: number | null;
@@ -83,7 +89,7 @@ export interface ClubBrief {
   /** The last `FORM_BEFORE_MATCHES` results, this Session's included, oldest first. */
   recentForm: Outcome[];
   /** Current Squad Members' totals over every Match up to the Session's end. */
-  squad: LeaderboardRow[];
+  squad: SquadTables;
   /** The last `RECENT_SESSIONS` Sessions, newest (this one) first. */
   recentSessions: RecentSession[];
 }
@@ -97,6 +103,7 @@ export interface SessionBrief {
   matches: BriefMatch[];
   /** Every Squad Member who played in it, Former ones included. */
   leaderboard: LeaderboardRow[];
+  /** One per Squad Member and Job they did in it (CLUBS-107). */
   baselines: PlayerBaseline[];
   /** The `FORM_BEFORE_MATCHES` results before the Session, oldest first. */
   formBefore: Outcome[];
@@ -163,9 +170,12 @@ export async function getSessionBrief(
     record: summariseRecord(matches),
     matches,
     leaderboard,
-    baselines: leaderboard.map((row) =>
-      playerBaseline(
+    baselines: leaderboard.flatMap((row) =>
+      playerBaselines(
         row,
+        jobCounts(
+          sessionAppearances.filter((a) => a.playerId === row.playerId),
+        ).map(({ job }) => job),
         before.filter((a) => a.playerId === row.playerId),
         start,
       ),
@@ -181,7 +191,7 @@ export async function getSessionBrief(
       recentForm: analysis.matches
         .slice(-FORM_BEFORE_MATCHES)
         .map((m) => m.outcome),
-      squad: leaderboardRows(analysis.squad),
+      squad: squadTables(analysis.squad),
       recentSessions: sessions
         .slice(Math.max(0, index + 1 - RECENT_SESSIONS), index + 1)
         .reverse()
@@ -199,22 +209,33 @@ export async function getSessionBrief(
   };
 }
 
-/** One Squad Member's baseline from their Appearances before the Session (oldest first). */
-export function playerBaseline(
-  player: Pick<LeaderboardRow, "playerId" | "name">,
-  before: readonly Pick<SquadAppearance, keyof AppearanceStats | "playedAt">[],
+/**
+ * One Squad Member's baseline in each of these Jobs, from their Appearances
+ * before the Session (oldest first): a night in defensive midfield is never
+ * held against their goals up front. Exported for unit tests.
+ */
+export function playerBaselines(
+  { playerId, name }: Pick<LeaderboardRow, "playerId" | "name">,
+  jobs: readonly Job[],
+  before: readonly (Pick<SquadAppearance, keyof AppearanceStats | "playedAt"> &
+    WithJob)[],
   sessionStart: number,
-): PlayerBaseline {
+): PlayerBaseline[] {
   const since = sessionStart - RECENT_BASELINE_DAYS * 86_400_000;
-  const recent = before.filter((a) => a.playedAt.getTime() >= since);
-  return {
-    playerId: player.playerId,
-    name: player.name,
-    allTime: before.length ? summariseAppearances(before) : null,
-    recent: recent.length ? summariseAppearances(recent) : null,
-    bestRating: best(before.map((a) => a.rating)),
-    bestRecentRating: best(recent.map((a) => a.rating)),
-  };
+  return jobs.map((job) => {
+    const did = inJob(before, job);
+    const recent = did.filter((a) => a.playedAt.getTime() >= since);
+    return {
+      playerId,
+      name,
+      job,
+      debut: before.length === 0,
+      allTime: did.length ? summariseAppearances(did) : null,
+      recent: recent.length ? summariseAppearances(recent) : null,
+      bestRating: best(did.map((a) => a.rating)),
+      bestRecentRating: best(recent.map((a) => a.rating)),
+    };
+  });
 }
 
 function best(ratings: readonly (number | null)[]): number | null {

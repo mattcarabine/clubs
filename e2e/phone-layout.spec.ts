@@ -1,7 +1,8 @@
 // page.evaluate callbacks run in the browser, so they need DOM types.
 /// <reference lib="dom" />
-import type { Locator, Page } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 
+import { jobTable, overallTable } from "./support/squad-tables.ts";
 import { expect, test } from "./support/test.ts";
 
 // CLUBS-22: the Squad table, filter rail, time formats and linked rows.
@@ -19,23 +20,19 @@ async function fullyInView(cell: Locator): Promise<boolean> {
   });
 }
 
-function squadTable(page: Page) {
-  return page.getByRole("table", { name: "Squad Members" });
-}
-
 test.describe("on a 375px phone", () => {
   test.use({ viewport: PHONE });
 
-  test("the Squad table shows the name with G+A, MOTM and Rating without scrolling", async ({
+  test("a job table shows the name with G+A, MOTM and Rating without scrolling", async ({
     page,
     triggerPoll,
   }) => {
     await triggerPoll();
     await page.goto("/squad");
 
-    const table = squadTable(page);
+    const table = jobTable(page);
     // MOTM sits beside G+A (CLUBS-80); Form runs to the faded edge.
-    for (const header of ["Squad Member", "G+A", "MOTM", "Rating"]) {
+    for (const header of ["Squad member", "G+A", "MOTM", "Rating"]) {
       const cell = table.getByRole("columnheader", {
         name: header,
         exact: true,
@@ -55,7 +52,7 @@ test.describe("on a 375px phone", () => {
     await triggerPoll();
     await page.goto("/squad");
 
-    const box = await squadTable(page).boundingBox();
+    const box = await overallTable(page).boundingBox();
     expect(box?.y).toBeLessThan(PHONE.height);
   });
 

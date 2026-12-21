@@ -10,6 +10,7 @@ import {
   win,
   withLineup,
 } from "./support/match-builders.ts";
+import { jobTable, memberCell, overallTable } from "./support/squad-tables.ts";
 import { expect, test } from "./support/test.ts";
 
 // CLUBS-66: ratings in the context of the team. Above team on the Squad table
@@ -78,23 +79,6 @@ async function recordTide(fakeEa: FakeEa, triggerPoll: () => Promise<void>) {
   ]);
 }
 
-function squadTable(page: Page) {
-  return page.getByRole("table", { name: "Squad Members" });
-}
-
-/** One Squad Member's cell in the column with this header. */
-async function squadCell(page: Page, name: string, header: string) {
-  const table = squadTable(page);
-  const headers = await table.getByRole("columnheader").allTextContents();
-  const index = headers.findIndex((h) => h.trim() === header);
-  expect(index, `column ${header}`).toBeGreaterThan(0);
-  return table
-    .locator("tbody tr")
-    .filter({ has: page.getByRole("rowheader", { name: new RegExp(name) }) })
-    .getByRole("cell")
-    .nth(index - 1);
-}
-
 function riseAndFall(page: Page) {
   return page.getByRole("region", { name: "Rise and fall together?" });
 }
@@ -106,21 +90,21 @@ test("the Squad table rates each Squad Member against their teammates", async ({
 }) => {
   await recordTide(fakeEa, triggerPoll);
   await page.goto("/squad");
-  await expect(await squadCell(page, ALPHA.name, "Above team")).toHaveText(
-    "+0.6",
-  );
-  await expect(await squadCell(page, BRAVO.name, "Above team")).toHaveText(
-    "−0.3",
-  );
-  await expect(await squadCell(page, CHARLIE.name, "Above team")).toHaveText(
-    "−0.3",
-  );
+  await expect(
+    await memberCell(jobTable(page), ALPHA.name, "Above team"),
+  ).toHaveText("+0.6");
+  await expect(
+    await memberCell(jobTable(page), BRAVO.name, "Above team"),
+  ).toHaveText("−0.3");
+  await expect(
+    await memberCell(jobTable(page), CHARLIE.name, "Above team"),
+  ).toHaveText("−0.3");
   await expect(page.getByText("above 0 lifts the team")).toBeVisible();
 
   // EA totals have no per-Match ratings, so no Above team.
   await page.goto("/squad?source=ea");
   await expect(
-    squadTable(page).getByRole("columnheader", { name: "Above team" }),
+    overallTable(page).getByRole("columnheader", { name: "Above team" }),
   ).toHaveCount(0);
 });
 
@@ -131,7 +115,9 @@ test("a Squad Member who never had a rated teammate shows a dash", async ({
 }) => {
   await record(fakeEa, triggerPoll, [{ lineup: [{ player: ALPHA }] }]);
   await page.goto("/squad");
-  await expect(await squadCell(page, ALPHA.name, "Above team")).toHaveText("–");
+  await expect(
+    await memberCell(jobTable(page), ALPHA.name, "Above team"),
+  ).toHaveText("–");
 });
 
 test("Compare says whether two Squad Members rise and fall together, or with the team", async ({

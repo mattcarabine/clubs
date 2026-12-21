@@ -61,12 +61,9 @@ export { FormGuide } from "./form-guide";
 export { FormWatch } from "./form-watch";
 export { HeadToHeadBar, type HeadToHeadRecord } from "./head-to-head-bar";
 export { PageHeader, SectionHeading } from "./headings";
+export { JobFilter, JobPicker } from "./job-picker";
 export { LastUpdatedBadge } from "./last-updated-badge";
 export { LondonTime } from "./london-time";
-export {
-  EA_POSITIONS_DISABLED,
-  MainPositionToggle,
-} from "./main-position-toggle";
 export { MatchHeadline } from "./match-headline";
 export { MatchScoreBar } from "./match-score-bar";
 export {
@@ -86,7 +83,6 @@ export {
   popoverTriggerProps,
   usePopover,
 } from "./popover";
-export { PositionPicker } from "./position-picker";
 export { RageQuitBadge } from "./rage-quit-badge";
 export { BackLink, isNotFound, RouteError } from "./route-error";
 export {
@@ -117,6 +113,7 @@ export { Ticker, type TickerItem } from "./ticker";
 export { TopPerformersStrip } from "./top-performers-strip";
 export { UPSET_FILL, UpsetBadge, upsetLabel } from "./upset-badge";
 export {
+  StandingWord,
   type YardstickItem,
   YardstickList,
   type YardstickStanding,

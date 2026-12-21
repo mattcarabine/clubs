@@ -1,0 +1,1 @@
+ALTER TABLE `appearances` ADD `build_type` integer;

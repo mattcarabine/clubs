@@ -1,60 +1,32 @@
-import { useState } from "react";
-
 import type { Writeup } from "~/ai/writeups";
-import { AiWriteup, Chip, SectionHeading } from "~/components";
-import type { PositionGroup } from "~/lib/domain";
-
-/** One Position Group's summary. */
-export interface PositionSummary extends Writeup {
-  positionGroup: PositionGroup;
-}
+import { AiWriteup, SectionHeading } from "~/components";
+import { JOB_WORDS, type Job } from "~/lib/domain";
 
 /**
- * "Player summary" (CLUBS-94): how a Squad Member plays, in words, from
- * every recorded Match, one per Position Group they have played enough in.
- * `summaries` lead with the position the page counts, then their Main
- * Position; the first shows, and chips pick another. Rewritten after a week they played in; hidden before the first.
+ * "Player summary" (CLUBS-94): how a Squad Member does the Job the page
+ * counts, in words, from every recorded Match in it. Rewritten after a week
+ * they played in; the page leaves it out until there is one.
  */
 export function PlayerSummary({
   name,
-  summaries,
+  job,
+  summary,
 }: {
   name: string;
-  summaries: readonly PositionSummary[];
+  job: Job;
+  summary: Writeup;
 }) {
-  const [picked, setPicked] = useState<PositionGroup | null>(null);
-  const shown =
-    summaries.find((s) => s.positionGroup === picked) ?? summaries[0];
-  if (!shown) return null;
-  const position = shown.positionGroup.toLowerCase();
+  const { where } = JOB_WORDS[job];
   return (
     <section aria-label="Player summary" className="mb-8">
       <SectionHeading
         title="Player summary"
-        subtitle={`How ${name} plays as a ${position}, from every match on record. The filters don't change this.`}
-        aside={
-          summaries.length > 1 && (
-            <fieldset>
-              <legend className="sr-only">Position to read about</legend>
-              <div className="flex flex-wrap gap-1">
-                {summaries.map(({ positionGroup }) => (
-                  <Chip
-                    key={positionGroup}
-                    pressed={positionGroup === shown.positionGroup}
-                    onClick={() => setPicked(positionGroup)}
-                  >
-                    {positionGroup}
-                  </Chip>
-                ))}
-              </div>
-            </fieldset>
-          )
-        }
+        subtitle={`How ${name} plays ${where}, from every match on record. The filters don't change this.`}
       />
       <AiWriteup
-        label={`Player summary as a ${position}`}
-        text={shown.text}
-        writtenAt={shown.writtenAt}
+        label={`Player summary ${where}`}
+        text={summary.text}
+        writtenAt={summary.writtenAt}
       />
     </section>
   );

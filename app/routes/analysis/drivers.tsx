@@ -6,7 +6,8 @@
 import { Link } from "react-router";
 
 import { EmptyState, SmallSampleTag, Tag } from "~/components";
-import { playerPath } from "~/lib/paths";
+import { JOB_WORDS } from "~/lib/domain";
+import { playerJobPath } from "~/lib/paths";
 import type { ResultDriver, ResultDrivers } from "~/stats/result-drivers";
 
 const PANELS = {
@@ -75,13 +76,13 @@ function DriverItem({ driver }: { driver: ResultDriver }) {
       {player && (
         <p className="text-ink-soft text-sm">
           <Link
-            to={playerPath(player.playerId)}
+            to={playerJobPath(player.playerId, player.job)}
             className="font-semibold text-sound-300 hover:underline"
           >
             {player.name}
           </Link>{" "}
-          shows it most: {player.wins} in wins, {player.dropped} in draws and
-          defeats
+          shows it most {JOB_WORDS[player.job].where}: {player.wins} in wins,{" "}
+          {player.dropped} in draws and defeats
           {player.smallSample ? " (small sample)" : ""}.
         </p>
       )}

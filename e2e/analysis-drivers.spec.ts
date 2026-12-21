@@ -48,11 +48,11 @@ test("why we lose names the stat that gets worse and the squad member behind it"
   );
   await expect(ballLost).toContainText("Small sample");
   await expect(ballLost).toContainText(
-    "shows it most: 5.0 in wins, 15.0 in draws and defeats",
+    "shows it most in defensive midfield: 5.0 in wins, 15.0 in draws and defeats",
   );
   await expect(ballLost.getByRole("link")).toHaveAttribute(
     "href",
-    `/players/${KABEEBLE}`,
+    `/players/${KABEEBLE}?job=defensive-midfield`,
   );
 
   const winPanel = section.getByRole("region", { name: "Why we win" });
