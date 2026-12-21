@@ -170,7 +170,7 @@ test("a Squad Member's preview has their name, Appearances, G, A and MOTM", asyn
 
   expect(title).toBe("Kabeeble");
   expect(meta.get("og:title")).toBe("Kabeeble");
-  expect(meta.get("og:description")).toBe("1 Appearance · 2 G · 0 A · 0 MOTM");
+  expect(meta.get("og:description")).toBe("1 Appearance · 2 G · 0 A · 1 MOTM");
   expect(meta.get("og:url")).toBe(`${SITE_URL}/players/${KAB.id}`);
 });
 
