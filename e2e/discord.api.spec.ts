@@ -102,7 +102,16 @@ async function serveWrittenSession(
       { matchId: ids[1], report: "Lost.", headline: "Bloo Bloo undone" },
       { matchId: ids[2], report: "Lost.", headline: "Undone again" },
     ],
-    backPage: { splash: "Flame-grilled!", caption: "Bloos served up again" },
+    // The best pun is about the Win, on a night we lost.
+    backPage: {
+      candidates: ids.map((matchId) => ({
+        matchId,
+        splashes: ["Flame-grilled!", "Burger off!"],
+      })),
+      matchId: ids[0],
+      splash: "Flame-grilled!",
+      caption: "Bloos served up again",
+    },
     stateOfTheClub: "Fine.",
   });
   return ids;
@@ -160,9 +169,9 @@ test("an ended Session is posted once, as a back page with the write-up folded a
     goals_for: number;
     goals_against: number;
   }>("matches");
-  const [first, second, third] = ids.map(
-    (id) => rows.find((row) => row.match_id === id) as (typeof rows)[number],
-  );
+  const first = rows.find(
+    (r) => r.match_id === ids[0],
+  ) as (typeof rows)[number];
   const morningAfter = formatCalendarWeekday(
     addCalendarDays(londonDateKey(new Date(first.played_at)), 1),
   );
@@ -170,11 +179,9 @@ test("an ended Session is posted once, as a back page with the write-up folded a
   await expect(page.locator("header")).toContainText("Won 1 · Lost 2");
   await expect(page.locator("h1")).toHaveText("Flame-grilled!");
   await expect(page.locator(".caption")).toHaveText("Bloos served up again");
-  // More defeats than Wins, so it leads on the worse of the two defeats.
-  const margin = (m: typeof first) => m.goals_against - m.goals_for;
-  const worst = margin(second) > margin(third) ? second : third;
+  // It leads on the Match its splash is about, though the night was lost.
   await expect(page.locator(".score")).toHaveText(
-    `${worst.goals_for}–${worst.goals_against}`,
+    `${first.goals_for}–${first.goals_against}`,
   );
   await expect(page.locator(".star")).toContainText("Kabeeble");
   await expect(page.locator(".results .name")).toHaveCount(3);
@@ -203,7 +210,12 @@ test("a reply without a usable splash keeps its recap, and the back page carries
   await fakeAnthropic.reply({
     recap: "A bad night.",
     matchReports: [{ matchId: id, report: "Lost.", headline: "Bloos undone" }],
-    backPage: { splash: "A splash far too long to set", caption: "Whatever" },
+    backPage: {
+      candidates: [],
+      matchId: id,
+      splash: "A splash far too long to set",
+      caption: "Whatever",
+    },
     stateOfTheClub: "Fine.",
   });
   await triggerPollWithBrowser();
@@ -213,6 +225,45 @@ test("a reply without a usable splash keeps its recap, and the back page carries
   expect(post.files[0].text).toContain(">Beaten!<");
   // Its headline stands in for the caption.
   expect(post.files[0].text).toContain(">Bloos undone<");
+});
+
+test("a late Match that has the Session written up again leads the back page when the new splash is about it", async ({
+  fakeEa,
+  fakeAnthropic,
+  fakeDiscord,
+  triggerPollWithBrowser,
+}) => {
+  const reply = (ids: string[], matchId: string, splash: string) => ({
+    recap: "A bad night.",
+    matchReports: ids.map((id) => ({
+      matchId: id,
+      report: "Lost.",
+      headline: "Bloos undone",
+    })),
+    backPage: { candidates: [], matchId, splash, caption: "Bloos undone" },
+    stateOfTheClub: "Fine.",
+  });
+  const [first] = await serveSession(fakeEa, {
+    idPrefix: "93540200000000",
+    startedMinutesAgo: 180,
+    results: ["L"],
+  });
+  await fakeAnthropic.reply(reply([first], first, "Old news!"));
+  // Written up, but not posted yet: its picture couldn't be drawn.
+  await triggerPollWithBrowser({ fail: true });
+  expect(await fakeDiscord.requests()).toHaveLength(0);
+
+  const [late] = await serveSession(fakeEa, {
+    idPrefix: "93540300000000",
+    startedMinutesAgo: 150,
+    results: ["L"],
+  });
+  await fakeAnthropic.reply(reply([first, late], late, "Late show!"));
+  await triggerPollWithBrowser();
+
+  const [post] = await fakeDiscord.requests();
+  expect(post.files[0].text).toContain(">Late show!<");
+  expect(post.files[0].text).not.toContain("Old news!");
 });
 
 test("a picture that can't be drawn is tried again on the next Poll, then the post goes as text", async ({

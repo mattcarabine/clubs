@@ -12,7 +12,7 @@ describe("estimateCost", () => {
         cacheReadTokens: 1_000_000,
         cacheWriteTokens: 200_000,
       },
-      MODEL_PRICES["claude-opus-5-5"],
+      MODEL_PRICES["claude-opus-5-6"],
     );
     // $4 input + $2 output + $0.20 cache reads + $1 cache writes.
     expect(cost).toBeCloseTo(7.2);

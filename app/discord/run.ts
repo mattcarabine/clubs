@@ -34,6 +34,7 @@ import {
   type Kickoff,
   listKickoffs,
   listMilestones,
+  type MatchSummary,
   type SessionGroup,
   sessionLeadMatch,
 } from "~/stats";
@@ -280,22 +281,38 @@ async function claim(
   return claimed.length > 0;
 }
 
-/** The Session's back page, drawn and described in words. */
+/**
+ * The Session's back page, drawn and described in words. It leads on the
+ * Match its splash is about (the latest, when a late Match had the Session
+ * written up again), or without one on `sessionLeadMatch`'s.
+ */
 async function drawBackPage(
   db: Db,
   browser: BrowserRun,
   session: Omit<BackPageInput, "lead" | "splash" | "caption">,
 ): Promise<({ ok: true } & PostPicture) | { ok: false; error: string }> {
-  const lead = sessionLeadMatch(session.matches);
+  const words = await latestWriteups(
+    db,
+    "back-page",
+    session.matches.flatMap(({ matchId }) => [
+      backPageKey(matchId, "splash"),
+      backPageKey(matchId, "caption"),
+    ]),
+  );
+  const splashOf = (match: MatchSummary) =>
+    words.get(backPageKey(match.matchId, "splash"));
+  const writtenAt = (match: MatchSummary) =>
+    splashOf(match)?.writtenAt.getTime() ?? 0;
+  const [splashed] = session.matches
+    .filter(splashOf)
+    .sort((a, b) => writtenAt(b) - writtenAt(a));
+  const lead = splashed ?? sessionLeadMatch(session.matches);
   if (!lead) return { ok: false, error: "No Matches to draw a back page of" };
-  const splashKey = backPageKey(lead.matchId, "splash");
-  const captionKey = backPageKey(lead.matchId, "caption");
-  const words = await latestWriteups(db, "back-page", [splashKey, captionKey]);
   const page = backPage({
     ...session,
     lead,
-    splash: words.get(splashKey)?.text ?? null,
-    caption: words.get(captionKey)?.text ?? null,
+    splash: splashOf(lead)?.text ?? null,
+    caption: words.get(backPageKey(lead.matchId, "caption"))?.text ?? null,
   });
   const picture = await drawPicture(
     browser,

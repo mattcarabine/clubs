@@ -36,7 +36,7 @@ export interface BackPageInput {
   record: RecordSummary;
   /** Oldest first. */
   matches: readonly MatchSummary[];
-  /** The one it leads on: `sessionLeadMatch`'s. */
+  /** The one it leads on: the splash's, or without one `sessionLeadMatch`'s. */
   lead: MatchSummary;
   /** Our Club's in those Matches. */
   appearances: readonly SquadAppearance[];

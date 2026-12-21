@@ -136,30 +136,47 @@ describe("sessionWriteups", () => {
 
 describe("backPageWriteups", () => {
   const words = (backPage: unknown) =>
-    backPageWriteups({ recap: "What a night.", backPage }, "m2").map((d) => [
-      d.subjectKey,
-      d.text,
-    ]);
+    backPageWriteups({ recap: "What a night.", backPage }, ["m1", "m2"]).map(
+      (d) => [d.subjectKey, d.text],
+    );
+  const pick = (pieces: object) => ({
+    candidates: [{ matchId: "m1", splashes: ["Early bath!"] }],
+    matchId: "m2",
+    ...pieces,
+  });
 
-  it("stores the splash and caption by the Match they are about (CLUBS-106)", () => {
-    expect(words({ splash: "Late\nshow!", caption: "Bloos nick it" })).toEqual([
+  it("stores the splash and caption by the Match picked for them (CLUBS-109)", () => {
+    expect(
+      words(pick({ splash: "Late\nshow!", caption: "Bloos nick it" })),
+    ).toEqual([
       ["m2/splash", "Late show!"],
       ["m2/caption", "Bloos nick it"],
     ]);
   });
 
   it("drops a caption that breaks the house style, and keeps the splash", () => {
-    expect(words({ splash: "Sunk!", caption: "Bloos sunk 2-5" })).toEqual([
-      ["m2/splash", "Sunk!"],
-    ]);
-    expect(words({ splash: "Sunk!", caption: " " })).toHaveLength(1);
+    expect(words(pick({ splash: "Sunk!", caption: "Bloos sunk 2-5" }))).toEqual(
+      [["m2/splash", "Sunk!"]],
+    );
+    expect(words(pick({ splash: "Sunk!", caption: " " }))).toHaveLength(1);
   });
 
   it.each([
-    ["too long", { splash: "x".repeat(MAX_SPLASH_LENGTH + 1), caption: "Hm" }],
-    ["blank", { splash: " ", caption: "Won it" }],
-    ["a losing score first", { splash: "Bloos 2-5!", caption: "Won it" }],
-    ["with extra fields", { splash: "Get in!", caption: "Won it", more: 1 }],
+    [
+      "too long",
+      pick({ splash: "x".repeat(MAX_SPLASH_LENGTH + 1), caption: "Hm" }),
+    ],
+    ["blank", pick({ splash: " ", caption: "Won it" })],
+    ["a losing score first", pick({ splash: "Bloos 2-5!", caption: "Won it" })],
+    [
+      "with extra fields",
+      pick({ splash: "Get in!", caption: "Won it", more: 1 }),
+    ],
+    [
+      "about a Match outside the Session",
+      pick({ matchId: "m3", splash: "Get in!", caption: "Won it" }),
+    ],
+    ["about no Match", { splash: "Get in!", caption: "Won it" }],
     ["plain text", "Get in!"],
     ["missing", undefined],
   ])("stores nothing when the splash is %s", (_, backPage) => {
