@@ -3,6 +3,7 @@
 import type { Page } from "@playwright/test";
 
 import type { AddMatchBody } from "./fake-ea/control.ts";
+import { openEveryStat, ourRecord, whyWeWin } from "./support/analysis.ts";
 import {
   DROPPED_OUT,
   dnf,
@@ -15,9 +16,11 @@ import {
 } from "./support/match-builders.ts";
 import { daysAgo, type Fake, record } from "./support/record.ts";
 import { expect, test } from "./support/test.ts";
+import { SESSION_CLOCK, serveSession } from "./support/writeups.ts";
 
 // CLUBS-25: /analysis, the Outcome Split of Wins against Dropped Points, and
-// the profile's "Wins vs draws and defeats" panel.
+// the profile's "Wins vs draws and defeats" panel. CLUBS-110 set the page's
+// order and cut what our Matches can't show.
 
 /** Squad Members that exist only in these specs. */
 const STAR = { id: "900000021", name: "Star Striker" };
@@ -33,14 +36,6 @@ test.beforeEach(async ({ fakeEa }) => {
 
 function region(page: Page, name: string) {
   return page.getByRole("region", { name, exact: true });
-}
-
-function findings(page: Page) {
-  return page.getByRole("list", { name: "Top findings" }).getByRole("listitem");
-}
-
-function barList(page: Page, name: string) {
-  return page.getByRole("list", { name }).getByRole("listitem");
 }
 
 /** The row of a table whose row header matches `name`. */
@@ -71,15 +66,6 @@ async function rowFigures(
   });
 }
 
-const WITH_WITHOUT = ["Win % with", "Win % without", "Gap"];
-
-async function expectWithWithout(page: Page, name: string, values: string[]) {
-  const cells = await rowFigures(page, "With and without", name, WITH_WITHOUT);
-  for (const [i, cell] of cells.entries()) {
-    await expect(cell, `${name} ${WITH_WITHOUT[i]}`).toHaveText(values[i]);
-  }
-}
-
 /** 3 Wins and 3 losses, a day apart, a full 90 minutes each. */
 function basicSplit(): AddMatchBody[] {
   return [
@@ -88,7 +74,71 @@ function basicSplit(): AddMatchBody[] {
   ];
 }
 
-test("with no Matches it says how many more are needed and shows no findings", async ({
+test("the page runs in the agreed order, without the sections the data didn't support", async ({
+  page,
+  fakeEa,
+  fakeAnthropic,
+  triggerPoll,
+}) => {
+  const matchIds = await serveSession(fakeEa, {
+    idPrefix: "93511000000000",
+    startedMinutesAgo: 120,
+    results: ["W", "L"],
+  });
+  await fakeAnthropic.reply({
+    recap: "A split night.",
+    matchReports: matchIds.map((matchId) => ({
+      matchId,
+      report: "Hard fought.",
+      headline: "Honours even",
+    })),
+    stateOfTheClub: "Finding our feet.",
+  });
+  await triggerPoll(SESSION_CLOCK);
+  await record(fakeEa, triggerPoll, basicSplit());
+
+  await page.goto("/analysis");
+  await expect(page.locator("main h2")).toHaveText([
+    "Ups and downs",
+    "State of the club",
+    "Who we're up against",
+    "Why we win, why we lose",
+    "Squad members",
+    "Line-ups",
+    "Choices on the ball",
+  ]);
+  // What ignores the filters sits above them, and our record right below.
+  const sections = page.locator(
+    "main section[aria-label]:not(section[aria-label] section)",
+  );
+  const labels = await sections.evaluateAll((all) =>
+    all.map((s) => s.getAttribute("aria-label")),
+  );
+  expect(labels.slice(0, 5)).toEqual([
+    "Ups and downs",
+    "State of the club",
+    "Stats filters",
+    "Our record",
+    "Who we're up against",
+  ]);
+  for (const gone of [
+    "Top findings",
+    "Results",
+    "Trend",
+    "Circumstances",
+    "After a result",
+    "Win chance",
+    "Season snapshot",
+    "Over time",
+  ]) {
+    await expect(region(page, gone), gone).toHaveCount(0);
+  }
+  await expect(page.getByRole("main")).not.toContainText(
+    /win streak|unbeaten run|expected|with and without|time of night/i,
+  );
+});
+
+test("with no Matches it says how many more are needed and gives no reasons", async ({
   page,
 }) => {
   await page.goto("/analysis");
@@ -98,7 +148,8 @@ test("with no Matches it says how many more are needed and shows no findings", a
       exact: false,
     }),
   ).toBeVisible();
-  await expect(region(page, "Top findings")).toHaveCount(0);
+  await expect(whyWeWin(page)).toHaveCount(0);
+  await expect(ourRecord(page)).toHaveCount(0);
 });
 
 test("with fewer than 3 draws or defeats it says how many more are needed", async ({
@@ -117,31 +168,8 @@ test("with fewer than 3 draws or defeats it says how many more are needed", asyn
   await page.goto("/analysis");
   await expect(page.getByText("Not enough matches yet")).toBeVisible();
   await expect(page.getByText(": 1 more draw or defeat.")).toBeVisible();
-  await expect(findings(page)).toHaveCount(0);
-});
-
-test("the top finding names shots with both per-90 values and the counts", async ({
-  page,
-  fakeEa,
-  triggerPoll,
-}) => {
-  // Only shots differ: 12 in every Win, 9 in every loss.
-  const wins = [9, 8, 7].map((d) =>
-    withShots(lasting(win(daysAgo(d)), 90), 12),
-  );
-  const losses = [6, 5, 4].map((d) =>
-    withShots(lasting(loss(daysAgo(d)), 90), 9),
-  );
-  await record(fakeEa, triggerPoll, [...wins, ...losses]);
-
-  await page.goto("/analysis");
-  const top = findings(page).first();
-  await expect(top).toContainText(
-    "In draws and defeats we take 3.0 fewer shots per 90 than in wins (9.0 vs 12.0)",
-  );
-  await expect(top).toContainText("3 wins, 3 draws and defeats");
-  await expect(top).not.toContainText("Dropped Points");
-  await expect(top).toContainText("Small sample");
+  await expect(whyWeWin(page)).toHaveCount(0);
+  await expect(ourRecord(page)).toContainText("Won 3, drawn 0, lost 2");
 });
 
 test("draws count as Dropped Points and DNF Matches count by their outcome", async ({
@@ -164,9 +192,9 @@ test("draws count as Dropped Points and DNF Matches count by their outcome", asy
   await fakeEa.addMatch(draw(daysAgo(1)));
   await triggerPoll();
   await page.reload();
-  await expect(region(page, "Top findings")).toContainText(
-    "3 wins and 3 draws and defeats",
-  );
+  await expect(whyWeWin(page)).toBeVisible();
+  await expect(ourRecord(page)).toContainText("Won 3, drawn 2, lost 1");
+  await expect(ourRecord(page)).toContainText("50% won");
 });
 
 test("a DNF stopped at 45 minutes adds per-90 values, not raw totals", async ({
@@ -182,6 +210,14 @@ test("a DNF stopped at 45 minutes adds per-90 values, not raw totals", async ({
   ]);
 
   await page.goto("/analysis");
+  // The full table is folded away until it is asked for.
+  const ours = page.getByRole("table", {
+    name: "Performance in wins against draws and defeats",
+    exact: true,
+  });
+  await expect(ours).toBeHidden();
+  await openEveryStat(page);
+  await expect(ours).toBeVisible();
   const shots = tableRow(
     page,
     "Performance in wins against draws and defeats",
@@ -195,8 +231,8 @@ test("a DNF stopped at 45 minutes adds per-90 values, not raw totals", async ({
     "10.0",
   );
   // Every built Match has the same passing, and no one makes a save.
-  const ours = page.getByRole("region", { name: "Outcome Split" });
-  await expect(ours.locator("[data-level]").first()).toContainText(
+  const section = whyWeWin(page);
+  await expect(section.locator("[data-level]").first()).toContainText(
     /About the same either way: .*pass completion/,
   );
   await expect(
@@ -206,10 +242,10 @@ test("a DNF stopped at 45 minutes adds per-90 values, not raw totals", async ({
       "Pass completion",
     ),
   ).toHaveCount(0);
-  await expect(ours).not.toContainText(/saves per 90/i);
+  await expect(section).not.toContainText(/saves per 90/i);
 });
 
-test("findings from 10 Matches a side drop the Small sample mark", async ({
+test("reasons from 10 Matches a side drop the Small sample mark", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -222,57 +258,16 @@ test("findings from 10 Matches a side drop the Small sample mark", async ({
   await record(fakeEa, triggerPoll, builds);
 
   await page.goto("/analysis");
-  const top = findings(page).first();
-  await expect(top).toContainText(
-    "fewer shots per 90 than in wins (9.0 vs 12.0)",
+  const shots = whyWeWin(page)
+    .getByRole("listitem")
+    .filter({ hasText: "shots per 90" });
+  await expect(shots).toContainText(
+    "In wins we take 3.0 more shots per 90 than in draws and defeats.",
   );
-  await expect(top).toContainText("10 wins, 10 draws and defeats");
-  await expect(top).not.toContainText("Small sample");
+  await expect(shots).not.toContainText("Small sample");
 });
 
-test("a Squad Member who plays only in Wins shows 100% with and 0% without", async ({
-  page,
-  fakeEa,
-  triggerPoll,
-}) => {
-  await record(fakeEa, triggerPoll, [
-    ...[6, 5, 4].map((d) =>
-      withLineup(win(daysAgo(d)), [{ player: STAR }, { player: ROCK }]),
-    ),
-    ...[3, 2, 1].map((d) => withLineup(loss(daysAgo(d)), [{ player: ROCK }])),
-  ]);
-
-  await page.goto("/analysis");
-  // CLUBS-78: with and without sit with the Squad Members table now.
-  await expect(region(page, "Personnel")).toHaveCount(0);
-  await expectWithWithout(page, STAR.name, ["100%", "0%", "+100 pts"]);
-  await expectWithWithout(page, ROCK.name, ["50%", "–", "–"]);
-});
-
-test("a Gap resting on fewer than 3 Matches with or without a Squad Member shows no value", async ({
-  page,
-  fakeEa,
-  triggerPoll,
-}) => {
-  // Bench plays 2 Matches, both Wins; Rock plays all 6.
-  await record(fakeEa, triggerPoll, [
-    ...[6, 5].map((d) =>
-      withLineup(win(daysAgo(d)), [{ player: BENCH }, { player: ROCK }]),
-    ),
-    withLineup(win(daysAgo(4)), [{ player: ROCK }]),
-    ...[3, 2, 1].map((d) => withLineup(loss(daysAgo(d)), [{ player: ROCK }])),
-  ]);
-
-  await page.goto("/analysis");
-  await expectWithWithout(page, BENCH.name, ["100%", "25%", "–"]);
-  await expect(
-    region(page, "Squad Members").getByText(
-      "The gap needs 3 matches each way.",
-    ),
-  ).toBeVisible();
-});
-
-test("a Match a Squad Member dropped out of is neither with them nor without them, and in no line-up or squad size (CLUBS-103)", async ({
+test("a Match a Squad Member dropped out of is in no line-up (CLUBS-103)", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -293,10 +288,6 @@ test("a Match a Squad Member dropped out of is neither with them nor without the
   ]);
 
   await page.goto("/analysis");
-  // Without Star is the 3 losses alone: 0%, not 3 Wins in 6.
-  await expectWithWithout(page, STAR.name, ["100%", "0%", "+100 pts"]);
-  await expectWithWithout(page, ROCK.name, ["67%", "–", "–"]);
-
   // Who played the last 3 is not known, so Rock alone is the 3 losses.
   const lineups = page
     .getByRole("table", { name: "Line-up performance" })
@@ -309,11 +300,6 @@ test("a Match a Squad Member dropped out of is neither with them nor without the
   await expect(lineups.nth(0).getByRole("cell")).toContainText(["3", "100%"]);
   await expect(lineups.nth(1).getByRole("listitem")).toHaveText([ROCK.name]);
   await expect(lineups.nth(1).getByRole("cell")).toContainText(["3", "0%"]);
-
-  const sizes = barList(page, "Win % by squad members playing");
-  await expect(sizes).toHaveCount(2);
-  await expect(sizes.nth(0)).toContainText("1 playing (3)");
-  await expect(sizes.nth(1)).toContainText("2 playing (3)");
 });
 
 test("a club's totals are not sampled in a Match one of its players dropped out of (CLUBS-103)", async ({
@@ -345,13 +331,13 @@ test("a club's totals are not sampled in a Match one of its players dropped out 
 
   await page.goto("/analysis");
   await expect(
-    findings(page).filter({ hasText: "shots per 90" }),
+    whyWeWin(page).getByRole("listitem").filter({ hasText: "shots per 90" }),
   ).toContainText(
-    "In draws and defeats we take 3.0 fewer shots per 90 than in wins (9.0 vs 12.0)",
+    "In wins we take 3.0 more shots per 90 than in draws and defeats.",
   );
 });
 
-/** STAR up front in 3 Matches and in defensive midfield in the rest, with these outcomes. */
+/** STAR up front, then in defensive midfield, a Match a day with these outcomes. */
 async function recordPositions(
   fakeEa: Fake,
   triggerPoll: () => Promise<void>,
@@ -363,117 +349,18 @@ async function recordPositions(
       { player: STAR, pos },
       { player: ROCK, pos: "goalkeeper" },
     ]);
-  let day = 20;
+  let day = forward.length + midfield.length;
   await record(fakeEa, triggerPoll, [
     ...forward.map((o) => build(o, day--, "forward")),
     ...midfield.map((o) => build(o, day--, "midfielder")),
   ]);
 }
 
-test("a job outlier appears when its thresholds are met", async ({
-  page,
-  fakeEa,
-  triggerPoll,
-}) => {
-  // Up front 67% (3 Matches), otherwise 33% (3): a 33-point gap.
-  await recordPositions(fakeEa, triggerPoll, ["W", "W", "L"], ["L", "L", "W"]);
-
-  await page.goto("/analysis");
-  // CLUBS-78: under the Squad Members table, beside Win % by squad size.
-  const squad = region(page, "Squad Members");
-  await expect(
-    squad.getByRole("list", { name: "Win % by Squad Members playing" }),
-  ).toBeVisible();
-  const outliers = squad.getByRole("table", { name: "Job outliers" });
-  await expect(outliers.getByRole("rowheader")).toHaveText([
-    `${STAR.name} up front`,
-    `${STAR.name} in defensive midfield`,
-  ]);
-  await expect(
-    tableRow(page, "Job outliers", `${STAR.name} up front`).getByRole("cell"),
-  ).toHaveText(["3", "67%", "3", "33%", "+33 pts"]);
-});
-
-test("a job outlier does not appear under the gap", async ({
-  page,
-  fakeEa,
-  triggerPoll,
-}) => {
-  // Up front 67% (3 Matches), otherwise 50% (4): a 17-point gap.
-  await recordPositions(
-    fakeEa,
-    triggerPoll,
-    ["W", "W", "L"],
-    ["W", "L", "W", "L"],
-  );
-
-  await page.goto("/analysis");
-  await expect(region(page, "Squad Members")).toBeVisible();
-  await expect(page.getByRole("table", { name: "Job outliers" })).toHaveCount(
-    0,
-  );
-});
-
-test("Matches 30 minutes apart share a Session and 60 minutes apart start a new one", async ({
-  page,
-  fakeEa,
-  triggerPoll,
-}) => {
-  const at = (day: number, minutes: number) => ({
-    playedAt: new Date(Date.UTC(2026, 8, day, 19, 0) + minutes * 60_000),
-  });
-  await record(fakeEa, triggerPoll, [
-    win(at(1, 0)), // 1st
-    win(at(1, 30)), // 2nd: 30 minutes on
-    loss(at(1, 90)), // 1st: 60 minutes on
-    win(at(2, 0)), // 1st
-    loss(at(2, 30)), // 2nd
-    draw(at(2, 90)), // 1st
-  ]);
-
-  await page.goto("/analysis");
-  await expect(barList(page, "Win % by place in session")).toHaveText([
-    /^1st \(4\)\s*50%$/,
-    /^2nd \(2\)\s*50%$/,
-  ]);
-});
-
-test("kick-off and weekday groups use London time across a BST change", async ({
-  page,
-  fakeEa,
-  triggerPoll,
-}) => {
-  // BST ended on Sun 26 Oct 2025.
-  await record(fakeEa, triggerPoll, [
-    win({ playedAt: new Date("2025-10-21T19:00:00Z") }), // Tue 20:00 BST
-    loss({ playedAt: new Date("2025-10-25T16:30:00Z") }), // Sat 17:30 BST
-    win({ playedAt: new Date("2025-10-24T23:30:00Z") }), // Sat 00:30 BST
-    win({ playedAt: new Date("2025-10-28T20:00:00Z") }), // Tue 20:00 GMT
-    draw({ playedAt: new Date("2025-10-31T22:30:00Z") }), // Fri 22:30 GMT
-    loss({ playedAt: new Date("2025-11-01T17:30:00Z") }), // Sat 17:30 GMT
-  ]);
-
-  await page.goto("/analysis");
-  await expect(barList(page, "Win % by time of night")).toHaveText([
-    /^Before 18:00 \(3\)\s*33%$/,
-    /^20:00–22:00 \(2\)\s*100%$/,
-    /^22:00 or later \(1\)\s*0%$/,
-  ]);
-  // The day chart came from Trends (CLUBS-59), Monday first.
-  await expect(barList(page, "Win % by day of the week")).toHaveText([
-    /^Tue \(2\)\s*100%$/,
-    /^Fri \(1\)\s*0%$/,
-    /^Sat \(3\)\s*33%$/,
-  ]);
-});
-
 test("each FilterBar dimension changes the results", async ({
   page,
   fakeEa,
   triggerPoll,
 }) => {
-  const summary = () => region(page, "Top findings").locator("p").first();
-
   // An old Win, 40 days ago.
   await fakeEa.addMatch(win(daysAgo(40)));
   await triggerPoll();
@@ -487,36 +374,49 @@ test("each FilterBar dimension changes the results", async ({
   ]);
 
   await page.goto("/analysis");
-  await expect(summary()).toContainText("4 wins and 5 draws and defeats");
+  await expect(ourRecord(page)).toContainText("Won 4, drawn 0, lost 5");
 
   await page.goto("/analysis?types=league");
-  await expect(summary()).toContainText("4 wins and 4 draws and defeats");
+  await expect(ourRecord(page)).toContainText("Won 4, drawn 0, lost 4");
 
   await page.goto("/analysis?types=playoff");
+  await expect(ourRecord(page)).toContainText("Won 0, drawn 0, lost 1");
   await expect(page.getByText("Not enough matches yet")).toBeVisible();
 
   // An old link's `dnf=0` is ignored (CLUBS-91).
   await page.goto("/analysis?dnf=0");
-  await expect(summary()).toContainText("4 wins and 5 draws and defeats");
+  await expect(ourRecord(page)).toContainText("Won 4, drawn 0, lost 5");
 
   await page.goto("/analysis?range=30d");
-  await expect(summary()).toContainText("3 wins and 5 draws and defeats");
+  await expect(ourRecord(page)).toContainText("Won 3, drawn 0, lost 5");
 });
 
-test("the Squad members table has a row for each job someone did (CLUBS-107)", async ({
+test("the Squad members table has a row for each job someone has done 10 times, and names who is left out (CLUBS-110)", async ({
   page,
   fakeEa,
   triggerPoll,
 }) => {
-  // Star: 3 up front, then 3 in defensive midfield.
-  await recordPositions(fakeEa, triggerPoll, ["W", "W", "L"], ["L", "L", "W"]);
+  // Star: 10 up front (6 won), then 10 in defensive midfield (3 won).
+  await recordPositions(
+    fakeEa,
+    triggerPoll,
+    [..."WWWWWWLLLL"] as ("W" | "L")[],
+    [..."WWWLLLLLLL"] as ("W" | "L")[],
+  );
+  // And one in goal, with Bench up front.
+  await record(fakeEa, triggerPoll, [
+    withLineup(win({ playedAt: new Date() }), [
+      { player: STAR, pos: "goalkeeper" },
+      { player: BENCH, pos: "forward" },
+    ]),
+  ]);
 
   await page.goto("/analysis");
   const table = "Squad Members in Wins against draws and defeats";
   await expect(tableRow(page, table, STAR.name)).toHaveCount(2);
   for (const [job, wins, dropped] of [
-    ["Up front", "2", "1"],
-    ["Defensive midfield", "1", "2"],
+    ["Up front", "6", "4"],
+    ["Defensive midfield", "3", "7"],
   ]) {
     const [playedW, playedDl] = await rowFigures(
       page,
@@ -530,32 +430,24 @@ test("the Squad members table has a row for each job someone did (CLUBS-107)", a
   // Rock only kept goal.
   await expect(tableRow(page, table, ROCK.name)).toHaveCount(1);
   await expect(tableRow(page, table, ROCK.name)).toContainText("In goal");
-  // With and without counts every Match, whatever the job.
-  await expectWithWithout(page, STAR.name, ["50%", "–", "–"]);
+  await expect(tableRow(page, table, BENCH.name)).toHaveCount(0);
+  await expect(region(page, "Squad Members")).toContainText(
+    "Left out with fewer than 10 matches in a job: Bench Warmer up front (1), Star Striker in goal (1).",
+  );
 });
 
-test("the trend chart shows a rolling 10-Match Win %", async ({
+test("with nobody at 10 matches in one job, the Squad members table says so", async ({
   page,
   fakeEa,
   triggerPoll,
 }) => {
-  // 10 Wins, then 3 losses: the last point covers 7 Wins in 10.
-  await record(fakeEa, triggerPoll, [
-    ...Array.from({ length: 10 }, (_, i) => win(daysAgo(20 - i))),
-    ...[3, 2, 1].map((d) => loss(daysAgo(d))),
-  ]);
-
+  await recordPositions(fakeEa, triggerPoll, ["W", "W", "L"], ["L", "L", "W"]);
   await page.goto("/analysis");
-  const trend = region(page, "Trend");
-  await expect(trend.getByRole("slider")).toBeVisible();
-  const cells = trend
-    .getByRole("table", { name: "Rolling 10-match win %" })
-    .getByRole("cell");
-  await expect(cells).toHaveCount(13);
-  await expect(cells.nth(9)).toHaveText("100%");
-  await expect(cells.nth(12)).toHaveText("70%");
-  // The dashed 50% reference line.
-  await expect(trend.locator("svg line[stroke-dasharray]")).toHaveCount(1);
+  await expect(
+    region(page, "Squad Members").getByText(
+      "Nobody has played 10 matches in one job in these filters.",
+    ),
+  ).toBeVisible();
 });
 
 test("the profile panel shows Wins against Dropped Points for one job", async ({
@@ -606,6 +498,7 @@ test.describe("on a 375px phone", () => {
     for (const path of ["/analysis", `/players/${STAR.id}`]) {
       await page.goto(path);
       await expect(page.locator("h1")).toBeVisible();
+      if (path === "/analysis") await openEveryStat(page);
       const fits = await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
       );
@@ -631,200 +524,23 @@ test("the nav links to Analysis", async ({ page }) => {
   await expect(page.locator("h1")).toHaveText("Analysis");
 });
 
-test.describe("After a result (CLUBS-26)", () => {
-  /** Matches 30 minutes apart from 19:00 UTC on `day` September 2026: one Session. */
-  function sessionOf(
-    day: number,
-    outcomes: string,
-    startMinutes = 0,
-  ): AddMatchBody[] {
-    return [...outcomes].map((o, i) => {
-      const playedAt = new Date(
-        Date.UTC(2026, 8, day, 19, 0) + (startMinutes + i * 30) * 60_000,
-      );
-      return o === "W" ? win({ playedAt }) : loss({ playedAt });
-    });
-  }
-
-  function afterResultBars(page: Page, scope: string) {
-    return barList(page, `Win % after a result: ${scope}`);
-  }
-
-  /** Same Session: 1 of 5 won after Dropped Points, 3 of 5 after a Win. */
-  const tiltSessions = () => [
-    ...sessionOf(1, "WWWWLL"),
-    ...sessionOf(2, "WLLLLW"),
-  ];
-
-  test("the Win % after a Win and after Dropped Points follow the Match order", async ({
-    page,
-    fakeEa,
-    triggerPoll,
-  }) => {
-    // W, L, W, L, L, W, W, L, W, L: a day apart, so no two share a Session.
-    // After a Win: L, L, W, L, L (1 of 5). After Dropped Points: W, L, W, W (3 of 4).
-    const outcomes = [..."WLWLLWWLWL"];
-    await record(
-      fakeEa,
-      triggerPoll,
-      outcomes.map((o, i) =>
-        (o === "W" ? win : loss)(daysAgo(outcomes.length - i)),
-      ),
-    );
-
-    await page.goto("/analysis");
-    await expect(region(page, "After a result")).toBeVisible();
-    await expect(afterResultBars(page, "Any next match")).toHaveText([
-      /^After a win \(5\)\s*20%$/,
-      /^After a draw or defeat \(4\)\s*75%$/,
-    ]);
-  });
-
-  test("the next Match is the next one the FilterBar keeps", async ({
-    page,
-    fakeEa,
-    triggerPoll,
-  }) => {
-    // League W, L, W, L, W, L, L a day apart, with a won Playoff after each loss.
-    const league = [..."WLWLWLL"];
-    const builds = league.flatMap((o, i) => {
-      const day = (league.length - i) * 2;
-      return o === "W"
-        ? [win(daysAgo(day))]
-        : [
-            loss(daysAgo(day)),
-            win({ ...daysAgo(day - 1), matchType: "playoffMatch" }),
-          ];
-    });
-    await record(fakeEa, triggerPoll, builds);
-
-    // With Playoffs, each loss is followed by a won Playoff.
-    await page.goto("/analysis");
-    await expect(afterResultBars(page, "Any next match")).toHaveText([
-      /^After a win \(6\)\s*33%$/,
-      /^After a draw or defeat \(4\)\s*100%$/,
-    ]);
-
-    // League only skips the Playoffs: W→L three times, L→W twice and L→L.
-    await page.goto("/analysis?types=league");
-    await expect(afterResultBars(page, "Any next match")).toHaveText([
-      /^After a win \(3\)\s*0%$/,
-      /^After a draw or defeat \(3\)\s*67%$/,
-    ]);
-  });
-
-  test("a Match 2 hours after Dropped Points counts under Any next Match but not Same Session", async ({
-    page,
-    fakeEa,
-    triggerPoll,
-  }) => {
-    await record(fakeEa, triggerPoll, [
-      ...sessionOf(1, "WLWL"),
-      ...sessionOf(2, "LWLW"),
-      ...sessionOf(3, "WL"),
-      // 2 hours after the loss before it, so a new Session.
-      ...sessionOf(3, "W", 30 + 120),
-    ]);
-
-    await page.goto("/analysis");
-    // Within Sessions: W→L four times, L→W three times.
-    await expect(afterResultBars(page, "Same session")).toHaveText([
-      /^After a win \(4\)\s*0%$/,
-      /^After a draw or defeat \(3\)\s*100%$/,
-    ]);
-    // Any next Match adds the pairs across Sessions: L→L, W→W and the L→W 2 hours on.
-    await expect(afterResultBars(page, "Any next match")).toHaveText([
-      /^After a win \(5\)\s*20%$/,
-      /^After a draw or defeat \(5\)\s*80%$/,
-    ]);
-  });
-
-  test("fewer than 3 Matches on either side hides the split and keeps it out of the findings", async ({
-    page,
-    fakeEa,
-    triggerPoll,
-  }) => {
-    // W, W, W, L, L, L a day apart: 3 Matches after a Win, 2 after Dropped Points.
-    await record(fakeEa, triggerPoll, basicSplit());
-
-    await page.goto("/analysis");
-    const section = region(page, "After a result");
-    await expect(section).toBeVisible();
-    await expect(afterResultBars(page, "Any next match")).toHaveCount(0);
-    await expect(afterResultBars(page, "Same session")).toHaveCount(0);
-    await expect(
-      section.getByText(
-        "Needs at least 3 matches after a win and 3 after a draw or defeat (3 and 2 so far).",
-      ),
-    ).toBeVisible();
-    await expect(
-      section.getByText(
-        "Needs at least 3 matches after a win and 3 after a draw or defeat (0 and 0 so far).",
-      ),
-    ).toBeVisible();
-    await expect(
-      findings(page).filter({ hasText: "After a draw or defeat" }),
-    ).toHaveCount(0);
-  });
-
-  test("a strong tilt effect within a Session is a top finding in plain English", async ({
-    page,
-    fakeEa,
-    triggerPoll,
-  }) => {
-    await record(fakeEa, triggerPoll, tiltSessions());
-
-    await page.goto("/analysis");
-    const tilt = findings(page).filter({
-      hasText:
-        "After a draw or defeat in the same session we win 20% (5 matches) vs 60% after a win (5)",
-    });
-    await expect(tilt).toHaveCount(1);
-    await expect(tilt).toContainText("After a result");
-    await expect(tilt).toContainText(
-      "5 matches after a draw or defeat, 5 after a win in the same session",
-    );
-    await expect(tilt).toContainText("Small sample");
-  });
-
-  test.describe("on a 375px phone", () => {
-    test.use({ viewport: { width: 375, height: 812 } });
-
-    test("After a result fits without horizontal page scroll", async ({
-      page,
-      fakeEa,
-      triggerPoll,
-    }) => {
-      await record(fakeEa, triggerPoll, tiltSessions());
-
-      await page.goto("/analysis");
-      await expect(afterResultBars(page, "Same session")).toHaveCount(2);
-      const fits = await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
-      );
-      expect(fits).toBe(true);
-    });
-  });
-});
-
-test("EA's Season snapshot sits on Analysis, unchanged by the filters", async ({
+test("where EA has us now leads Analysis, unchanged by the filters", async ({
   page,
   triggerPoll,
 }) => {
   await triggerPoll();
   for (const path of ["/analysis", "/analysis?range=7d"]) {
     await page.goto(path);
-    const snapshot = page.getByRole("region", { name: "Season snapshot" });
-    await expect(snapshot).toContainText("1632");
-    await expect(snapshot).toContainText("55-18-39");
+    const upsAndDowns = region(page, "Ups and downs");
+    await expect(upsAndDowns).toContainText("The filters don't change these");
+    await expect(upsAndDowns).toContainText("1632");
+    await expect(upsAndDowns).toContainText("55-18-39");
     // The recorded leaderboard's `currentDivision` is 3.
     await expect(
-      snapshot.getByText("Division 2", { exact: true }),
+      upsAndDowns.getByText("Division 2", { exact: true }),
     ).toBeVisible();
   }
 
   await page.goto("/");
-  await expect(
-    page.getByRole("region", { name: "Season snapshot" }),
-  ).toHaveCount(0);
+  await expect(region(page, "Ups and downs")).toHaveCount(0);
 });

@@ -25,7 +25,7 @@ test.beforeEach(async ({ fakeEa }) => {
 });
 
 /**
- * Three Wins and three defeats. Rock rates 7.5 to 8 whatever the result
+ * Six Wins and six defeats. Rock rates 7.5 to 8 whatever the result
  * (Floor 7.6, Spread 0.17); Swingy rates 9 in Wins and 6 in defeats (Floor
  * 6.0, Spread 1.50). Then a Match both dropped out of, which must change nothing.
  */
@@ -33,7 +33,7 @@ async function recordRockAndSwingy(
   fakeEa: FakeEa,
   triggerPoll: () => Promise<void>,
 ) {
-  const rock = [7.5, 7.8, 8, 7.6, 7.9, 7.7];
+  const rock = [7.5, 7.8, 8, 7.6, 7.9, 7.7, 7.5, 7.8, 8, 7.6, 7.9, 7.7];
   const matches: { build: (playedAt: Date) => AddMatchBody; lineup: Lineup }[] =
     rock.map((rating, i) => {
       const won = i % 2 === 0;
@@ -96,7 +96,6 @@ test("Analysis shows each Squad Member's Floor and Spread beside Swing", async (
 
   const rockFloor = await cell(page, ANALYSIS_TABLE, ROCK.name, "Floor");
   await expect(rockFloor).toContainText("7.6");
-  await expect(rockFloor).toContainText("Small sample");
   await expect(
     await cell(page, ANALYSIS_TABLE, ROCK.name, "Spread"),
   ).toHaveText("0.17");

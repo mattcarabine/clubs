@@ -1,14 +1,18 @@
 /**
  * Analysis's "Why we win" and "Why we lose" (CLUBS-95): up to three stats
  * each, the ones that differ most between Wins and Dropped Points, with the
- * figures either side and the Squad Member who shows it most.
+ * figures either side and the Squad Member who shows it most. The full table
+ * of stats (CLUBS-93) folds away underneath.
  */
 import { Link } from "react-router";
 
-import { EmptyState, SmallSampleTag, Tag } from "~/components";
+import { EmptyState, SectionHeading, SmallSampleTag, Tag } from "~/components";
 import { JOB_WORDS } from "~/lib/domain";
 import { playerJobPath } from "~/lib/paths";
+import type { PerformanceRow } from "~/stats/outcome-split";
 import type { ResultDriver, ResultDrivers } from "~/stats/result-drivers";
+
+import { OutcomeTables } from "./outcome-table";
 
 const PANELS = {
   win: {
@@ -23,7 +27,36 @@ const PANELS = {
   },
 } as const;
 
-export function DriversSection({ drivers }: { drivers: ResultDrivers }) {
+export function DriversSection({
+  drivers,
+  performance,
+}: {
+  drivers: ResultDrivers;
+  performance: readonly PerformanceRow[];
+}) {
+  return (
+    <section aria-label="Why we win and lose">
+      <SectionHeading
+        title="Why we win, why we lose"
+        subtitle="What changes most between our wins and our draws and defeats, and who shows it most. A pattern in these matches, not proof."
+      />
+      <DriverPanels drivers={drivers} />
+      <details className="mt-4">
+        <summary className="cursor-pointer font-display font-bold text-ink-soft text-lg uppercase tracking-wide hover:text-ink">
+          Every stat, wins vs draws and defeats
+        </summary>
+        <p className="mt-2 mb-3 text-ink-muted text-sm">
+          What we and our opponents do differently when we win, biggest
+          differences first. Counts are per 90 minutes, and the gap is wins
+          minus draws and defeats.
+        </p>
+        <OutcomeTables performance={performance} />
+      </details>
+    </section>
+  );
+}
+
+function DriverPanels({ drivers }: { drivers: ResultDrivers }) {
   if (drivers.win.length === 0 && drivers.lose.length === 0) {
     return (
       <EmptyState
@@ -82,8 +115,7 @@ function DriverItem({ driver }: { driver: ResultDriver }) {
             {player.name}
           </Link>{" "}
           shows it most {JOB_WORDS[player.job].where}: {player.wins} in wins,{" "}
-          {player.dropped} in draws and defeats
-          {player.smallSample ? " (small sample)" : ""}.
+          {player.dropped} in draws and defeats.
         </p>
       )}
     </li>

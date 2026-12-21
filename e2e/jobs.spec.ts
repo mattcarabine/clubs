@@ -288,21 +288,15 @@ test("Analysis judges each job on its own", async ({ page }) => {
 
   const splits = "Squad Members in Wins against draws and defeats";
   await expect(
-    await cell(page, splits, /Moved Mover\s*Defensive midfield/, "Played W"),
-  ).toHaveText("3");
-  await expect(
-    await cell(page, splits, /Moved Mover\s*Defensive midfield/, "Played D/L"),
-  ).toHaveText("3");
-  await expect(
     await cell(page, splits, /Moved Mover\s*Up front/, "Played W"),
   ).toHaveText("12");
-
-  // With and without someone is about the person, whatever they did.
+  // Six matches in defensive midfield are too few for a row (CLUBS-110).
   await expect(
-    table(page, "With and without").getByRole("rowheader", {
-      name: MOVER.name,
-    }),
+    table(page, splits).getByRole("rowheader", { name: MOVER.name }),
   ).toHaveCount(1);
+  await expect(
+    page.getByRole("region", { name: "Squad Members", exact: true }),
+  ).toContainText("Moved Mover in defensive midfield (6)");
 
   // Up front no opponent compares; in defensive midfield the opposing one does.
   const mover = page

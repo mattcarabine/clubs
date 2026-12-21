@@ -8,15 +8,12 @@ import {
   expectation,
   fitLogistic,
   formatWinChance,
-  gapBandLabel,
-  gapBands,
   MIN_FITTED_MATCHES,
   matchWinChance,
   type RatedResult,
   ratedResults,
   winChance,
   winChanceModel,
-  winsAgainstExpected,
 } from "./win-chance";
 
 /** `count` results at a gap, the first `wins` of them Wins and the rest losses. */
@@ -97,7 +94,8 @@ describe("fitLogistic", () => {
   it("expects exactly as many Wins as the Matches it was fitted on", () => {
     const results = [...at(-120, 7, 2), ...at(30, 9, 5), ...at(250, 6, 5)];
     const model = winChanceModel([...results, ...results]);
-    expect(winsAgainstExpected(model, results).expected).toBeCloseTo(12, 6);
+    const expected = results.reduce((n, r) => n + winChance(model, r.gap), 0);
+    expect(expected).toBeCloseTo(12, 6);
   });
 
   it("cannot fit results that are all the same", () => {
@@ -146,69 +144,6 @@ describe("billing", () => {
     expect(billing(0.452)).toBe("underdogs");
     expect(billing(0.45)).toBe("underdogs");
     expect(billing(0.1)).toBe("underdogs");
-  });
-});
-
-describe("winsAgainstExpected", () => {
-  it("sums each Match's Win Chance", () => {
-    const model = winChanceModel([]);
-    const results: RatedResult[] = [
-      { gap: 0, outcome: "W" },
-      { gap: 0, outcome: "L" },
-      { gap: 400, outcome: "W" },
-      { gap: -400, outcome: "D" },
-    ];
-    expect(winsAgainstExpected(model, results)).toEqual({
-      played: 4,
-      wins: 2,
-      expected: expect.closeTo(2, 10),
-    });
-  });
-});
-
-describe("gapBands", () => {
-  it("groups Matches into 100-point bands of gap, ends open past ±300, with each outcome and the Wins expected", () => {
-    const model = winChanceModel([]);
-    const results: RatedResult[] = [
-      { gap: 150, outcome: "W" },
-      { gap: -100, outcome: "D" },
-      { gap: -1, outcome: "L" },
-      { gap: 100, outcome: "L" },
-      { gap: 0, outcome: "W" },
-      { gap: -301, outcome: "L" },
-      { gap: -700, outcome: "W" },
-      { gap: 300, outcome: "W" },
-      { gap: 900, outcome: "D" },
-    ];
-    const bands = gapBands(model, results);
-    expect(bands.map((b) => [b.from, b.to])).toEqual([
-      [null, -300],
-      [-100, 0],
-      [0, 100],
-      [100, 200],
-      [300, null],
-    ]);
-    expect(bands[0]).toMatchObject({ played: 2, wins: 1, draws: 0, losses: 1 });
-    expect(bands[1]).toMatchObject({ played: 2, wins: 0, draws: 1, losses: 1 });
-    expect(bands[3]).toMatchObject({ played: 2, wins: 1, draws: 0, losses: 1 });
-    expect(bands[3].expectedWins).toBeCloseTo(
-      eloWinChance(150) + eloWinChance(100),
-      10,
-    );
-    expect(bands[4]).toMatchObject({ played: 2, wins: 1, draws: 1, losses: 0 });
-  });
-
-  it("has no bands without rated Matches", () => {
-    expect(gapBands(winChanceModel([]), [])).toEqual([]);
-  });
-});
-
-describe("gapBandLabel", () => {
-  it("names closed and open bands with signed gaps", () => {
-    expect(gapBandLabel({ from: -100, to: 0 })).toBe("−100 to 0");
-    expect(gapBandLabel({ from: 100, to: 200 })).toBe("+100 to +200");
-    expect(gapBandLabel({ from: null, to: -300 })).toBe("Under −300");
-    expect(gapBandLabel({ from: 300, to: null })).toBe("+300 and over");
   });
 });
 

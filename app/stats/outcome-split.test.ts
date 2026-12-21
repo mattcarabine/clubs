@@ -20,6 +20,7 @@ import {
   outcomeSplit,
   performanceTable,
   playerOutcomeSplit,
+  playerSplits,
   type SplitMatch,
   swing,
   timeOfDay,
@@ -251,14 +252,6 @@ describe("outcomeSplit", () => {
     const saves = split.performance.find((row) => row.id === "saves");
     expect(saves?.ours.dropped).toBe("4.0");
   });
-
-  it("charts a rolling Win %", () => {
-    const split = outcomeSplit(
-      [match("W"), match("L"), match("W"), match("D")],
-      [],
-    );
-    expect(split.rollingWinPercentage).toEqual([100, 50, 200 / 3, 50]);
-  });
 });
 
 /** Matches from a string like "WLWLL", oldest first, each in its own Session. */
@@ -356,52 +349,32 @@ describe("byOpponentStrength", () => {
     );
 
   it("groups rated Matches by the Opponent's strength with each group's Win rate", () => {
-    const { groups, hidden, unrated } = byOpponentStrength([
-      ...rated(5, -150, 1),
-      ...rated(4, 20, 2),
-      ...rated(6, 100, 5),
-    ]);
     expect(
-      groups.map(({ id, played, wins, winPercentage }) => ({
-        id,
-        played,
-        wins,
-        winPercentage,
-      })),
-    ).toEqual([
-      { id: "stronger", played: 5, wins: 1, winPercentage: 20 },
-      { id: "similar", played: 4, wins: 2, winPercentage: 50 },
-      { id: "weaker", played: 6, wins: 5, winPercentage: (5 / 6) * 100 },
-    ]);
-    expect(hidden).toEqual([]);
-    expect(unrated).toBe(0);
-  });
-
-  it("counts W/D/L and the Outcome Split highlights per group", () => {
-    const [group] = byOpponentStrength([
-      match("W", { ratingGap: -200, ours: { goals: 3, shots: 12 } }),
-      match("D", { ratingGap: -200, ours: { goals: 1, shots: 8 } }),
-      match("L", { ratingGap: -200, opponent: { goals: 4 } }),
-    ]).groups;
-    expect(group).toMatchObject({ played: 3, wins: 1, draws: 1, losses: 1 });
-    expect(group.highlights).toEqual({
-      goals: "1.7",
-      conceded: "2.0",
-      shots: "10.0",
-      pass: "80%",
-      rating: "7.0",
+      byOpponentStrength([
+        ...rated(5, -150, 1),
+        ...rated(4, 20, 2),
+        ...rated(6, 100, 5),
+      ]),
+    ).toEqual({
+      groups: [
+        { label: "Stronger", played: 5, wins: 1, winPercentage: 20 },
+        { label: "Similar", played: 4, wins: 2, winPercentage: 50 },
+        { label: "Weaker", played: 6, wins: 5, winPercentage: (5 / 6) * 100 },
+      ],
+      hidden: [],
+      leftOut: 0,
     });
   });
 
   it("leaves out unrated Matches and hides groups under 3 Matches", () => {
-    const { groups, hidden, unrated } = byOpponentStrength([
+    const { groups, hidden, leftOut } = byOpponentStrength([
       ...rated(3, -150, 1),
       ...rated(2, 0, 2),
       ...rated(4, null, 4),
     ]);
-    expect(groups.map((g) => g.id)).toEqual(["stronger"]);
+    expect(groups.map((g) => g.label)).toEqual(["Stronger"]);
     expect(hidden).toEqual([{ label: "Similar", played: 2 }]);
-    expect(unrated).toBe(4);
+    expect(leftOut).toBe(4);
   });
 
   it("joins the findings as the Stronger against the Weaker group", () => {
@@ -466,49 +439,34 @@ describe("byOpponentHumans", () => {
     ]);
   });
 
-  it("groups Matches by exact count, band and against ours, with W/D/L", () => {
-    const { exact, bands, againstOurs, unknown } = byOpponentHumans([
-      ...against(3, 2, 3),
-      ...against(4, 4, 2),
-      match("D", { opponentHumans: 4, squadSize: 4 }),
-      ...against(3, 6, 0),
-    ]);
+  it("groups Matches by the exact count, fewest first", () => {
     expect(
-      exact.groups.map(({ id, label, played, wins, draws, losses }) => ({
-        id,
-        label,
-        played,
-        wins,
-        draws,
-        losses,
-      })),
-    ).toEqual([
-      { id: "2", label: "2 humans", played: 3, wins: 3, draws: 0, losses: 0 },
-      { id: "4", label: "4 humans", played: 5, wins: 2, draws: 1, losses: 2 },
-      { id: "6", label: "6 humans", played: 3, wins: 0, draws: 0, losses: 3 },
-    ]);
-    expect(bands.groups.map((g) => [g.id, g.played])).toEqual([
-      ["1-3", 3],
-      ["4-6", 8],
-    ]);
-    expect(againstOurs.groups.map((g) => [g.id, g.winPercentage])).toEqual([
-      ["slightly-fewer", 100],
-      ["same", 40],
-      ["slightly-more", 0],
-    ]);
-    expect(unknown).toBe(0);
+      byOpponentHumans([
+        ...against(3, 10, 0),
+        ...against(4, 4, 2),
+        match("D", { opponentHumans: 4, squadSize: 4 }),
+        ...against(3, 2, 3),
+      ]),
+    ).toEqual({
+      groups: [
+        { label: "2 humans", played: 3, wins: 3, winPercentage: 100 },
+        { label: "4 humans", played: 5, wins: 2, winPercentage: 40 },
+        { label: "10 humans", played: 3, wins: 0, winPercentage: 0 },
+      ],
+      hidden: [],
+      leftOut: 0,
+    });
   });
 
   it("hides groups under 3 Matches and leaves out Matches with no Opponent players", () => {
-    const { exact, bands, unknown } = byOpponentHumans([
+    const { groups, hidden, leftOut } = byOpponentHumans([
       ...against(3, 4, 1),
       ...against(1, 7, 1),
       ...against(2, 0, 2),
     ]);
-    expect(exact.groups.map((g) => g.id)).toEqual(["4"]);
-    expect(exact.hidden).toEqual([{ label: "7 humans", played: 1 }]);
-    expect(bands.hidden).toEqual([{ label: "7–9 humans", played: 1 }]);
-    expect(unknown).toBe(2);
+    expect(groups.map((g) => g.label)).toEqual(["4 humans"]);
+    expect(hidden).toEqual([{ label: "7 humans", played: 1 }]);
+    expect(leftOut).toBe(2);
   });
 
   it("joins the findings when a band's Win rate stands apart", () => {
@@ -525,23 +483,6 @@ describe("byOpponentHumans", () => {
       findings.find((f) => f.id === "humans-against-ours-slightly-more"),
     ).toMatchObject({
       text: "We win 20% of matches against opponents with 1–2 more humans than us, against 100% otherwise",
-    });
-  });
-
-  it("counts the DNFs each side quit in every group", () => {
-    const [group] = byOpponentHumans([
-      match("L", { opponentHumans: 8, squadSize: 4, dnf: true }),
-      match("L", { opponentHumans: 8, squadSize: 4, dnf: true }),
-      match("W", { opponentHumans: 8, squadSize: 4, dnf: true }),
-      match("L", { opponentHumans: 8, squadSize: 4 }),
-    ]).againstOurs.groups;
-    expect(group).toMatchObject({
-      id: "much-more",
-      played: 4,
-      weQuit: 2,
-      weQuitPercentage: 50,
-      theyQuit: 1,
-      theyQuitPercentage: 25,
     });
   });
 });
@@ -733,19 +674,18 @@ describe("withAndWithout", () => {
 
 describe("squad size", () => {
   it("leaves out a Match whose squad size is unknown (CLUBS-103)", () => {
-    const { bySquadSize } = outcomeSplit(
+    const { findings } = outcomeSplit(
       [
         ...many(3, () => match("W", { squadSize: 4 })),
-        ...many(2, () => match("L", { squadSize: 3 })),
+        ...many(3, () => match("L", { squadSize: 3 })),
         // One of ours dropped out: who played is not known.
-        match("L", { squadSize: 0, droppedOut: ["a"] }),
+        ...many(3, () => match("L", { squadSize: 0, droppedOut: ["a"] })),
       ],
       [],
     );
-    expect(bySquadSize.map((b) => [b.label, b.played])).toEqual([
-      ["3 playing", 2],
-      ["4 playing", 3],
-    ]);
+    expect(findings.find((f) => f.id === "squad-4")?.counts).toBe(
+      "3 matches with 4 squad members, 3 otherwise",
+    );
   });
 });
 
@@ -858,6 +798,40 @@ describe("playerOutcomeSplit", () => {
     ]);
     expect(split.wins.goalsPer90).toBe(2);
     expect(split.dropped.appearances).toBe(2);
+  });
+});
+
+describe("playerSplits (CLUBS-110)", () => {
+  const apps = (playerId: string, job: Job | null, count: number) =>
+    Array.from(
+      { length: count },
+      (_, i) =>
+        ({
+          playerId,
+          name: `Player ${playerId}`,
+          job,
+          outcome: i % 2 === 0 ? "W" : "L",
+          rating: 7,
+          secondsPlayed: FULL,
+        }) as SquadAppearance,
+    );
+
+  it("has a row per Job from 10 Matches in it, and names who falls short", () => {
+    const { rows, tooFew } = playerSplits([
+      ...apps("a", "forward", 10),
+      ...apps("a", "goalkeeper", 2),
+      ...apps("b", "forward", 9),
+      ...apps("c", "defence", 12),
+      ...apps("d", null, 20),
+    ]);
+    expect(rows.map((r) => [r.playerId, r.job])).toEqual([
+      ["c", "defence"],
+      ["a", "forward"],
+    ]);
+    expect(tooFew).toEqual([
+      { name: "Player b", job: "forward", appearances: 9 },
+      { name: "Player a", job: "goalkeeper", appearances: 2 },
+    ]);
   });
 });
 

@@ -5,7 +5,7 @@
  * never compares.
  *
  * Pure and client-safe: the loader picks the earlier filter here, runs it,
- * and pairs the two sides' figures and Win % buckets with the helpers below.
+ * and pairs the two sides' figures with `compareFigures`.
  */
 import {
   addCalendarDays,
@@ -22,10 +22,8 @@ import {
   presetRange,
   type StatsFilter,
 } from "./filter";
-import { SMALL_SAMPLE_MATCHES } from "./outcome-split";
 import type { ChangeDirection } from "./recent-change";
 import type { RecordSummary } from "./summaries";
-import type { SplitBucket } from "./trends";
 
 /** `?vs=prev` compares a date range with the one before it. */
 export const COMPARE_PARAM = "vs";
@@ -152,41 +150,4 @@ export function compareFigures(
       percentage(r.draws + r.losses, r.played),
     ),
   ];
-}
-
-/** One bucket (a day, a kick-off time) with both sides' Win %. */
-export interface ComparedBucket {
-  label: string;
-  current: SplitBucket | null;
-  previous: SplitBucket | null;
-  /** Either side rests on fewer than `SMALL_SAMPLE_MATCHES`. */
-  smallSample: boolean;
-}
-
-/**
- * Pairs two sides' buckets by label, in `order` (every label either side
- * has), so a day played in only one period still shows, empty on the other.
- */
-export function pairBuckets(
-  current: readonly SplitBucket[],
-  previous: readonly SplitBucket[],
-  order: readonly string[],
-): ComparedBucket[] {
-  const find = (side: readonly SplitBucket[], label: string) =>
-    side.find((b) => b.label === label) ?? null;
-  return order.flatMap((label) => {
-    const now = find(current, label);
-    const before = find(previous, label);
-    if (!now && !before) return [];
-    return [
-      {
-        label,
-        current: now,
-        previous: before,
-        smallSample:
-          (now?.played ?? 0) < SMALL_SAMPLE_MATCHES ||
-          (before?.played ?? 0) < SMALL_SAMPLE_MATCHES,
-      },
-    ];
-  });
 }

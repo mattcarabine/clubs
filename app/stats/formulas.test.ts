@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import type { Outcome } from "~/lib/domain";
-
 import {
   average,
   correlation,
@@ -20,7 +18,6 @@ import {
   points,
   ratio,
   rollingAverage,
-  rollingWinPercentage,
   standardDeviation,
   standardScore,
   tacklePercentage,
@@ -121,25 +118,6 @@ describe("partialCorrelation", () => {
         [3, 3, 3],
       ]),
     ).toBeNull();
-  });
-});
-
-describe("rollingWinPercentage", () => {
-  it("is the Win % over the last 10 Matches at each point", () => {
-    const outcomes: Outcome[] = [
-      ...Array<Outcome>(10).fill("W"),
-      ...Array<Outcome>(5).fill("L"),
-    ];
-    const rolling = rollingWinPercentage(outcomes);
-    expect(rolling.slice(0, 10)).toEqual(Array(10).fill(100));
-    // The 15th Match: 5 Wins and 5 losses in the last 10.
-    expect(rolling.at(-1)).toBe(50);
-  });
-
-  it("counts draws as not won and starts from the first Match", () => {
-    expect(rollingWinPercentage(["D", "W", "L", "W"], 2)).toEqual([
-      0, 50, 50, 50,
-    ]);
   });
 });
 

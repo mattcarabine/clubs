@@ -4,7 +4,6 @@ import { DEFAULT_STATS_FILTER, type StatsFilter } from "./filter";
 import {
   compareFigures,
   earlierSide,
-  pairBuckets,
   previousRange,
   wantsComparison,
 } from "./period-compare";
@@ -145,26 +144,5 @@ describe("compareFigures", () => {
       expect(f.change).toBeNull();
       expect(f.direction).toBeNull();
     }
-  });
-});
-
-describe("pairBuckets", () => {
-  const bucket = (label: string, played: number, wins: number) => ({
-    label,
-    played,
-    wins,
-    winPercentage: (wins / played) * 100,
-  });
-
-  it("pairs by label in order, keeps one-sided buckets and flags small samples", () => {
-    const paired = pairBuckets(
-      [bucket("Tue", 12, 6), bucket("Sat", 2, 1)],
-      [bucket("Tue", 10, 3), bucket("Fri", 4, 4)],
-      ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
-    );
-    expect(paired.map((p) => p.label)).toEqual(["Tue", "Fri", "Sat"]);
-    expect(paired[0].smallSample).toBe(false);
-    expect(paired[1]).toMatchObject({ current: null, smallSample: true });
-    expect(paired[2]).toMatchObject({ previous: null, smallSample: true });
   });
 });

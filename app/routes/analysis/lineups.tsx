@@ -1,4 +1,4 @@
-/** Line-up records (from Trends, CLUBS-13): who wins together, beside Personnel. */
+/** Line-up records (from Trends, CLUBS-13): who wins together. */
 import {
   DataTable,
   type DataTableColumn,

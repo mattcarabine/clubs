@@ -42,7 +42,7 @@ export function jobOf(
     : "defensive-midfield";
 }
 
-/** Fewer Appearances than this in a Job are marked "Small sample". */
+/** Fewer Appearances than this in a Job are marked "Small sample", or left out of Analysis (ADR 0012). */
 export const SMALL_JOB_SAMPLE = 10;
 
 export function isSmallJobSample(appearances: number): boolean {

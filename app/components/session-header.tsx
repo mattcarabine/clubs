@@ -2,58 +2,14 @@ import { Link } from "react-router";
 
 import type { Outcome } from "~/lib/domain";
 import { formatLondonTimeSpan } from "~/lib/london-time";
-import { formatCount, formatPercentage } from "~/lib/number-format";
+import { formatCount } from "~/lib/number-format";
 import type { PerformerTotals } from "~/stats/sessions";
-import type { RecordSummary } from "~/stats/summaries";
 import { formatPerformerStat } from "~/stats/top-performers";
 
 import { FormGuide } from "./form-guide";
 import { LondonTime } from "./london-time";
 import { PlayerChip } from "./player-chip";
-
-type SessionRecordProps = {
-  record: Pick<
-    RecordSummary,
-    "wins" | "draws" | "losses" | "goalsFor" | "goalsAgainst" | "winPercentage"
-  >;
-};
-
-/**
- * A Session's W-D-L as scoreboard numerals, its Win % on a club-blue tab
- * ("33% won", CLUBS-98) and the goals either way.
- */
-export function SessionRecord({ record }: SessionRecordProps) {
-  const { wins, draws, losses, goalsFor, goalsAgainst, winPercentage } = record;
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <p className="font-display font-extrabold text-3xl text-ink uppercase tabular leading-none">
-        <span className="sr-only">{`Won ${wins}, drawn ${draws}, lost ${losses}`}</span>
-        <span aria-hidden className="flex gap-3">
-          <RecordCount value={wins} letter="W" />
-          <RecordCount value={draws} letter="D" />
-          <RecordCount value={losses} letter="L" />
-        </span>
-      </p>
-      {winPercentage !== null && (
-        <span className="clip-slant bg-sound-700 px-3 py-1 font-display font-extrabold text-base text-ink uppercase tabular leading-none tracking-wide [--slant:0.35rem]">
-          {formatPercentage(winPercentage)} won
-        </span>
-      )}
-      <p className="text-ink-soft text-sm">
-        {goalsFor} scored, {goalsAgainst} conceded
-      </p>
-    </div>
-  );
-}
-
-function RecordCount({ value, letter }: { value: number; letter: string }) {
-  return (
-    <span>
-      {value}
-      <span className="ml-0.5 text-ink-muted text-xl">{letter}</span>
-    </span>
-  );
-}
+import { RecordStrip, type RecordStripProps } from "./record-strip";
 
 type SessionHeaderProps = {
   /** The Session page; the whole header links there. */
@@ -65,7 +21,7 @@ type SessionHeaderProps = {
   matchCount: number;
   /** The Matches the filter left in; a note says so when it is fewer. */
   shownCount: number;
-  record: SessionRecordProps["record"];
+  record: RecordStripProps["record"];
   /** The shown Matches' Outcomes, oldest first. */
   form: readonly Outcome[];
   topPerformer: PerformerTotals | null;
@@ -113,7 +69,7 @@ export function SessionHeader({
         </span>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3">
-        <SessionRecord record={record} />
+        <RecordStrip record={record} />
         <FormGuide results={form} />
         {topPerformer && (
           <div className="flex min-w-0 items-center gap-2">

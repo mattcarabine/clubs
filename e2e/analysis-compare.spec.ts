@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 
+import { ourRecord } from "./support/analysis.ts";
 import { draw, loss, win } from "./support/match-builders.ts";
 import { daysAgo, record } from "./support/record.ts";
 import { expect, test } from "./support/test.ts";
@@ -56,22 +57,8 @@ test("the last 7 days compare with the 7 days before, and a shared link keeps it
   // CLUBS-98: the share of Matches drawn or lost, not "Dropped Points".
   await expect(figure(page, "Draws and defeats")).toContainText("33%");
   await expect(figure(page, "Draws and defeats")).toContainText("was 67%");
-  await expect(
-    comparison(page).getByRole("list", {
-      name: "Win % by day of the week, compared",
-    }),
-  ).toBeVisible();
-  // Each bar names its period in words, not only by colour.
-  await expect(
-    comparison(page)
-      .getByRole("list", { name: "Win % by day of the week, compared" })
-      .getByText(/^Now \d+%/)
-      .first(),
-  ).toBeVisible();
-  // Every bucket here rests on a handful of Matches.
-  await expect(
-    comparison(page).getByText("Small sample").first(),
-  ).toBeVisible();
+  // CLUBS-110: when we play makes no difference, so it is not compared.
+  await expect(comparison(page).getByRole("figure")).toHaveCount(0);
 
   // A shared link opens the same view.
   await page.reload();
@@ -108,7 +95,7 @@ test("All dates has nothing to compare with, nor does an old link to a Season (C
 
   for (const query of ["", "?vs=prev", "?season=2&vs=1"]) {
     await page.goto(`/analysis${query}`);
-    await expect(page.getByRole("region", { name: "Results" })).toBeVisible();
+    await expect(ourRecord(page)).toBeVisible();
     await expect(control(page)).toHaveCount(0);
     await expect(comparison(page)).toHaveCount(0);
   }
