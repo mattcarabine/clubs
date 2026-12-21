@@ -122,7 +122,11 @@ const INSTRUCTIONS = `Write about the Session in the data, which has just finish
 - A player's "detail" holds the finer counts of that Match: shots on target, through balls, dribbles, the ball won and lost, interceptions, fouls and yellow cards. Reach for one where it explains a Match (a midfielder who kept winning the ball back, a forward who kept losing it), in football words. Never list them.
 - "againstOurOtherSessions", when present, ranks this Session among the Sessions so far: "didWell" and "didBadly" list the stats in which it was among our best or worst, with the figure this Session and over the others. Work the most telling one or two into the recap in football words ("we have never kept the ball better"). Leave it out when the lists are empty.
 - ${HEADLINE_RULES}
-- "backPage": the words on the back page of a tabloid the morning after, all about the one Match that "leadMatch" names. "splash" is the giant headline: one to three short words, at most ${ASKED_SPLASH_LENGTH} characters in all, the pun or gut punch a British tabloid would fill half a page with ("Flame-grilled!" after a hammering by a club named after burgers). Make it about that Match: the Opponent's name, the score or how it was won or lost. "caption" is one line of at most ${ASKED_CAPTION_LENGTH} characters under the score, saying plainly what happened and naming the Opponent, without repeating a word of the splash. Any score in it is winner first; when the Match was quit, say who quit rather than who won. Never reuse a splash from the recent back pages.`;
+- "backPage": the words on the back page of a tabloid the morning after. It leads on one Match, whichever gives the best splash.
+  - "splash" is the giant headline: one to three short words, at most ${ASKED_SPLASH_LENGTH} characters in all, the pun a British tabloid would fill half a page with. Play on the Opponent's name, the score or how the Match was won or lost: "Flame-grilled!" after a hammering by a club named after burgers, "Dad and buried!" when a club named after dads quit five down.
+  - "candidates" comes first: two different splashes for every Match, whatever its result.
+  - Then judge them all and pick the best one. The best is a small twist on a phrase everybody knows, is got at a glance without explaining, and is true of that Match's result. Any Match can win, a Win on a losing night included. Only between equals prefer "leadMatch", the Match the night will be remembered for. Never reuse a splash from the recent back pages.
+  - "matchId" and "splash" are the pick, and "caption" is about the same Match: one line of at most ${ASKED_CAPTION_LENGTH} characters under its score, saying plainly what happened and naming the Opponent, without repeating a word of the splash. Any score in it is winner first; when the Match was quit, say who quit rather than who won.`;
 
 const CLUB_INSTRUCTIONS = `
 - "stateOfTheClub": the State of the club after this Session, two to four short paragraphs: form, what separates our wins from our draws and defeats (the findings), how we respond to results, and who is carrying the squad.`;
@@ -136,7 +140,6 @@ export function sessionTask(
   const matchIds = brief.matches.map((m) => m.matchId);
   const trackedDays = daysBetween(brief.trackedSince, brief.session.start);
   const withRecent = trackedDays >= RECENT_BASELINE_DAYS;
-  const leadMatchId = sessionLeadMatch(brief.matches)?.matchId;
   const prose = { trackedDays, dataGaps: brief.matches.some(hasDataGaps) };
   return {
     kind: "session",
@@ -162,7 +165,7 @@ export function sessionTask(
         resultsBefore: brief.formBefore.join(""),
       },
       matches: brief.matches.map(matchInput),
-      leadMatch: leadMatchId,
+      leadMatch: sessionLeadMatch(brief.matches)?.matchId,
       sessionLeaderboard: brief.leaderboard.map((row) => ({
         name: promptName(row.name),
         ...totalsInput(row),
@@ -176,8 +179,8 @@ export function sessionTask(
     writeups: (output) => {
       const drafts = sessionWriteups(output, subjectKey, matchIds, withClub);
       // An unusable reply stays empty, so it is asked for again.
-      return drafts.length > 0 && leadMatchId
-        ? [...drafts, ...backPageWriteups(output, leadMatchId, prose)]
+      return drafts.length > 0
+        ? [...drafts, ...backPageWriteups(output, matchIds, prose)]
         : drafts;
     },
   };
@@ -249,20 +252,26 @@ export function sessionWriteups(
 }
 
 /**
- * The back page's words in a reply. They never cost a Session its recap: a
- * piece that is missing, too long or breaks the house style is left out
- * here, where a recap would be sent back, and the picture makes do
- * (`app/discord/back-page.ts`). Without a splash there is no caption either.
+ * The back page's words in a reply, stored by the Match the writer picked for
+ * its splash (CLUBS-109), which the page then leads on. They never cost a
+ * Session its recap: a piece that is missing, too long or breaks the house
+ * style is left out here, where a recap would be sent back, and the picture
+ * makes do (`app/discord/back-page.ts`). Without a splash about one of this
+ * Session's Matches there is no caption either. The candidates are only there
+ * to make the writer compare, so they are not stored.
  * Exported for unit tests.
  */
 export function backPageWriteups(
   output: unknown,
-  leadMatchId: string,
+  matchIds: readonly string[],
   prose?: ProseContext,
 ): WriteupDraft[] {
   const { backPage } = Object(output) as Record<string, unknown>;
-  if (!hasExactly(backPage, ["splash", "caption"])) return [];
-  const { splash, caption } = backPage;
+  if (!hasExactly(backPage, ["candidates", "matchId", "splash", "caption"])) {
+    return [];
+  }
+  const { matchId, splash, caption } = backPage;
+  if (typeof matchId !== "string" || !matchIds.includes(matchId)) return [];
   const drafts = (
     piece: BackPagePiece,
     raw: unknown,
@@ -271,7 +280,7 @@ export function backPageWriteups(
     if (!isText(raw, maxLength)) return [];
     const text = headlineText(raw);
     if (proseProblems(text, prose).length > 0) return [];
-    const subjectKey = backPageKey(leadMatchId, piece);
+    const subjectKey = backPageKey(matchId, piece);
     return [{ kind: "back-page", subjectKey, text }];
   };
   const headline = drafts("splash", splash, MAX_SPLASH_LENGTH);
@@ -282,6 +291,7 @@ export function backPageWriteups(
 
 function outputSchema(matchIds: readonly string[], withClub: boolean) {
   const text = { type: "string" };
+  const matchId = { type: "string", enum: [...matchIds] };
   return {
     type: "object",
     additionalProperties: false,
@@ -300,7 +310,7 @@ function outputSchema(matchIds: readonly string[], withClub: boolean) {
           additionalProperties: false,
           required: ["matchId", "report", "headline"],
           properties: {
-            matchId: { type: "string", enum: [...matchIds] },
+            matchId,
             report: text,
             headline: text,
           },
@@ -309,8 +319,25 @@ function outputSchema(matchIds: readonly string[], withClub: boolean) {
       backPage: {
         type: "object",
         additionalProperties: false,
-        required: ["splash", "caption"],
-        properties: { splash: text, caption: text },
+        // The candidates first, so every Match has its puns before the pick.
+        required: ["candidates", "matchId", "splash", "caption"],
+        properties: {
+          candidates: {
+            type: "array",
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: ["matchId", "splashes"],
+              properties: {
+                matchId,
+                splashes: { type: "array", items: text },
+              },
+            },
+          },
+          matchId,
+          splash: text,
+          caption: text,
+        },
       },
       ...(withClub && { stateOfTheClub: text }),
     },

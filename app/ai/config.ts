@@ -1,16 +1,16 @@
 /**
  * The write-up model and what it costs (docs/adr/0006). Swap `AI_MODEL` for
- * `claude-sonnet-5-5` to halve the bill; its prices are already here.
+ * `claude-sonnet-5-6` to halve the bill; its prices are already here.
  */
-export const AI_MODEL = "claude-opus-5-5";
+export const AI_MODEL = "claude-opus-5-6";
 
-/** Thinking depth: Opus 5.5 always thinks, so effort is the only dial. */
+/** Thinking depth: Opus 5.6 always thinks, so effort is the only dial. */
 export const AI_EFFORT = "medium";
 
 /** Room for thinking plus a recap and its Match reports. */
 export const AI_MAX_TOKENS = 16_000;
 
-/** USD per million tokens, from Anthropic's price list (2026-10). */
+/** USD per million tokens, from Anthropic's price list (2026-12). */
 export interface ModelPrice {
   input: number;
   output: number;
@@ -20,12 +20,12 @@ export interface ModelPrice {
 }
 
 export const MODEL_PRICES: Readonly<Record<string, ModelPrice>> = {
-  "claude-opus-5-5": { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 },
-  "claude-sonnet-5-5": {
+  "claude-opus-5-6": { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 },
+  "claude-sonnet-5-6": {
     input: 2,
     output: 10,
     cacheWrite: 2.5,
-    cacheRead: 0.2,
+    cacheRead: 0.1,
   },
 };
 
