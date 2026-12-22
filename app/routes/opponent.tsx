@@ -1,29 +1,24 @@
 import { env } from "cloudflare:workers";
-import { data, Link } from "react-router";
-
+import { data } from "react-router";
+import { matchHeadlines } from "~/ai/writeups";
 import {
+  BackLink,
   DataTable,
   EmptyState,
   FilterBar,
-  FormGuide,
-  HeadToHeadBar,
   LondonTime,
-  MatchScoreBar,
+  MatchRow,
+  MoreLink,
   PageHeader,
   PERFORMER_COLUMNS,
+  RecordStrip,
   RouteError,
   SectionHeading,
-  StatGrid,
-  StatTile,
 } from "~/components";
 import { getDb } from "~/db/client";
-import type { Outcome } from "~/lib/domain";
-import {
-  formatCount,
-  formatPercentage,
-  formatSigned,
-} from "~/lib/number-format";
+import { formatCount } from "~/lib/number-format";
 import { pageMeta } from "~/lib/page-meta";
+import { playerPath } from "~/lib/paths";
 import {
   getOpponent,
   listMatches,
@@ -36,16 +31,11 @@ import { opponentPreview } from "~/stats/link-preview";
 
 import type { Route } from "./+types/opponent";
 
-/** How many recent results the form strip in the header shows. */
-const FORM_LENGTH = 5;
-/** Fewer results than this read as a stray badge rather than a run of form. */
-const MIN_FORM = 3;
-
 export function meta({ loaderData, location }: Route.MetaArgs) {
   if (!loaderData) {
     return pageMeta({
       title: "A Bloo Bloo — Opponent not found",
-      description: "Our Club has not played a club with this ID.",
+      description: "We have not played a club at this address.",
       path: location.pathname,
     });
   }
@@ -73,41 +63,37 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     filter,
     opponent,
     matches,
+    headlines: await matchHeadlines(db, matches),
     record: summariseRecord(matches),
     performers,
   };
 }
 
 export default function Opponent({ loaderData }: Route.ComponentProps) {
-  const { clubName, filter, opponent, matches, record, performers } =
+  const { filter, opponent, matches, headlines, record, performers } =
     loaderData;
   const firstMet = matches.at(-1)?.playedAt;
-  const form = matches
-    .slice(0, FORM_LENGTH)
-    .reverse()
-    .map((m) => m.outcome);
-
   return (
     <>
+      <BackLink to="/opponents">All opponents</BackLink>
       <PageHeader
         title={opponent.name}
         subtitle={
-          firstMet ? (
+          firstMet &&
+          (matches.length === 1 ? (
             <>
-              Head-to-head since <LondonTime date={firstMet} format="day" />
+              Met once, on <LondonTime date={firstMet} format="day" />
             </>
           ) : (
-            "Head-to-head"
-          )
+            <>
+              {formatCount(matches.length, "match", "matches")} since{" "}
+              <LondonTime date={firstMet} format="day" />
+            </>
+          ))
         }
         aside={
-          (opponent.latestRating || form.length >= MIN_FORM) && (
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-              {opponent.latestRating && (
-                <LatestRating rating={opponent.latestRating} />
-              )}
-              {form.length >= MIN_FORM && <OpponentForm results={form} />}
-            </div>
+          opponent.latestRating && (
+            <LatestRating rating={opponent.latestRating} />
           )
         }
       />
@@ -115,61 +101,31 @@ export default function Opponent({ loaderData }: Route.ComponentProps) {
 
       {matches.length === 0 ? (
         <EmptyState
-          title="No Matches against them"
-          description="No Matches against this Opponent fit these filters. Widen the Match Types or dates."
-          action={
-            <Link to="/opponents" className="text-sound-300 hover:underline">
-              Back to all Opponents
-            </Link>
-          }
+          title="No matches against them"
+          description="Nothing against them fits these filters. Try more match types or dates."
+          action={<MoreLink to="/opponents">Back to all opponents</MoreLink>}
         />
       ) : (
-        <div className="grid gap-8">
-          <section aria-label="Head-to-head record" className="grid gap-3">
-            <HeadToHeadBar
-              size="hero"
-              label="Head-to-head"
-              status={formatCount(record.played, "Match", "Matches")}
-              ourClub={clubName}
-              opponent={opponent.name}
-              record={record}
-            />
-            <StatGrid>
-              <StatTile
-                label="Goal difference"
-                value={formatSigned(record.goalDifference)}
-                featured
-              />
-              <StatTile label="Goals for" value={record.goalsFor} />
-              <StatTile label="Goals against" value={record.goalsAgainst} />
-              <StatTile
-                label="Win rate"
-                value={formatPercentage(record.winPercentage)}
-              />
-            </StatGrid>
-          </section>
-
-          <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <>
+          {/* The record of one match is its result, which is right below. */}
+          {matches.length > 1 && (
+            <section aria-label="Our record against them" className="mb-10">
+              <RecordStrip record={record} />
+            </section>
+          )}
+          <div className="grid grid-cols-1 gap-12 lg:grid-cols-2">
             <section aria-label="Matches" className="min-w-0">
-              <SectionHeading
-                title="Matches"
-                subtitle="Every meeting, newest first."
-              />
-              <ol className="flex flex-col gap-4">
+              <SectionHeading title="Every meeting" />
+              <ol className="divide-y divide-shale-700 border-shale-700 border-y">
                 {matches.map((match) => (
                   <li key={match.matchId}>
-                    <Link
-                      to={`/matches/${match.matchId}`}
-                      className="block transition-[filter] hover:brightness-125 focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-4"
-                    >
-                      <MatchScoreBar
-                        clubName={clubName}
-                        match={match}
-                        when={
-                          <LondonTime date={match.playedAt} format="moment" />
-                        }
-                      />
-                    </Link>
+                    <MatchRow
+                      match={match}
+                      headline={headlines[match.matchId]}
+                      title={
+                        <LondonTime date={match.playedAt} format="moment" />
+                      }
+                    />
                   </li>
                 ))}
               </ol>
@@ -177,19 +133,19 @@ export default function Opponent({ loaderData }: Route.ComponentProps) {
 
             {/* Stays in view beside a long Match list on desktop. */}
             <section
-              aria-label="Top performers"
+              aria-label="Who played"
               className="min-w-0 lg:sticky lg:top-24 lg:self-start"
             >
               <SectionHeading
-                title="Top performers"
-                subtitle="Our Squad Members in these Matches, most goals and assists first."
+                title="Who played"
+                subtitle="Most goals and assists against them first."
               />
               <DataTable
-                caption="Top performers against them"
+                caption="Who played"
                 columns={PERFORMER_COLUMNS}
                 rows={performers}
                 rowKey={(p) => p.playerId}
-                rowHref={(p) => `/players/${p.playerId}`}
+                rowHref={(p) => playerPath(p.playerId)}
                 initialSort={{
                   columnId: "goalContributions",
                   direction: "desc",
@@ -197,7 +153,7 @@ export default function Opponent({ loaderData }: Route.ComponentProps) {
               />
             </section>
           </div>
-        </div>
+        </>
       )}
     </>
   );
@@ -222,23 +178,13 @@ function LatestRating({
   );
 }
 
-/** The last few results against this Opponent, labelled, for the header. */
-function OpponentForm({ results }: { results: Outcome[] }) {
-  return (
-    <div className="flex items-center gap-3">
-      <span className="text-ink-muted text-sm">Form</span>
-      <FormGuide results={results} size="md" />
-    </div>
-  );
-}
-
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return (
     <RouteError
       error={error}
-      subject="Opponent"
-      notFoundDescription="Our Club has no recorded Match against a club with this ID."
-      back={{ to: "/opponents", children: "All Opponents" }}
+      subject="opponent"
+      notFoundDescription="We have no match against a club at this address."
+      back={{ to: "/opponents", children: "All opponents" }}
     />
   );
 }

@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { isRouteErrorResponse, Link } from "react-router";
 
+import { capitalise } from "~/lib/text";
+
 import { EmptyState } from "./empty-state";
 
 type BackLinkProps = {
@@ -8,12 +10,12 @@ type BackLinkProps = {
   children: ReactNode;
 };
 
-/** "‹ All Matches": the way back to a detail page's list, above its header. */
+/** "‹ All matches": the way back to a detail page's list, above its header. */
 export function BackLink({ to, children }: BackLinkProps) {
   return (
     <Link
       to={to}
-      className="mb-4 inline-block font-display font-bold text-ink-muted text-lg uppercase tracking-wide hover:text-ink"
+      className="mb-4 inline-block font-semibold text-ink-muted hover:text-ink"
     >
       <span aria-hidden>‹ </span>
       {children}
@@ -29,9 +31,9 @@ export function isNotFound(error: unknown): boolean {
 type RouteErrorProps = {
   /** The route ErrorBoundary's `error`. */
   error: unknown;
-  /** What the page shows, in CONTEXT.md terms: "Match", "Squad Member". */
+  /** What the page shows, in the page's own words: "match", "squad member". */
   subject: string;
-  /** Why an ID might not be found, e.g. "It may be older than the first Poll." */
+  /** Why an ID might not be found, e.g. "It may be from before this site started." */
   notFoundDescription: string;
   back: BackLinkProps;
 };
@@ -52,7 +54,9 @@ export function RouteError({
       <BackLink {...back} />
       <EmptyState
         title={
-          notFound ? `${subject} not found` : `This ${subject} could not load`
+          notFound
+            ? `${capitalise(subject)} not found`
+            : `This ${subject} could not load`
         }
         description={
           notFound

@@ -28,7 +28,7 @@ import {
 export function SquadSection({ players }: { players: PlayerSplits }) {
   const { rows, tooFew } = players;
   return (
-    <section aria-label="Squad Members" className="flex flex-col gap-4">
+    <section aria-label="Squad members" className="flex flex-col gap-4">
       <SectionHeading
         title="Squad members"
         subtitle="How each squad member plays, and how much our results depend on it. Someone who has done more than one job has a row for each."
@@ -47,7 +47,7 @@ export function SquadSection({ players }: { players: PlayerSplits }) {
         </dl>
       )}
       <DataTable
-        caption="Squad Members in Wins against draws and defeats"
+        caption="Squad members in wins against draws and defeats"
         columns={PLAYER_COLUMNS}
         rows={rows}
         rowKey={(r) => `${r.playerId}-${r.job}`}

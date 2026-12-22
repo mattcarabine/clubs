@@ -8,11 +8,10 @@
  */
 import { env } from "cloudflare:workers";
 import type { ReactNode } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 
-import { latestWriteups } from "~/ai/writeups";
+import { latestWriteups, matchHeadlines } from "~/ai/writeups";
 import {
-  buttonClassName,
   EmptyState,
   FilterBar,
   LastUpdatedBadge,
@@ -21,14 +20,17 @@ import {
   MatchRow,
   MoreLink,
   PageHeader,
+  PageLede,
   PageTitle,
+  Pagination,
   SectionHeading,
+  usePageLink,
 } from "~/components";
 import { getDb } from "~/db/client";
 import { formatLondonDate, formatLondonTimeSpan } from "~/lib/london-time";
 import { formatCount } from "~/lib/number-format";
 import { pageMeta } from "~/lib/page-meta";
-import { parsePage, withPage } from "~/lib/pagination";
+import { parsePage } from "~/lib/pagination";
 import { sessionPath } from "~/lib/paths";
 import { afterFirstSentence, firstSentence } from "~/lib/text";
 import { useLivePoll } from "~/lib/use-live-poll";
@@ -80,10 +82,9 @@ export async function loader({ request }: Route.LoaderArgs) {
       "session",
       sessions.map((s) => s.id),
     ),
-    latestWriteups(
+    matchHeadlines(
       db,
-      "headline",
-      sessions.flatMap((s) => s.matches.map((m) => m.matchId)),
+      sessions.flatMap((s) => s.matches),
     ),
     last
       ? squadLeaderboard(db, filter, {
@@ -108,9 +109,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     teasers: Object.fromEntries(
       [...recaps].map(([id, recap]) => [id, firstSentence(recap.text)]),
     ),
-    headlines: Object.fromEntries(
-      [...headlines].map(([id, headline]) => [id, headline.text]),
-    ),
+    headlines,
     page,
     pages,
     total,
@@ -187,7 +186,7 @@ export default function Matches({ loaderData }: Route.ComponentProps) {
         />
       ))}
 
-      {pages > 1 && <Pagination page={page} pages={pages} />}
+      <Pagination page={page} pages={pages} noun="sessions" />
     </>
   );
 }
@@ -235,11 +234,7 @@ function LastSession({
         {updated}
       </div>
       <PageTitle>{recordSentence(session.record)}</PageTitle>
-      {teaser && (
-        <p className="mt-3 max-w-[60ch] text-ink-soft text-xl leading-snug lg:text-2xl">
-          {teaser}
-        </p>
-      )}
+      {teaser && <PageLede>{teaser}</PageLede>}
       <div className="mt-6 lg:mt-8">
         <MatchBlocks matches={session.matches} headlines={headlines} />
       </div>
@@ -316,35 +311,5 @@ function EarlierSession({
         ))}
       </ol>
     </section>
-  );
-}
-
-/** Links to another page of the list, keeping the filter. */
-function usePageLink() {
-  const [params] = useSearchParams();
-  return (page: number) => ({ search: withPage(params, page).toString() });
-}
-
-function Pagination({ page, pages }: { page: number; pages: number }) {
-  const link = usePageLink();
-  return (
-    <nav
-      aria-label="Pages"
-      className="flex flex-wrap items-center gap-x-4 gap-y-3 border-shale-600 border-t pt-6"
-    >
-      {page > 1 && (
-        <Link to={link(page - 1)} className={buttonClassName()} rel="prev">
-          Newer sessions
-        </Link>
-      )}
-      {page < pages && (
-        <Link to={link(page + 1)} className={buttonClassName()} rel="next">
-          Older sessions
-        </Link>
-      )}
-      <p className="text-base text-ink-muted">
-        Page {page} of {pages}
-      </p>
-    </nav>
   );
 }

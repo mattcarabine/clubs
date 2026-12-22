@@ -1,15 +1,14 @@
 /**
- * The broadcast tale of the tape: each stat's label in the middle, A's
- * figure on the left in blue and B's on the right, each over a bar of their
- * share. The leader's figure sits on a slanted chip in their side's colour,
- * the way FotMob and Sofascore fill the better figure (CLUBS-79). Compare
- * sets two Squad Members side by side (B in green); the Match page sets Our
- * Club against the Opponent (`right="opponent"`, B in slate; CLUBS-86).
+ * The tale of the tape: each stat's label in the middle, A's figure on the
+ * left and B's on the right, each over a bar of their share in their side's
+ * colour. The better figure sits on a filled chip, as FotMob and Sofascore do
+ * (CLUBS-79). Compare sets two Squad Members side by side; the Match page sets
+ * Our Club against the Opponent (`right="opponent"`, in slate; CLUBS-86).
  */
 import { NO_VALUE } from "~/lib/number-format";
 
 /** The note under a figure resting on fewer than `SMALL_SAMPLE` Matches. */
-export const SMALL_SAMPLE_NOTE = "Fewer than 3 Matches: a small sample.";
+export const SMALL_SAMPLE_NOTE = "Fewer than 3 matches: a small sample.";
 
 /** One stat across the tape. */
 export interface TapeRow {
@@ -34,21 +33,15 @@ type TaleOfTheTapeProps = {
   right?: RightTone;
 };
 
-/** B's colours: a Squad Member in rave, the Opponent in slate like their panels. */
+/** Who B is, which sets their colour. */
 type RightTone = "member" | "opponent";
 
-const RIGHT = {
-  member: {
-    header: "bg-rave text-shale-950",
-    lead: "bg-rave text-shale-950",
-    bar: "bg-rave",
-  },
-  opponent: {
-    header: "bg-shale-800 text-ink",
-    lead: "bg-shale-600 text-ink",
-    bar: "bg-ink-muted",
-  },
-} as const satisfies Record<RightTone, Record<string, string>>;
+/** Each side's rule and bars: the colours Compare's chart draws them in. */
+const LEFT_COLOUR = { rule: "border-series-2", bar: "bg-series-2" };
+const RIGHT_COLOUR: Record<RightTone, typeof LEFT_COLOUR> = {
+  member: { rule: "border-series-4", bar: "bg-series-4" },
+  opponent: { rule: "border-ink-muted", bar: "bg-ink-muted" },
+};
 
 export function TaleOfTheTape({
   caption,
@@ -58,7 +51,7 @@ export function TaleOfTheTape({
 }: TaleOfTheTapeProps) {
   const hasSmallSample = rows.some((r) => r.smallSample?.some(Boolean));
   return (
-    <div className="border-shale-700 border-t-2 bg-shale-900">
+    <div className="bg-shale-900">
       <table className="w-full table-fixed border-collapse text-sm tabular">
         <caption className="sr-only">{caption}</caption>
         <colgroup>
@@ -70,16 +63,16 @@ export function TaleOfTheTape({
           <tr>
             <th
               scope="col"
-              className="truncate bg-sound-900 px-3 py-2 text-right font-display font-bold text-base text-ink uppercase tracking-wide"
+              className={`wrap-anywhere border-b-[3px] align-bottom px-3 py-2 text-right font-bold text-base ${LEFT_COLOUR.rule}`}
             >
               {names[0]}
             </th>
-            <th scope="col" className="bg-shale-800 px-1 py-2">
+            <th scope="col" className="px-1 py-2">
               <span className="sr-only">Stat</span>
             </th>
             <th
               scope="col"
-              className={`truncate px-3 py-2 text-left font-display font-bold text-base uppercase tracking-wide ${names[1] ? RIGHT[right].header : "bg-shale-800 text-ink-muted"}`}
+              className={`wrap-anywhere border-b-[3px] align-bottom px-3 py-2 text-left font-bold text-base ${names[1] ? RIGHT_COLOUR[right].rule : "border-shale-600 text-ink-muted"}`}
             >
               {names[1] ?? NO_VALUE}
             </th>
@@ -123,7 +116,7 @@ function TapeRowView({ row, right }: { row: TapeRow; right: RightTone }) {
       {cell(0)}
       <th
         scope="row"
-        className="px-1 text-center font-display font-bold text-ink-muted text-sm uppercase leading-tight tracking-wide sm:text-base"
+        className="px-1 text-center font-medium text-ink-soft text-sm leading-tight"
       >
         {row.label}
       </th>
@@ -145,16 +138,13 @@ type TapeCellProps = {
   share: number | null;
 };
 
-/** A's leading figure sits on club blue; B's on its own tone, as their column headers. */
-const LEFT_LEAD = "bg-sound-700 text-ink";
-
 /** A figure's share of both, 0 to 100; nothing for a missing or non-positive one. */
 function barShare(value: number | null, total: number): number {
   if (value === null || value <= 0 || total <= 0) return 0;
   return (value / total) * 100;
 }
 
-/** One side's figure, on a chip in their colour when it leads, over its share bar. */
+/** One side's figure, on a filled chip when it leads, over its share bar. */
 function TapeCell({
   side,
   right,
@@ -174,7 +164,7 @@ function TapeCell({
       >
         <span
           data-figure
-          className={`px-2 py-0.5 [--slant:0.4rem] ${leads ? `clip-slant font-extrabold ${left ? LEFT_LEAD : RIGHT[right].lead}` : "font-bold text-ink-soft"}`}
+          className={`px-2 py-0.5 ${leads ? "bg-shale-700 font-extrabold text-ink" : "font-bold text-ink-soft"}`}
         >
           {text}
         </span>
@@ -191,7 +181,7 @@ function TapeCell({
           className={`mt-1.5 flex h-1.5 bg-shale-800 ${left ? "justify-end" : ""}`}
         >
           <span
-            className={`${left ? "bg-sound-300" : RIGHT[right].bar} ${leads ? "" : "opacity-50"}`}
+            className={`${left ? LEFT_COLOUR.bar : RIGHT_COLOUR[right].bar} ${leads ? "" : "opacity-50"}`}
             style={{ width: `${share}%` }}
           />
         </span>

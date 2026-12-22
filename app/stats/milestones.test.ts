@@ -589,12 +589,11 @@ describe("CLUBS-63 Squad Member streaks", () => {
       "Kabeeble — Scored in 4 in a row",
     );
     expect(milestoneHeadline("motm-run", "Kabeeble", figures)).toBe(
-      "Kabeeble — Man of the Match 4 in a row",
+      "Kabeeble — Man of the match 4 in a row",
     );
     expect(MILESTONE_KINDS["scoring-run"].sentence("Kabeeble", figures)).toBe(
-      "Kabeeble scored in 4 Matches in a row, their best run since records began.",
+      "Kabeeble scored in 4 matches in a row, their best run since records began.",
     );
-    expect(MILESTONE_KINDS["record-defeat-margin"].figure(figures)).toBe("−4");
   });
 });
 
@@ -624,7 +623,7 @@ describe("headlines and sentences", () => {
         threshold: null,
         positionGroup: "forward",
       }),
-    ).toBe("Kabeeble — First goal as a Forward");
+    ).toBe("Kabeeble — First goal as a forward");
   });
 
   it("frames a 10.0 as a Perfect rating, and counts them", () => {
@@ -632,13 +631,12 @@ describe("headlines and sentences", () => {
     expect(milestoneHeadline("perfect-rating", "Loltown95", perfect)).toBe(
       "Loltown95 — Perfect rating",
     );
-    expect(MILESTONE_KINDS["perfect-rating"].figure(perfect)).toBe("10.0");
     expect(
       milestoneHeadline("perfect-ratings", "Loltown95", {
         ...figures,
         value: 5,
       }),
-    ).toBe("Loltown95 — 5th Perfect rating");
+    ).toBe("Loltown95 — 5th perfect rating");
   });
 
   it("labels records as since records began", () => {

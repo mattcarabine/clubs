@@ -2,6 +2,7 @@
 /// <reference lib="dom" />
 import type { Locator } from "@playwright/test";
 
+import { win } from "./support/match-builders.ts";
 import { leadSession } from "./support/match-list.ts";
 import { jobTable, overallTable } from "./support/squad-tables.ts";
 import { expect, test } from "./support/test.ts";
@@ -118,12 +119,18 @@ test("a Match is dated as a moment on its own page: weekday, day, month and 24-h
 
 test("a click anywhere on an Opponent's row opens their page", async ({
   page,
+  fakeEa,
   triggerPoll,
 }) => {
+  // The table is for clubs met more than once.
+  await fakeEa.addMatch(win());
+  await fakeEa.addMatch(win());
   await triggerPoll();
   await page.goto("/opponents");
 
-  const table = page.getByRole("table", { name: "Head-to-head records" });
+  const table = page.getByRole("table", {
+    name: "Clubs we've met more than once",
+  });
   const firstRow = table.locator("tbody tr").first();
   const name = await firstRow.getByRole("rowheader").innerText();
   const href = await firstRow.getByRole("link").getAttribute("href");

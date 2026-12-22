@@ -1,35 +1,39 @@
 /**
  * A Session (CLUBS-34): one evening's run of Matches, whatever the filter. Its
- * record, its recap once it is over (CLUBS-35), its Matches in order, a
- * leaderboard of the Squad Members who played, the running points across it,
- * and its per-90s beside Our Club's usual.
+ * record, its Matches in order, its recap once it is over (CLUBS-35) beside
+ * everyone who played, where it ranks among our Sessions, and more numbers
+ * folded away.
  */
 import { env } from "cloudflare:workers";
-import { data, Link } from "react-router";
+import { data } from "react-router";
 
-import { latestWriteup } from "~/ai/writeups";
+import { latestWriteup, matchHeadlines } from "~/ai/writeups";
 import {
   AiWriteup,
   BackLink,
-  ChartFrame,
   DataTable,
   type DataTableColumn,
-  FormGuide,
+  Disclosure,
   LineChart,
   LondonTime,
-  MatchScoreBar,
-  PageHeader,
+  MatchBlocks,
+  PageLede,
+  PageTitle,
   PERFORMER_COLUMNS,
-  RecordStrip,
   RouteError,
   SectionHeading,
 } from "~/components";
 import { getDb } from "~/db/client";
 import { formatLondonTimeSpan } from "~/lib/london-time";
-import { formatCount } from "~/lib/number-format";
 import { pageMeta } from "~/lib/page-meta";
 import { playerPath } from "~/lib/paths";
-import { cumulativePoints, getSession, type UsualComparisonRow } from "~/stats";
+import { firstSentence, restOfText } from "~/lib/text";
+import {
+  cumulativePoints,
+  getSession,
+  recordSentence,
+  type UsualComparisonRow,
+} from "~/stats";
 import { sessionPreview } from "~/stats/link-preview";
 
 import type { Route } from "./+types/session";
@@ -39,7 +43,7 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
   if (!loaderData) {
     return pageMeta({
       title: "A Bloo Bloo — Session not found",
-      description: "No Session starts with this Match.",
+      description: "We have no session at this address.",
       path: location.pathname,
     });
   }
@@ -60,13 +64,11 @@ export async function loader({ params }: Route.LoaderArgs) {
     latestWriteup(db, "session", params.sessionId),
   ]);
   if (!session) throw data("Session not found", { status: 404 });
-  const outcomes = session.matches.map((m) => m.outcome);
   return {
-    clubName: env.EA_CLUB_NAME,
     session,
     recap,
-    outcomes,
-    points: cumulativePoints(outcomes),
+    headlines: await matchHeadlines(db, session.matches),
+    points: cumulativePoints(session.matches.map((m) => m.outcome)),
   };
 }
 
@@ -74,7 +76,7 @@ const USUAL_COLUMNS: DataTableColumn<UsualComparisonRow>[] = [
   { id: "label", header: "Stat", cell: (row) => row.label },
   {
     id: "value",
-    header: "This Session",
+    header: "This session",
     cell: (row) => row.value,
     align: "right",
   },
@@ -82,116 +84,109 @@ const USUAL_COLUMNS: DataTableColumn<UsualComparisonRow>[] = [
 ];
 
 export default function Session({ loaderData }: Route.ComponentProps) {
-  const { clubName, session, recap, outcomes, points } = loaderData;
+  const { session, recap, headlines, points } = loaderData;
   const { matches, record, players, usual, standouts } = session;
+  const story = recap && restOfText(recap.text);
   return (
     <>
-      <BackLink to="/">All Matches</BackLink>
-      <PageHeader
-        title="Session"
-        subtitle={
-          <>
-            <LondonTime date={session.start} format="day" />,{" "}
-            {formatLondonTimeSpan(session.start, session.end)} ·{" "}
-            {formatCount(matches.length, "Match", "Matches")}
-          </>
-        }
-      />
+      <BackLink to="/">All matches</BackLink>
+      <header className="mb-8">
+        <p className="mb-2 text-ink-soft text-lg">
+          Session on <LondonTime date={session.start} format="day" />,{" "}
+          {formatLondonTimeSpan(session.start, session.end)}
+        </p>
+        <PageTitle>{recordSentence(record)}</PageTitle>
+        {recap && <PageLede>{firstSentence(recap.text)}</PageLede>}
+        <p className="mt-3 text-ink-muted">
+          {record.goalsFor} scored, {record.goalsAgainst} conceded
+        </p>
+      </header>
 
-      <section
-        aria-label="Record"
-        className="mb-8 flex flex-col gap-3 border-sound-700 border-t-2 bg-shale-900 p-4"
-      >
-        <RecordStrip record={record} />
-        <FormGuide results={outcomes} size="md" />
-      </section>
-
-      {recap && (
-        <section aria-label="Recap" className="mb-8">
-          <SectionHeading title="Recap" />
-          <AiWriteup
-            label="Session recap"
-            text={recap.text}
-            writtenAt={recap.writtenAt}
-          />
-        </section>
-      )}
-
-      {standouts && <SessionStandoutsSection standouts={standouts} />}
-
-      <section aria-label="Matches" className="mb-10">
-        <SectionHeading
-          title="Matches"
-          subtitle="In the order they were played"
-        />
-        <ol className="grid gap-x-6 gap-y-4 lg:grid-cols-2">
-          {matches.map((match) => (
-            <li key={match.matchId}>
-              <Link
-                to={`/matches/${match.matchId}`}
-                className="block transition-[filter] hover:brightness-125 focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-4"
-              >
-                <MatchScoreBar
-                  clubName={clubName}
-                  match={match}
-                  when={<LondonTime date={match.playedAt} format="time" />}
-                />
-              </Link>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <div className="grid gap-10 lg:grid-cols-2 lg:gap-8">
-        <section aria-label="Leaderboard" className="min-w-0">
-          <SectionHeading
-            title="Leaderboard"
-            subtitle="Every Squad Member who played in this Session"
-          />
-          <DataTable
-            caption="Session leaderboard"
-            columns={PERFORMER_COLUMNS}
-            rows={players}
-            rowKey={(p) => p.playerId}
-            rowHref={(p) => playerPath(p.playerId)}
-            initialSort={{ columnId: "goalContributions", direction: "desc" }}
-          />
+      <div className="grid grid-cols-1 gap-12 lg:gap-14">
+        <section aria-label="Matches">
+          <MatchBlocks matches={matches} headlines={headlines} />
         </section>
 
-        {/* One Match is a one-point chart: say nothing rather than draw it. */}
-        {matches.length > 1 && (
-          <section aria-label="Session form" className="min-w-0">
-            <SectionHeading title="Session form" />
-            <ChartFrame
-              title={formatCount(record.points, "point", "points")}
-              subtitle="Running points, 3 for a Win and 1 for a draw"
-            >
-              <LineChart
-                label="Running points across the Session"
-                labels={matches.map((_, i) => `Match ${i + 1}`)}
-                series={[{ id: "pts", label: "Points", values: points }]}
-                integerTicks
+        <div
+          className={`grid grid-cols-1 gap-12 ${story ? "lg:grid-cols-2" : ""}`}
+        >
+          {recap && story && (
+            <section aria-label="How it went" className="min-w-0">
+              <SectionHeading title="How it went" />
+              <AiWriteup
+                label="Session recap"
+                text={story}
+                writtenAt={recap.writtenAt}
               />
-            </ChartFrame>
+            </section>
+          )}
+          <section aria-label="Who played" className="min-w-0">
+            <SectionHeading title="Who played" />
+            <DataTable
+              caption="Who played"
+              columns={PERFORMER_COLUMNS}
+              rows={players}
+              rowKey={(p) => p.playerId}
+              rowHref={(p) => playerPath(p.playerId)}
+              initialSort={{ columnId: "goalContributions", direction: "desc" }}
+            />
           </section>
-        )}
+        </div>
 
+        {standouts && <SessionStandoutsSection standouts={standouts} />}
+
+        <MoreNumbers
+          usual={usual}
+          // One Match is a one-point chart: say nothing rather than draw it.
+          points={points.length > 1 ? points : null}
+        />
+      </div>
+    </>
+  );
+}
+
+/** The averages beside our usual and the running points, folded away. */
+function MoreNumbers({
+  usual,
+  points,
+}: {
+  usual: UsualComparisonRow[] | null;
+  points: number[] | null;
+}) {
+  if (!usual && !points) return null;
+  return (
+    <Disclosure label="More numbers from this session">
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
         {usual && (
-          <section aria-label="Compared with your usual" className="min-w-0">
+          <section aria-label="Beside our usual" className="min-w-0">
             <SectionHeading
-              title="Compared with your usual"
-              subtitle="This Session's averages beside every Competitive Match's, per 90 minutes where it says so"
+              title="Beside our usual"
+              subtitle="This session's averages and those of every match we've played."
             />
             <DataTable
-              caption="This Session against the usual"
+              caption="Beside our usual"
               columns={USUAL_COLUMNS}
               rows={usual}
               rowKey={(row) => row.id}
             />
           </section>
         )}
+        {points && (
+          <section aria-label="Points as it went" className="min-w-0">
+            <SectionHeading
+              title="Points as it went"
+              subtitle="Three for a win and one for a draw."
+            />
+            <LineChart
+              label="Points as it went"
+              labels={points.map((_, i) => `Match ${i + 1}`)}
+              series={[{ id: "pts", label: "Points", values: points }]}
+              integerTicks
+            />
+          </section>
+        )}
       </div>
-    </>
+    </Disclosure>
   );
 }
 
@@ -199,9 +194,9 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return (
     <RouteError
       error={error}
-      subject="Session"
-      notFoundDescription="No Session starts with this Match. It may be older than the first Poll."
-      back={{ to: "/", children: "All Matches" }}
+      subject="session"
+      notFoundDescription="We have no session at this address. It may be from before this site started."
+      back={{ to: "/", children: "All matches" }}
     />
   );
 }

@@ -20,16 +20,26 @@ test.beforeEach(async ({ fakeEa }) => {
   }
 });
 
-function matchNote(page: Page) {
-  return page.getByRole("complementary", { name: "Win chance" });
+const CHANCE_LABEL = "Our chance of winning before kick-off";
+
+/** One of the facts under the score, by its label. */
+function fact(page: Page, label: string) {
+  return page
+    .getByRole("main")
+    .locator("header dl > div")
+    .filter({ has: page.getByText(label, { exact: true }) })
+    .getByRole("definition");
+}
+
+/** The Win Chance with its Billing: "50%, toss-up". */
+function winChance(page: Page) {
+  return fact(page, CHANCE_LABEL);
 }
 
 /** The Win Chance a Match page shows, as a number. */
 async function matchChance(page: Page, matchId: string): Promise<number> {
   await page.goto(`/matches/${matchId}`);
-  const text = await matchNote(page)
-    .getByText(/Win chance before kick-off/)
-    .textContent();
+  const text = await winChance(page).textContent();
   const percent = text?.match(/(\d+)%/)?.[1];
   expect(percent, text ?? "").toBeDefined();
   return Number(percent);
@@ -51,19 +61,17 @@ test("under 20 rated Matches the Elo estimate is used and labelled, and an unrat
   ]);
 
   await page.goto("/matches/30001");
-  await expect(matchNote(page)).toContainText(
-    "Win chance before kick-off: 50%",
-  );
+  await expect(winChance(page)).toContainText("50%, toss-up");
   await expect(
-    matchNote(page).getByText("Estimate", { exact: true }),
+    winChance(page).getByText("Estimate", { exact: true }),
   ).toBeVisible();
 
   await page.goto("/matches/30009");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(matchNote(page)).toHaveCount(0);
+  await expect(winChance(page)).toHaveCount(0);
 });
 
-test("Upsets either way are flagged in the score strip and the note, big ones with a banner", async ({
+test("Upsets either way are named and explained under the score", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -81,61 +89,41 @@ test("Upsets either way are flagged in the score strip and the note, big ones wi
     {
       id: "30101",
       chance: "30%",
-      label: "Upset Win",
+      label: "Upset win",
       reason: "A win from a win chance under 35%.",
-      big: false,
     },
     {
       id: "30102",
       chance: "15%",
-      label: "Big upset Win",
+      label: "Big upset win",
       reason: "A win from a win chance under 20%.",
-      big: true,
     },
     {
       id: "30103",
       chance: "70%",
       label: "Should have won",
       reason: "No win from a win chance over 65%.",
-      big: false,
     },
     {
       id: "30104",
       chance: "85%",
       label: "Should really have won",
       reason: "No win from a win chance over 80%.",
-      big: true,
     },
   ];
-  for (const { id, chance, label, reason, big } of cases) {
+  for (const { id, chance, label, reason } of cases) {
     await page.goto(`/matches/${id}`);
-    await expect(
-      page.getByRole("list", { name: "Match details" }),
-    ).toContainText(label);
-    await expect(
-      page.getByRole("list", { name: "Match details" }),
-    ).not.toContainText("Full time");
-    const note = matchNote(page);
-    await expect(note).toContainText(`Win chance before kick-off: ${chance}`);
-    await expect(note.getByText(label, { exact: true })).toHaveCount(1);
-    await expect(note).toContainText(reason);
-    // A big Upset's label is the banner, a full-width strip across the note.
-    const labelBox = await note.getByText(label, { exact: true }).boundingBox();
-    const noteBox = await note.boundingBox();
-    expect(labelBox && noteBox && labelBox.width === noteBox.width, id).toBe(
-      big,
-    );
+    await expect(winChance(page)).toContainText(chance);
+    await expect(fact(page, label)).toHaveText(reason);
   }
 
+  // Favourites who won: nothing to explain.
   await page.goto("/matches/30105");
-  await expect(page.getByRole("list", { name: "Match details" })).toContainText(
-    "Full time",
-  );
-  await expect(matchNote(page)).not.toContainText("Upset");
-  await expect(matchNote(page)).not.toContainText("Should");
+  await expect(winChance(page)).toContainText("85%");
+  await expect(page.getByRole("main")).not.toContainText(/upset|should/i);
 });
 
-test("the Match page bills us Favourites, a Toss-up or Underdogs, in words and colour", async ({
+test("the Match page bills us favourites, a toss-up or underdogs", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -147,28 +135,13 @@ test("the Match page bills us Favourites, a Toss-up or Underdogs, in words and c
     { gap: -300, build: loss({ matchId: "30153" }) },
   ]);
 
-  const cases = [
-    { id: "30151", chance: "85%", label: "Favourites", colour: "--color-win" },
-    { id: "30152", chance: "50%", label: "Toss-up", colour: "--color-draw" },
-    { id: "30153", chance: "15%", label: "Underdogs", colour: "--color-loss" },
-  ];
-  for (const { id, chance, label, colour } of cases) {
+  for (const [id, words] of [
+    ["30151", "85%, favourites"],
+    ["30152", "50%, toss-up"],
+    ["30153", "15%, underdogs"],
+  ]) {
     await page.goto(`/matches/${id}`);
-    const note = matchNote(page);
-    await expect(note.getByText(label, { exact: true })).toBeVisible();
-    for (const other of cases.filter((c) => c.label !== label)) {
-      await expect(note.getByText(other.label, { exact: true })).toHaveCount(0);
-    }
-    const figure = note.getByText(chance, { exact: true });
-    const [figureColour, expected] = await figure.evaluate((el, token) => {
-      const probe = document.createElement("span");
-      probe.style.color = `var(${token})`;
-      document.body.append(probe);
-      const want = getComputedStyle(probe).color;
-      probe.remove();
-      return [getComputedStyle(el).color, want];
-    }, colour);
-    expect(figureColour, label).toBe(expected);
+    await expect(winChance(page)).toContainText(words);
   }
 });
 
@@ -202,9 +175,7 @@ test("the Win chance comes from the ratings before kick-off, not the ones the re
   await triggerPoll();
 
   await page.goto("/matches/30201");
-  const note = matchNote(page);
-  await expect(note.getByText("Toss-up", { exact: true })).toBeVisible();
-  await expect(note.getByText("50%", { exact: true })).toBeVisible();
+  await expect(winChance(page)).toContainText("50%, toss-up");
 });
 
 test("20 or more rated Matches fit a curve where a bigger gap gives a bigger chance", async ({
@@ -231,13 +202,13 @@ test("20 or more rated Matches fit a curve where a bigger gap gives a bigger cha
 
   const low = await matchChance(page, "30201");
   await expect(
-    matchNote(page).getByText("Estimate", { exact: true }),
+    winChance(page).getByText("Estimate", { exact: true }),
   ).toHaveCount(0);
   const high = await matchChance(page, "30202");
   expect(high).toBeGreaterThan(low);
 });
 
-test("the Match note fits the screen without horizontal page scroll", async ({
+test("what was expected before kick-off fits the screen without horizontal page scroll", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -249,7 +220,7 @@ test("the Match note fits the screen without horizontal page scroll", async ({
   ]);
 
   await page.goto("/matches/30301");
-  await expect(matchNote(page)).toBeVisible();
+  await expect(winChance(page)).toBeVisible();
   const fits = await page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,
   );

@@ -1,6 +1,6 @@
 /**
- * Compare (CLUBS-20): two Squad Members side by side as a broadcast tale of
- * the tape. Squad Member A is on the left in blue, B on the right in green.
+ * Compare (CLUBS-20): two Squad Members side by side as a tale of the
+ * tape. Squad Member A is on the left in blue, B on the right in orange.
  *
  *   /compare?players=A,B&scope=together&job=defensive-midfield
  *
@@ -76,7 +76,7 @@ import { RatingLink } from "./rating-link";
 export function meta({ location }: Route.MetaArgs) {
   return pageMeta({
     title: "A Bloo Bloo — Compare",
-    description: "Two Squad Members side by side: a tale of the tape.",
+    description: "Two squad members side by side: who does what better.",
     path: location.pathname,
   });
 }
@@ -109,8 +109,8 @@ export async function loader({ request }: Route.LoaderArgs) {
 type CompareData = Route.ComponentProps["loaderData"];
 type CompareDataFor<Source> = Extract<CompareData, { source: Source }>;
 
-/** Each Squad Member's colour, from the fixed series order: A blue, B green. */
-const SIDE_COLORS = [SERIES_COLORS[1], SERIES_COLORS[0]] as const;
+/** Each Squad Member's colour, from the fixed series order: A blue, B orange. */
+const SIDE_COLORS = [SERIES_COLORS[1], SERIES_COLORS[3]] as const;
 
 export default function Compare({ loaderData }: Route.ComponentProps) {
   const { filter, source, members, players } = loaderData;
@@ -122,7 +122,7 @@ export default function Compare({ loaderData }: Route.ComponentProps) {
         subtitle={
           a && b
             ? `${a.name} and ${b.name}, side by side`
-            : "Two Squad Members, side by side"
+            : "Two squad members, side by side"
         }
       />
       <FilterBar filter={filter} source={source} />
@@ -137,14 +137,14 @@ export default function Compare({ loaderData }: Route.ComponentProps) {
       />
       {!a ? (
         <EmptyState
-          title="Pick two Squad Members"
-          description="Choose a Squad Member above, then another to compare them with."
+          title="Pick two squad members"
+          description="Choose a squad member above, then another to compare them with."
         />
       ) : (
         <>
           {!b && (
             <p className="mb-6 text-ink-soft text-sm">
-              Pick a second Squad Member under "Compare to" to set them side by
+              Pick a second squad member under "Compare to" to set them side by
               side.
             </p>
           )}
@@ -178,34 +178,37 @@ function RecordedComparison(data: CompareDataFor<"recorded">) {
         </p>
       )}
       {twoSides && <ScopeToggle scope={scope} />}
-      <section aria-label="Headline stats" className="mb-8">
-        <SectionHeading
-          title="Headline stats"
-          subtitle={
-            scope === "together"
-              ? `Only the ${formatCount(shared?.played ?? 0, "match", "matches")} they played together${where && `, and what each did${where}`}`
-              : `Every match each played${where}`
-          }
-        />
-        <TaleOfTheTape
-          caption="Headline stats"
-          names={names(data)}
-          rows={recordedRows(sides)}
-        />
-      </section>
-      {sides.some((s) => s.eventStats) && (
-        <section aria-label="Influence" className="mb-8">
+      {/* Side by side from `lg`: two long tables stacked are a long scroll. */}
+      <div className="mb-10 grid grid-cols-1 gap-x-8 gap-y-10 lg:grid-cols-2">
+        <section aria-label="Headline stats" className="min-w-0">
           <SectionHeading
-            title="Influence"
-            subtitle="What each adds, then what each gives away. Most are per 90 minutes."
+            title="Headline stats"
+            subtitle={
+              scope === "together"
+                ? `Only the ${formatCount(shared?.played ?? 0, "match", "matches")} they played together${where && `, and what each did${where}`}`
+                : `Every match each played${where}`
+            }
           />
           <TaleOfTheTape
-            caption="Influence"
+            caption="Headline stats"
             names={names(data)}
-            rows={influenceRows(sides)}
+            rows={recordedRows(sides)}
           />
         </section>
-      )}
+        {sides.some((s) => s.eventStats) && (
+          <section aria-label="Influence" className="min-w-0">
+            <SectionHeading
+              title="Influence"
+              subtitle="What each adds, then what each gives away. Most are per 90 minutes."
+            />
+            <TaleOfTheTape
+              caption="Influence"
+              names={names(data)}
+              rows={influenceRows(sides)}
+            />
+          </section>
+        )}
+      </div>
       {sides.some((s) => s.choices) && (
         <section aria-label="Choices on the ball" className="mb-8">
           <SectionHeading
@@ -239,7 +242,7 @@ function RecordedComparison(data: CompareDataFor<"recorded">) {
             <>
               <SectionHeading
                 title="Team record"
-                subtitle="Our Club's results in the Matches they played together"
+                subtitle="Our results in the matches they played together"
               />
               <SharedRecord record={shared} />
             </>
@@ -271,7 +274,7 @@ function EaComparison(data: CompareDataFor<"ea">) {
       <section aria-label="Headline stats" className="mb-6">
         <SectionHeading
           title="Headline stats"
-          subtitle="EA's season totals, including Matches from before tracking began"
+          subtitle="EA's season totals, including matches from before this site started"
         />
         <TaleOfTheTape
           caption="Headline stats"
@@ -280,8 +283,8 @@ function EaComparison(data: CompareDataFor<"ea">) {
         />
       </section>
       <p className="max-w-prose border-shale-700 border-l-2 pl-3 text-ink-muted text-sm">
-        EA gives no per-Match data, so the rating chart, team record and "Played
-        together" need Recorded mode.
+        EA has no figures for single matches, so the rating chart, team record
+        and "Played together" need our recorded matches.
       </p>
     </>
   );
@@ -347,18 +350,18 @@ function recordedRows(sides: readonly ComparedTotals[]): TapeRow[] {
     smallSample,
   });
   return [
-    stat("Appearances", (t) => t.appearances),
+    stat("Played", (t) => t.appearances),
     stat("Goals", (t) => t.goals),
     stat("Assists", (t) => t.assists),
-    stat("G+A", (t) => t.goalContributions),
+    stat("Goals and assists", (t) => t.goalContributions),
     stat(
-      "G+A per 90",
+      "Goals and assists per 90",
       (t) => t.goalContributionsPer90,
       (v) => formatDecimal(v, 2),
     ),
     stat("Pass %", (t) => t.passPercentage, formatPercentage),
     stat("Tackle %", (t) => t.tacklePercentage, formatPercentage),
-    stat("Avg rating", (t) => t.averageRating, formatDecimal),
+    stat("Average rating", (t) => t.averageRating, formatDecimal),
     {
       label: "Above team",
       values: pair(sides, (s) => s.aboveTeam.gap),
@@ -381,7 +384,7 @@ function recordedRows(sides: readonly ComparedTotals[]): TapeRow[] {
       better: "lower",
       bars: false,
     },
-    stat("MOTM", (t) => t.manOfTheMatch),
+    stat("Man of the match", (t) => t.manOfTheMatch),
     stat("Form", (t) => t.form, formatDecimal),
   ];
 }
@@ -418,13 +421,13 @@ function eaRows(sides: readonly (EaSeasonTotals | null)[]): TapeRow[] {
     stat("Games", (s) => s.gamesPlayed),
     stat("Goals", (s) => s.goals),
     stat("Assists", (s) => s.assists),
-    stat("G+A", (s) =>
+    stat("Goals and assists", (s) =>
       s.goals === null || s.assists === null ? null : s.goals + s.assists,
     ),
     stat("Pass %", (s) => s.passSuccessRate, formatPercentage),
     stat("Tackle %", (s) => s.tackleSuccessRate, formatPercentage),
-    stat("Avg rating", (s) => s.averageRating, formatDecimal),
-    stat("MOTM", (s) => s.manOfTheMatch),
+    stat("Average rating", (s) => s.averageRating, formatDecimal),
+    stat("Man of the match", (s) => s.manOfTheMatch),
     stat("Win %", (s) => s.winRate, formatPercentage),
   ];
 }
@@ -451,7 +454,13 @@ function recordRows(records: readonly RecordSummary[]): TapeRow[] {
     row("Won", (r) => r.wins, "higher"),
     row("Drawn", (r) => r.draws, null),
     row("Lost", (r) => r.losses, "lower"),
-    row("Goal diff", (r) => r.goalDifference, "higher", formatSigned, false),
+    row(
+      "Goal difference",
+      (r) => r.goalDifference,
+      "higher",
+      formatSigned,
+      false,
+    ),
     row("Win %", (r) => r.winPercentage, "higher", formatPercentage),
   ];
 }
@@ -498,7 +507,7 @@ function RatingChart({ data }: { data: CompareDataFor<"recorded"> }) {
     return (
       <EmptyState
         title="No ratings to chart"
-        description="Neither Squad Member has an Appearance in these filters."
+        description="Neither of them played in these filters."
       />
     );
   }
@@ -515,7 +524,7 @@ function RatingChart({ data }: { data: CompareDataFor<"recorded"> }) {
       },
       {
         id: `rolling-${i}`,
-        label: `${name} 5-Match avg`,
+        label: `${name} last 5 average`,
         color,
         dashed: true,
         values: values((p) => p.ratingRolling),
@@ -525,12 +534,12 @@ function RatingChart({ data }: { data: CompareDataFor<"recorded"> }) {
   return (
     <ChartFrame
       title="Match rating"
-      subtitle="By Appearance, oldest first; dashed is the 5-Match average"
+      subtitle="Each match they played, oldest first. The dashed line is their average over the last five."
       legend={<ChartLegend entries={series} />}
     >
       <LineChart
         label="Match rating"
-        labels={Array.from({ length }, (_, n) => `App ${n + 1}`)}
+        labels={Array.from({ length }, (_, n) => `Match ${n + 1}`)}
         series={series}
         formatValue={formatDecimal}
         includeZero={false}

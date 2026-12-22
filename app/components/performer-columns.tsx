@@ -11,7 +11,7 @@ import { type DataTableColumn, numberColumn } from "./data-table";
 export const PERFORMER_COLUMNS: DataTableColumn<LeaderboardRow>[] = [
   {
     id: "name",
-    header: "Squad Member",
+    header: "Squad member",
     cell: (p) => (
       <span className="inline-flex items-baseline gap-2">
         {p.name}

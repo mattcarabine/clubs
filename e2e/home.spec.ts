@@ -348,7 +348,7 @@ test("the nav is the four tabs of ADR 0008, and Opponent pages still load by URL
 
   // A Match page still links to its Opponent, and the list still loads.
   await latestMatch(page).getByRole("link").click();
-  await page.getByRole("link", { name: /^Head-to-head with / }).click();
+  await page.getByRole("link", { name: /^Every match against / }).click();
   await expect(page).toHaveURL(/\/opponents\/\d+$/);
   await page.goto("/opponents");
   await expect(

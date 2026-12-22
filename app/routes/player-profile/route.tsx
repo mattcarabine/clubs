@@ -124,7 +124,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       return piece ? [{ job, ...piece }] : [];
     })[0] ?? null;
   return {
-    clubName: env.EA_CLUB_NAME,
     filter,
     profile,
     coachingNotes,
@@ -137,8 +136,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 const PROFILE_MILESTONES = 4;
 
 export default function PlayerProfile({ loaderData }: Route.ComponentProps) {
-  const { clubName, filter, profile, coachingNotes, summary, milestones } =
-    loaderData;
+  const { filter, profile, coachingNotes, summary, milestones } = loaderData;
   const { member, overall } = profile;
   const [params] = useSearchParams();
   const tab = profileTab(params);
@@ -229,12 +227,7 @@ export default function PlayerProfile({ loaderData }: Route.ComponentProps) {
                     </MoreLink>
                   }
                 />
-                <MilestoneList
-                  clubName={clubName}
-                  milestones={milestones}
-                  showProfile={false}
-                  className="grid gap-3 lg:grid-cols-2"
-                />
+                <MilestoneList milestones={milestones} showName={false} />
               </section>
             )}
           </div>
@@ -245,7 +238,7 @@ export default function PlayerProfile({ loaderData }: Route.ComponentProps) {
             <section aria-label="EA totals">
               <SectionHeading
                 title="EA totals"
-                subtitle="EA's own numbers, including matches from before tracking began. The job and filters above don't change them."
+                subtitle="EA's own numbers, including matches from before this site started. The job and filters above don't change them."
               />
               <EaTotals
                 career={profile.career}

@@ -83,7 +83,7 @@ test("the section waits for four other sessions", async ({
 }) => {
   await record(fakeEa, triggerPoll, sessions([8, 4, 10, 14]));
   await page.goto(`/sessions/${sessionId(3)}`);
-  await expect(page.getByRole("region", { name: "Record" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Matches" })).toBeVisible();
   await expect(
     page.getByRole("region", { name: "Against our other sessions" }),
   ).toHaveCount(0);

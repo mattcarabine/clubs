@@ -1,13 +1,14 @@
 /**
- * The two Squad Member plates at the top of a Comparison: A on deep blue to
- * the left, B on green to the right. Each plate is a switcher over the whole
- * Squad (Former Squad Members marked), with that side's form beneath it.
+ * The two Squad Member plates at the top of a Comparison: A on the left over
+ * a blue rule, B on the right over an orange one, the colours of their lines
+ * and bars below. Each plate is a switcher over the whole Squad (Former Squad
+ * Members marked), with that side's form beneath it.
  */
 import { useSearchParams } from "react-router";
 
 import {
   FormBadge,
-  PlayerChip,
+  PlayerName,
   Popover,
   PopoverCaret,
   PopoverTitle,
@@ -24,8 +25,8 @@ import {
 
 /** The switchers' names: each one's accessible label. */
 export const SWITCHER_LABEL: Record<ComparisonSide, string> = {
-  A: "First Squad Member",
-  B: "Second Squad Member",
+  A: "First squad member",
+  B: "Second squad member",
 };
 
 type PlayerPlatesProps = {
@@ -53,7 +54,7 @@ export function PlayerPlates({
 
   return (
     <section
-      aria-label="Squad Members compared"
+      aria-label="Squad members compared"
       className="mb-6 grid grid-cols-2 gap-x-2 gap-y-3 sm:gap-x-4"
     >
       {COMPARISON_SIDES.map((side, i) => (
@@ -87,8 +88,8 @@ export function PlayerPlates({
 }
 
 const PLATE: Record<ComparisonSide, string> = {
-  A: "clip-slant-r bg-sound-900 pr-7 pl-3 text-left text-ink",
-  B: "clip-slant-l bg-rave pr-3 pl-7 text-right text-shale-950",
+  A: "border-series-2 text-left",
+  B: "border-series-4 text-right",
 };
 
 type SwitcherProps = {
@@ -126,24 +127,23 @@ function Switcher({
         {...popoverTriggerProps(popover)}
         disabled={disabled}
         aria-label={`${SWITCHER_LABEL[side]}: ${current?.name ?? "none picked"}`}
-        className={`relative flex min-w-0 cursor-pointer flex-col justify-center py-2 [--slant:0.9rem] focus-visible:-outline-offset-4 focus-visible:outline-2 focus-visible:outline-current disabled:cursor-not-allowed disabled:opacity-60 ${PLATE[side]}`}
+        className={`relative flex min-w-0 cursor-pointer flex-col justify-center border-b-4 bg-shale-800 px-3 py-2.5 hover:bg-shale-700 focus-visible:-outline-offset-4 sm:px-4 focus-visible:outline-2 focus-visible:outline-current disabled:cursor-not-allowed disabled:opacity-60 ${PLATE[side]}`}
       >
-        <span className="text-xs opacity-80">
-          {side === "A" ? "Squad Member" : "Compare to"}
+        <span className="text-ink-muted text-sm">
+          {side === "A" ? "Squad member" : "Compare to"}
         </span>
         <span
           className={`flex min-w-0 items-center gap-2 ${side === "B" ? "justify-end" : ""}`}
         >
-          <span className="min-w-0 truncate font-display font-extrabold text-2xl uppercase italic leading-tight tracking-wide sm:text-4xl">
-            {current?.name ??
-              (side === "A" ? "Pick a Squad Member" : "Compare to…")}
+          <span className="min-w-0 truncate font-display font-extrabold text-3xl leading-tight sm:text-5xl">
+            {current?.name ?? "Pick someone"}
           </span>
           <PopoverCaret className="h-1.5 w-2.5 shrink-0 sm:h-2 sm:w-3" />
         </span>
       </button>
       <Popover
         popover={popover}
-        label={`Choose the ${side === "A" ? "first" : "second"} Squad Member`}
+        label={`Choose the ${side === "A" ? "first" : "second"} squad member`}
       >
         <div className="pb-3 sm:w-80">
           <PopoverTitle>Squad</PopoverTitle>
@@ -162,11 +162,11 @@ function Switcher({
                       popover.close();
                       if (!picked) onChange(m.playerId);
                     }}
-                    className={`flex w-full min-w-0 items-center border-l-4 bg-shale-800 text-left focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-60 ${picked ? "border-rave" : "border-transparent enabled:hover:border-rave"}`}
+                    className={`flex w-full min-w-0 items-center border-l-4 bg-shale-800 px-3 py-2 text-left text-sm focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-60 ${picked ? "border-ink" : "border-transparent enabled:hover:bg-shale-700"}`}
                   >
-                    <PlayerChip name={m.name} former={m.former} />
+                    <PlayerName name={m.name} former={m.former} />
                     {(picked || taken) && (
-                      <span className="ml-auto shrink-0 pr-3 pl-2 text-ink-muted text-xs">
+                      <span className="ml-auto shrink-0 pl-2 text-ink-muted text-xs">
                         {picked ? "Showing" : "Already picked"}
                       </span>
                     )}

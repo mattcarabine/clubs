@@ -531,7 +531,7 @@ describe("droppedPointsReasons", () => {
     expect(reasons?.deviations[0]).toMatchObject({
       id: "ours-shots",
       club: "ours",
-      text: "6.0 fewer shots per 90 than in a typical Win (6.0 vs 12.0)",
+      text: "6.0 fewer shots per 90 than in a typical win (6.0 vs 12.0)",
       standardDeviations: expect.closeTo(-6 / Math.sqrt(8 / 3)),
     });
   });
@@ -547,9 +547,9 @@ describe("droppedPointsReasons", () => {
     // Every Win has the same saves, Opponent pass % and rating, so those
     // differences are infinite and rank by relative change.
     expect(reasons?.deviations.map((d) => d.text)).toEqual([
-      "4.0 more saves per 90 than in a typical Win (6.0 vs 2.0)",
-      "Opponent pass completion 12 points higher than in a typical Win (92% vs 80%)",
-      "Opponent average rating 1.0 higher than in a typical Win (8.0 vs 7.0)",
+      "4.0 more saves per 90 than in a typical win (6.0 vs 2.0)",
+      "Opponent pass completion 12 points higher than in a typical win (92% vs 80%)",
+      "Opponent average rating 1.0 higher than in a typical win (8.0 vs 7.0)",
     ]);
   });
 
@@ -570,7 +570,7 @@ describe("droppedPointsReasons", () => {
       ),
     );
     expect(reasons?.deviations.map((d) => d.text)).toEqual([
-      "6.0 more shots per 90 than in a typical Win (18.0 vs 12.0)",
+      "6.0 more shots per 90 than in a typical win (18.0 vs 12.0)",
     ]);
   });
 

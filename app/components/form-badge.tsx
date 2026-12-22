@@ -14,7 +14,7 @@ const STYLE: Record<FormStatus, { colour: string; arrow: string }> = {
 };
 
 /**
- * Hot form or Cold form (CLUBS-40): a slanted badge with an arrow and the
+ * Hot form or Cold form (CLUBS-40): a small square badge with an arrow and the
  * word, never colour alone. The comparison behind it is the tooltip and is
  * read out after the word.
  */
@@ -24,7 +24,7 @@ export function FormBadge({ status, detail, compact = false }: FormBadgeProps) {
   return (
     <span
       title={detail}
-      className={`clip-slant relative inline-flex h-5 shrink-0 items-center gap-1 px-2 font-display font-extrabold text-shale-950 text-xs uppercase leading-none tracking-wide [--slant:0.2rem] ${colour}`}
+      className={`relative inline-flex h-5 shrink-0 items-center gap-1 px-1.5 font-semibold text-shale-950 text-xs leading-none ${colour}`}
     >
       <span aria-hidden className="text-[0.625rem]">
         {arrow}

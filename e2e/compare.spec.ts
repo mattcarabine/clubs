@@ -135,30 +135,27 @@ test("both columns show each Squad Member's totals, with each row's leader picke
   await expect(table.getByRole("columnheader").first()).toHaveText(ALPHA.name);
   await expect(table.getByRole("columnheader").last()).toHaveText(BRAVO.name);
 
-  await expectFigures(table, "Appearances", ["3", "2"]);
+  await expectFigures(table, "Played", ["3", "2"]);
   await expectFigures(table, "Goals", ["3", "6"]);
-  await expect(tapeCell(table, "Appearances", 0)).toHaveAttribute(
+  await expect(tapeCell(table, "Played", 0)).toHaveAttribute(
     "data-leader",
     "true",
   );
-  await expect(tapeCell(table, "Appearances", 1)).not.toHaveAttribute(
-    "data-leader",
-  );
+  await expect(tapeCell(table, "Played", 1)).not.toHaveAttribute("data-leader");
   await expect(tapeCell(table, "Goals", 1)).toHaveAttribute(
     "data-leader",
     "true",
   );
   await expect(tapeCell(table, "Goals", 1)).toContainText("(leads)");
   await expect(tapeCell(table, "Goals", 0)).not.toHaveAttribute("data-leader");
-  // The leader's figure is filled in their side's colour, the other plain,
-  // with no arrows (CLUBS-79).
+  // The leader's figure is on a filled chip, the other plain, with no arrows.
   const fill = (stat: string, side: 0 | 1) =>
     tapeCell(table, stat, side)
       .locator("[data-figure]")
       .evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(await fill("Appearances", 0)).toBe("rgb(31, 90, 166)"); // sound-700
-  expect(await fill("Goals", 1)).toBe("rgb(122, 201, 67)"); // rave
-  expect(await fill("Appearances", 1)).toBe("rgba(0, 0, 0, 0)");
+  expect(await fill("Played", 0)).toBe("rgb(42, 63, 82)"); // shale-700
+  expect(await fill("Goals", 1)).toBe("rgb(42, 63, 82)");
+  expect(await fill("Played", 1)).toBe("rgba(0, 0, 0, 0)");
   expect(await fill("Goals", 0)).toBe("rgba(0, 0, 0, 0)");
   await expect(table).not.toContainText(/[▶◀]/);
 
@@ -166,7 +163,7 @@ test("both columns show each Squad Member's totals, with each row's leader picke
   await expect(tapeCell(table, "Goals", 1)).toContainText("small sample");
   await expect(tapeCell(table, "Goals", 0)).not.toContainText("small sample");
   await expect(
-    page.getByText("Fewer than 3 Matches: a small sample.").first(),
+    page.getByText("Fewer than 3 matches: a small sample.").first(),
   ).toBeVisible();
 
   // Both rating runs on one chart: two Squad Members, each with an average.
@@ -174,9 +171,9 @@ test("both columns show each Squad Member's totals, with each row's leader picke
   await expect(chart.locator("thead th")).toHaveText([
     "Point",
     `${ALPHA.name} rating`,
-    `${ALPHA.name} 5-Match avg`,
+    `${ALPHA.name} last 5 average`,
     `${BRAVO.name} rating`,
-    `${BRAVO.name} 5-Match avg`,
+    `${BRAVO.name} last 5 average`,
   ]);
   await expect(chart.locator("tbody tr")).toHaveCount(3);
 
@@ -203,7 +200,7 @@ test('"Played together" counts only the Shared Matches', async ({
 
   await page.goto(`/compare?players=${ALPHA.id},${BRAVO.id}`);
   const table = headline(page);
-  await expectFigures(table, "Appearances", ["5", "4"]);
+  await expectFigures(table, "Played", ["5", "4"]);
 
   const scope = page.getByRole("group", { name: "Matches" });
   await clickUntil(
@@ -212,7 +209,7 @@ test('"Played together" counts only the Shared Matches', async ({
     "scope",
     "together",
   );
-  await expectFigures(table, "Appearances", ["3", "3"]);
+  await expectFigures(table, "Played", ["3", "3"]);
   await expect(
     scope.getByRole("button", { name: "Played together" }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -240,7 +237,7 @@ test('"Played together" counts only the Shared Matches', async ({
     "scope",
     null,
   );
-  await expectFigures(table, "Appearances", ["5", "4"]);
+  await expectFigures(table, "Played", ["5", "4"]);
 });
 
 test("on EA totals the headline stats come from EA, and the chart and scope toggle are hidden", async ({
@@ -274,7 +271,9 @@ test("on EA totals the headline stats come from EA, and the chart and scope togg
   await expect(page.getByRole("region", { name: "Team record" })).toHaveCount(
     0,
   );
-  await expect(page.getByText("EA gives no per-Match data")).toBeVisible();
+  await expect(
+    page.getByText("EA has no figures for single matches"),
+  ).toBeVisible();
 
   // EA's totals can't be split by job, so there is none to pick.
   await expect(
@@ -311,7 +310,7 @@ test("ticking two Squad Members on the Squad table opens Compare for them", asyn
   await expect(page).toHaveURL(
     new RegExp(`/compare\\?players=${ALPHA.id},${BRAVO.id}$`),
   );
-  await expectFigures(headline(page), "Appearances", ["1", "1"]);
+  await expectFigures(headline(page), "Played", ["1", "1"]);
 });
 
 test('"Compare with someone" on a profile opens Compare with a picker for the second Squad Member', async ({
@@ -328,13 +327,13 @@ test('"Compare with someone" on a profile opens Compare with a picker for the se
   await expect(page).toHaveURL(new RegExp(`/compare\\?players=${ALPHA.id}$`));
 
   await expect(plate(page, "First")).toHaveAccessibleName(
-    `First Squad Member: ${ALPHA.name}`,
+    `First squad member: ${ALPHA.name}`,
   );
   await expect(plate(page, "Second")).toHaveAccessibleName(
-    "Second Squad Member: none picked",
+    "Second squad member: none picked",
   );
-  await expect(plate(page, "Second")).toContainText("Compare to…");
-  await expectFigures(headline(page), "Appearances", ["1", "–"]);
+  await expect(plate(page, "Second")).toContainText("Pick someone");
+  await expectFigures(headline(page), "Played", ["1", "–"]);
 
   // Picking the second Squad Member completes the Comparison.
   const dialog = await openPicker(page, "Second");
@@ -344,9 +343,9 @@ test('"Compare with someone" on a profile opens Compare with a picker for the se
     .poll(() => new URL(page.url()).searchParams.get("players"))
     .toBe(`${ALPHA.id},${BRAVO.id}`);
   await expect(plate(page, "Second")).toHaveAccessibleName(
-    `Second Squad Member: ${BRAVO.name}`,
+    `Second squad member: ${BRAVO.name}`,
   );
-  await expectFigures(headline(page), "Appearances", ["1", "1"]);
+  await expectFigures(headline(page), "Played", ["1", "1"]);
 });
 
 test("a repeated or unknown ID shows the first Squad Member and a picker, not an error", async ({
@@ -364,12 +363,12 @@ test("a repeated or unknown ID shows the first Squad Member and a picker, not an
     await page.goto(`/compare?players=${players}`);
     await expect(page.locator("h1")).toHaveText("Compare");
     await expect(plate(page, "First")).toHaveAccessibleName(
-      `First Squad Member: ${ALPHA.name}`,
+      `First squad member: ${ALPHA.name}`,
     );
     await expect(plate(page, "Second")).toHaveAccessibleName(
-      "Second Squad Member: none picked",
+      "Second squad member: none picked",
     );
-    await expectFigures(headline(page), "Appearances", ["1", "–"]);
+    await expectFigures(headline(page), "Played", ["1", "–"]);
     // The URL drops the ID that could not be shown.
     expect(new URL(page.url()).searchParams.get("players")).toBe(ALPHA.id);
   }
@@ -387,9 +386,9 @@ test("an unknown first ID moves the second Squad Member to A", async ({
 
   await page.goto(`/compare?players=999999999,${BRAVO.id}&job=all`);
   await expect(plate(page, "First")).toHaveAccessibleName(
-    `First Squad Member: ${BRAVO.name}`,
+    `First squad member: ${BRAVO.name}`,
   );
-  await expectFigures(headline(page), "Appearances", ["2", "–"]);
+  await expectFigures(headline(page), "Played", ["2", "–"]);
   expect(new URL(page.url()).searchParams.get("job")).toBe("all");
 });
 
@@ -442,7 +441,7 @@ test("the second plate waits for the first Squad Member", async ({
   await recordMatches(fakeEa, triggerPoll, [[{ player: ALPHA }]]);
   await page.goto("/compare");
   await expect(plate(page, "First")).toHaveAccessibleName(
-    "First Squad Member: none picked",
+    "First squad member: none picked",
   );
   await expect(plate(page, "Second")).toBeDisabled();
 });
@@ -460,7 +459,7 @@ test("changing the FilterBar changes both columns", async ({
 
   await page.goto(`/compare?players=${ALPHA.id},${BRAVO.id}`);
   const table = headline(page);
-  await expectFigures(table, "Appearances", ["3", "3"]);
+  await expectFigures(table, "Played", ["3", "3"]);
 
   await clickUntil(
     page,
@@ -470,7 +469,7 @@ test("changing the FilterBar changes both columns", async ({
     "types",
     "league",
   );
-  await expectFigures(table, "Appearances", ["1", "1"]);
+  await expectFigures(table, "Played", ["1", "1"]);
 });
 
 test("both sides count a job they have each done (CLUBS-107)", async ({
@@ -503,7 +502,7 @@ test("both sides count a job they have each done (CLUBS-107)", async ({
   const table = headline(page);
   const jobs = page.getByRole("group", { name: "Job", exact: true });
   await expect(jobs.getByRole("button")).toHaveText(["Up front", "All jobs"]);
-  await expectFigures(table, "Appearances", ["2", "4"]);
+  await expectFigures(table, "Played", ["2", "4"]);
 
   await clickUntil(
     page,
@@ -511,7 +510,7 @@ test("both sides count a job they have each done (CLUBS-107)", async ({
     "job",
     "all",
   );
-  await expectFigures(table, "Appearances", ["5", "4"]);
+  await expectFigures(table, "Played", ["5", "4"]);
 
   await clickUntil(
     page,
@@ -519,7 +518,7 @@ test("both sides count a job they have each done (CLUBS-107)", async ({
     "job",
     null,
   );
-  await expectFigures(table, "Appearances", ["2", "4"]);
+  await expectFigures(table, "Played", ["2", "4"]);
 });
 
 test("Compare fits a 375px phone", async ({ page, fakeEa, triggerPoll }) => {

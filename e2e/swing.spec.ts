@@ -61,7 +61,7 @@ async function recordDeciderAndPadder(
 
 function playerTable(page: Page) {
   return page.getByRole("table", {
-    name: "Squad Members in Wins against draws and defeats",
+    name: "Squad members in wins against draws and defeats",
   });
 }
 

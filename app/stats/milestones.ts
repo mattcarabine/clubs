@@ -90,12 +90,8 @@ export interface MilestoneFigures {
 interface KindDefinition {
   subject: MilestoneSubject;
   category: MilestoneCategory;
-  /** The badge on the feed, e.g. "Landmark". */
-  badge: string;
   /** What comes after the name in the headline: "50th goal". */
   title(m: MilestoneFigures): string;
-  /** The big figure beside the headline: "50", "9.4", "+5". */
-  figure(m: MilestoneFigures): string;
   /** The plain sentence shown until (or unless) a written comment arrives. */
   sentence(name: string, m: MilestoneFigures): string;
 }
@@ -216,8 +212,8 @@ export const PLAYER_STREAKS: Readonly<Record<PlayerStreakKind, PlayerStreak>> =
 const LABEL_NOUN: Record<PlayerLandmarkKind, [string, string]> = {
   goals: ["goal", "goals"],
   assists: ["assist", "assists"],
-  appearances: ["Appearance", "Appearances"],
-  motm: ["Man of the Match", "Man of the Match awards"],
+  appearances: ["match", "matches"],
+  motm: ["man of the match award", "man of the match awards"],
 };
 
 function playerLandmark(kind: PlayerLandmarkKind): KindDefinition {
@@ -225,10 +221,8 @@ function playerLandmark(kind: PlayerLandmarkKind): KindDefinition {
   return {
     subject: "player",
     category: "landmark",
-    badge: "Landmark",
     title: ({ value }) =>
       value === 1 ? `First ${singular}` : `${ordinal(value)} ${singular}`,
-    figure: ({ value }) => String(value),
     sentence: (name, { value }) =>
       value === 1
         ? `${name} has their first ${singular} for A Bloo Bloo.`
@@ -236,25 +230,16 @@ function playerLandmark(kind: PlayerLandmarkKind): KindDefinition {
   };
 }
 
-/** A Squad Member's best run: "Scored in 4 in a row", "Man of the Match 2 in a row". */
+/** A Squad Member's best run: "Scored in 4 in a row", "Man of the match 2 in a row". */
 function playerStreak(title: string, verb: string): KindDefinition {
   return {
     subject: "player",
     category: "streak",
-    badge: "Streak",
     title: ({ value }) => `${title} ${value} in a row`,
-    figure: ({ value }) => String(value),
     sentence: (name, { value }) =>
-      `${name} ${verb} ${value} Matches in a row, their best run ${SINCE_RECORDS}.`,
+      `${name} ${verb} ${value} matches in a row, their best run ${SINCE_RECORDS}.`,
   };
 }
-
-const POSITION_NAME: Record<StoredPositionGroup, string> = {
-  goalkeeper: "Goalkeeper",
-  defender: "Defender",
-  midfielder: "Midfielder",
-  forward: "Forward",
-};
 
 const SINCE_RECORDS = "since records began";
 
@@ -267,132 +252,104 @@ export const MILESTONE_KINDS: Readonly<Record<MilestoneKind, KindDefinition>> =
     "perfect-ratings": {
       subject: "player",
       category: "landmark",
-      badge: "Landmark",
-      title: ({ value }) => `${ordinal(value)} Perfect rating`,
-      figure: ({ value }) => String(value),
+      title: ({ value }) => `${ordinal(value)} perfect rating`,
       sentence: (name, { value }) =>
-        `${name} has ${value} Perfect ratings for A Bloo Bloo ${SINCE_RECORDS}.`,
+        `${name} has ${value} perfect ratings for A Bloo Bloo ${SINCE_RECORDS}.`,
     },
     "club-wins": {
       subject: "club",
       category: "landmark",
-      badge: "Landmark",
-      title: ({ value }) => `${ordinal(value)} Win`,
-      figure: ({ value }) => String(value),
-      sentence: (name, { value }) => `${name} reached ${value} Wins.`,
+      title: ({ value }) => `${ordinal(value)} win`,
+      sentence: (name, { value }) => `${name} reached ${value} wins.`,
     },
     "club-matches": {
       subject: "club",
       category: "landmark",
-      badge: "Landmark",
-      title: ({ value }) => `${ordinal(value)} Match`,
-      figure: ({ value }) => String(value),
+      title: ({ value }) => `${ordinal(value)} match`,
       sentence: (name, { value }) =>
-        `${name} played their ${ordinal(value)} Match.`,
+        `${name} played their ${ordinal(value)} match.`,
     },
     "hat-trick": {
       subject: "player",
       category: "feat",
-      badge: "Hat-trick",
       title: ({ value }) =>
-        value > HAT_TRICK_GOALS ? `${value} goals in a Match` : "Hat-trick",
-      figure: ({ value }) => String(value),
+        value > HAT_TRICK_GOALS ? `${value} goals in a match` : "Hat-trick",
       sentence: (name, { value }) =>
-        `${name} scored ${value} goals in one Match.`,
+        `${name} scored ${value} goals in one match.`,
     },
     "goal-involvements": {
       subject: "player",
       category: "feat",
-      badge: "Feat",
       title: ({ value }) => `${value} goal involvements`,
-      figure: ({ value }) => String(value),
       sentence: (name, { value }) =>
-        `${name} scored or assisted ${value} goals in one Match.`,
+        `${name} scored or assisted ${value} goals in one match.`,
     },
     "perfect-rating": {
       subject: "player",
       category: "feat",
-      badge: "Perfect rating",
       title: () => "Perfect rating",
-      figure: ({ value }) => formatDecimal(value),
       sentence: (name, { value }) =>
-        `${name} was rated a perfect ${formatDecimal(value)} for this Match.`,
+        `${name} was rated a perfect ${formatDecimal(value)} for this match.`,
     },
     "first-goal-in-position": {
       subject: "player",
       category: "feat",
-      badge: "First",
       title: ({ positionGroup }) =>
         `First goal as a ${positionName(positionGroup)}`,
-      figure: ({ value }) => String(value),
       sentence: (name, { positionGroup }) =>
         `${name} scored their first goal as a ${positionName(positionGroup)} ${SINCE_RECORDS}.`,
     },
     "record-win-margin": {
       subject: "club",
       category: "record",
-      badge: "Record",
-      title: ({ value }) => `Record Win, by ${value} goals`,
-      figure: ({ value }) => `+${value}`,
+      title: ({ value }) => `Record win, by ${value} goals`,
       sentence: (name, { value, threshold }) =>
-        `${name}'s biggest Win ${SINCE_RECORDS}: by ${value} goals, beating ${threshold}.`,
+        `${name}'s biggest win ${SINCE_RECORDS}: by ${value} goals, beating ${threshold}.`,
     },
     "record-defeat-margin": {
       subject: "club",
       category: "record",
-      badge: "Record",
       title: ({ value }) => `Record defeat, by ${value} goals`,
-      figure: ({ value }) => `−${value}`,
       sentence: (name, { value, threshold }) =>
         `${name}'s heaviest defeat ${SINCE_RECORDS}: by ${value} goals, beyond the old worst of ${threshold}.`,
     },
     "record-win-run": {
       subject: "club",
       category: "streak",
-      badge: "Streak",
-      title: ({ value }) => `Record run of ${value} Wins`,
-      figure: ({ value }) => String(value),
+      title: ({ value }) => `Record run of ${value} wins`,
       sentence: (name, { value, threshold }) =>
-        `${name} won ${value} Matches in a row, the longest run ${SINCE_RECORDS} (the old best was ${threshold}).`,
+        `${name} won ${value} matches in a row, the longest run ${SINCE_RECORDS} (the old best was ${threshold}).`,
     },
     "record-unbeaten-run": {
       subject: "club",
       category: "streak",
-      badge: "Streak",
       title: ({ value }) => `Record unbeaten run of ${value}`,
-      figure: ({ value }) => String(value),
       sentence: (name, { value, threshold }) =>
-        `${name} went ${value} Matches unbeaten, the longest run ${SINCE_RECORDS} (the old best was ${threshold}).`,
+        `${name} went ${value} matches unbeaten, the longest run ${SINCE_RECORDS} (the old best was ${threshold}).`,
     },
     "record-winless-run": {
       subject: "club",
       category: "streak",
-      badge: "Streak",
       title: ({ value }) => `Record winless run of ${value}`,
-      figure: ({ value }) => String(value),
       sentence: (name, { value, threshold }) =>
-        `${name} went ${value} Matches without a Win, the longest run ${SINCE_RECORDS} (the old worst was ${threshold}).`,
+        `${name} went ${value} matches without a win, the longest run ${SINCE_RECORDS} (the old worst was ${threshold}).`,
     },
     "scoring-run": playerStreak("Scored in", "scored in"),
     "assist-run": playerStreak("Assisted in", "assisted in"),
-    "motm-run": playerStreak("Man of the Match", "was Man of the Match"),
+    "motm-run": playerStreak("Man of the match", "was man of the match"),
     "record-goals": {
       subject: "club",
       category: "record",
-      badge: "Record",
-      title: ({ value }) => `Record ${value} goals in a Match`,
-      figure: ({ value }) => String(value),
+      title: ({ value }) => `Record ${value} goals in a match`,
       sentence: (name, { value, threshold }) =>
-        `${name} scored ${value} goals in one Match, the most ${SINCE_RECORDS} (the old best was ${threshold}).`,
+        `${name} scored ${value} goals in one match, the most ${SINCE_RECORDS} (the old best was ${threshold}).`,
     },
     "record-session-wins": {
       subject: "club",
       category: "record",
-      badge: "Record",
-      title: ({ value }) => `Record ${value} Wins in a Session`,
-      figure: ({ value }) => String(value),
+      title: ({ value }) => `Record ${value} wins in a session`,
       sentence: (name, { value, threshold }) =>
-        `${name} won ${value} Matches in one Session, the most ${SINCE_RECORDS} (the old best was ${threshold}).`,
+        `${name} won ${value} matches in one session, the most ${SINCE_RECORDS} (the old best was ${threshold}).`,
     },
   };
 
@@ -981,5 +938,5 @@ function detectRecords(
 }
 
 function positionName(group: StoredPositionGroup | null): string {
-  return group ? POSITION_NAME[group] : "new position";
+  return group ?? "new position";
 }

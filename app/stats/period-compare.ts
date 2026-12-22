@@ -99,7 +99,7 @@ export interface ComparedFigure {
   /** Whether the change is good for us. */
   good: boolean | null;
   /** "Win %" in points, the rest per Match. */
-  unit: "pts" | "per Match";
+  unit: "pts" | "per match";
 }
 
 function perMatch(total: number, played: number): number | null {
@@ -140,10 +140,10 @@ export function compareFigures(
   };
   return [
     figure("win", "Win %", "pts", true, (r) => percentage(r.wins, r.played)),
-    figure("for", "Goals scored", "per Match", true, (r) =>
+    figure("for", "Goals scored", "per match", true, (r) =>
       perMatch(r.goalsFor, r.played),
     ),
-    figure("against", "Goals conceded", "per Match", false, (r) =>
+    figure("against", "Goals conceded", "per match", false, (r) =>
       perMatch(r.goalsAgainst, r.played),
     ),
     figure("dropped", "Draws and defeats", "pts", false, (r) =>

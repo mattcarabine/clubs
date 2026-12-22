@@ -39,6 +39,15 @@ export function PageHeader({ title, badge, subtitle, aside }: HeadingProps) {
   );
 }
 
+/** The first sentence of a Session's recap, set large under its record. */
+export function PageLede({ children }: { children: ReactNode }) {
+  return (
+    <p className="mt-3 max-w-[60ch] text-ink-soft text-xl leading-snug lg:text-2xl">
+      {children}
+    </p>
+  );
+}
+
 /** An h2 for a section within a page. */
 export function SectionHeading({ title, subtitle, aside }: HeadingProps) {
   return (

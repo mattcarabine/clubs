@@ -1,23 +1,14 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 
-import { OUTCOME_VERB, type Outcome } from "~/lib/domain";
+import { OUTCOME_VERB } from "~/lib/domain";
 import { matchPath } from "~/lib/paths";
 import { uncapitalise } from "~/lib/text";
 import { rageQuitLabel } from "~/stats/counted";
 import type { MatchSummary } from "~/stats/matches";
 
 import { LondonTime } from "./london-time";
-
-/**
- * A score's fill: green for a Win and nothing else, with the other two told
- * apart by the rule along their foot. The word (Won, Drew, Lost) always goes
- * beside or inside it.
- */
-const SCORE_FILL: Record<Outcome, string> = {
-  W: "border-win bg-win text-shale-950",
-  D: "border-draw bg-shale-800 text-ink",
-  L: "border-loss bg-shale-800 text-ink",
-};
+import { OUTCOME_FILL } from "./outcome-fill";
 
 /** What a result shows of its Match. */
 type ResultMatch = Pick<
@@ -38,11 +29,18 @@ type MatchResultProps = {
   headline?: string;
 };
 
+type MatchRowProps = MatchResultProps & {
+  /** What names the row: the Opponent, or when it was where every row is the same Opponent's. */
+  title?: ReactNode;
+};
+
 /**
  * What is unusual about a Match, or null: "Playoff", "They rage quit",
  * "Playoff, we rage quit". League Matches are the norm, so nothing says so.
  */
-function matchNote(match: ResultMatch): string | null {
+export function matchNote(
+  match: Pick<ResultMatch, "matchType" | "outcome" | "dnf">,
+): string | null {
   const quit = rageQuitLabel(match);
   if (match.matchType !== "Playoff") return quit;
   return quit ? `Playoff, ${uncapitalise(quit)}` : "Playoff";
@@ -61,7 +59,7 @@ function MatchBlock({ match, headline }: MatchResultProps) {
       className="group flex items-center gap-3.5 border-shale-700 border-t py-3 lg:block lg:border-t-0 lg:py-0"
     >
       <span
-        className={`clip-slant flex h-18 w-24 shrink-0 flex-col items-center justify-center border-b-[6px] font-semibold leading-tight transition-[filter] [--slant:0.5rem] group-hover:brightness-110 lg:h-34 lg:w-auto lg:[--slant:1rem] ${SCORE_FILL[match.outcome]}`}
+        className={`clip-slant flex h-18 w-24 shrink-0 flex-col items-center justify-center border-b-[6px] font-semibold leading-tight transition-[filter] [--slant:0.5rem] group-hover:brightness-110 lg:h-34 lg:w-auto lg:[--slant:1rem] ${OUTCOME_FILL[match.outcome]}`}
       >
         <Score
           match={match}
@@ -121,7 +119,11 @@ export function MatchBlocks({
  * One Match in a list, linking to its page: a small score, the result in
  * words, the Opponent and the headline, with anything unusual after it.
  */
-export function MatchRow({ match, headline }: MatchResultProps) {
+export function MatchRow({
+  match,
+  headline,
+  title = match.opponent.name,
+}: MatchRowProps) {
   const note = matchNote(match);
   return (
     <Link
@@ -130,7 +132,7 @@ export function MatchRow({ match, headline }: MatchResultProps) {
     >
       <span className="flex w-19 shrink-0 flex-col items-center gap-x-3.5 sm:w-31 sm:flex-row">
         <span
-          className={`flex h-9 w-full items-center justify-center border-b-[3px] sm:w-19 sm:shrink-0 ${SCORE_FILL[match.outcome]}`}
+          className={`flex h-9 w-full items-center justify-center border-b-[3px] sm:w-19 sm:shrink-0 ${OUTCOME_FILL[match.outcome]}`}
         >
           <Score match={match} className="text-2xl" />
         </span>
@@ -140,7 +142,7 @@ export function MatchRow({ match, headline }: MatchResultProps) {
       </span>
       <span className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-x-3.5">
         <span className="wrap-anywhere block font-semibold leading-snug group-hover:underline sm:w-40 sm:shrink-0">
-          {match.opponent.name}
+          {title}
         </span>
         <span className="wrap-anywhere block min-w-0 text-base text-ink-soft leading-snug">
           {headline}{" "}

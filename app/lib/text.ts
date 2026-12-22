@@ -30,8 +30,19 @@ export function firstSentence(text: string): string {
  * that sentence. Empty when there is nothing more.
  */
 export function afterFirstSentence(text: string): string {
-  const [lead = "", next = ""] = paragraphs(text);
-  return lead.slice(firstSentence(text).length).trim() || next;
+  const [next = ""] = paragraphs(restOfText(text));
+  return next;
+}
+
+/**
+ * Everything after the first sentence, paragraphs and all, for a page that
+ * opens on that sentence and gives the full piece lower down. Empty when
+ * there is nothing more.
+ */
+export function restOfText(text: string): string {
+  const [lead = "", ...others] = paragraphs(text);
+  const rest = lead.slice(firstSentence(text).length).trim();
+  return [rest, ...others].filter(Boolean).join("\n\n");
 }
 
 /** Prose cut into sentences, each ending with its ".", "!" or "?" where a word ends there. */

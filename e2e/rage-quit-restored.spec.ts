@@ -52,9 +52,9 @@ test("a rage quit EA recorded as 3-0 shows the real score", async ({
   });
 
   await page.goto(`/matches/${awarded.match.matchId}`);
-  await expect(page.getByRole("region", { name: "Score" })).toContainText(
-    "A Bloo Bloo 2, Bunch of bums 0",
-  );
+  await expect(
+    page.getByRole("region", { name: "Score" }).getByTestId("score"),
+  ).toContainText("2–0");
   const note = page.getByRole("complementary", { name: "Rage quit" });
   await expect(note).toContainText(
     "This is the score when they left. EA records it as 3-0.",

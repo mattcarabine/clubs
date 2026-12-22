@@ -135,10 +135,7 @@ export default function Analysis({ loaderData }: Route.ComponentProps) {
       )}
       <FilterBar filter={filter} />
       {record.played > 0 && (
-        <section
-          aria-label="Our record"
-          className="mb-6 border-sound-700 border-t-2 bg-shale-900 px-3 py-3 sm:px-4"
-        >
+        <section aria-label="Our record" className="mb-8">
           <RecordStrip record={record} />
         </section>
       )}

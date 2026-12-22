@@ -299,7 +299,7 @@ test("Compare sets two squad members side by side in a job both have done", asyn
 test("Analysis judges each job on its own", async ({ page }) => {
   await page.goto("/analysis");
 
-  const splits = "Squad Members in Wins against draws and defeats";
+  const splits = "Squad members in wins against draws and defeats";
   await expect(
     await cell(page, splits, /Moved Mover\s*Up front/, "Played W"),
   ).toHaveText("12");
@@ -308,7 +308,7 @@ test("Analysis judges each job on its own", async ({ page }) => {
     table(page, splits).getByRole("rowheader", { name: MOVER.name }),
   ).toHaveCount(1);
   await expect(
-    page.getByRole("region", { name: "Squad Members", exact: true }),
+    page.getByRole("region", { name: "Squad members", exact: true }),
   ).toContainText("Moved Mover in defensive midfield (6)");
 
   // Up front no opponent compares; in defensive midfield the opposing one does.

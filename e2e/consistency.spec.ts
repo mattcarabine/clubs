@@ -75,7 +75,7 @@ async function cell(page: Page, table: string, name: string, header: string) {
     .nth(index - 1);
 }
 
-const ANALYSIS_TABLE = "Squad Members in Wins against draws and defeats";
+const ANALYSIS_TABLE = "Squad members in wins against draws and defeats";
 
 /** One stat's row in Compare's tale of the tape. */
 function tapeRow(page: Page, label: string) {

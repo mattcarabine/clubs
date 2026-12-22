@@ -412,7 +412,7 @@ test("the Squad members table has a row for each job someone has done 10 times, 
   ]);
 
   await page.goto("/analysis");
-  const table = "Squad Members in Wins against draws and defeats";
+  const table = "Squad members in wins against draws and defeats";
   await expect(tableRow(page, table, STAR.name)).toHaveCount(2);
   for (const [job, wins, dropped] of [
     ["Up front", "6", "4"],
@@ -431,7 +431,7 @@ test("the Squad members table has a row for each job someone has done 10 times, 
   await expect(tableRow(page, table, ROCK.name)).toHaveCount(1);
   await expect(tableRow(page, table, ROCK.name)).toContainText("In goal");
   await expect(tableRow(page, table, BENCH.name)).toHaveCount(0);
-  await expect(region(page, "Squad Members")).toContainText(
+  await expect(region(page, "Squad members")).toContainText(
     "Left out with fewer than 10 matches in a job: Bench Warmer up front (1), Star Striker in goal (1).",
   );
 });
@@ -444,7 +444,7 @@ test("with nobody at 10 matches in one job, the Squad members table says so", as
   await recordPositions(fakeEa, triggerPoll, ["W", "W", "L"], ["L", "L", "W"]);
   await page.goto("/analysis");
   await expect(
-    region(page, "Squad Members").getByText(
+    region(page, "Squad members").getByText(
       "Nobody has played 10 matches in one job in these filters.",
     ),
   ).toBeVisible();

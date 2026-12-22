@@ -49,7 +49,7 @@ test.describe("player profile", () => {
     const block = region(page, "EA totals");
     await expect(
       block.getByText(
-        "EA's own numbers, including matches from before tracking began. The job and filters above don't change them.",
+        "EA's own numbers, including matches from before this site started. The job and filters above don't change them.",
       ),
     ).toBeVisible();
 

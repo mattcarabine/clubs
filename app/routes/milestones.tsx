@@ -1,9 +1,9 @@
 /**
- * Milestones (`/milestones`, CLUBS-36, redesigned in CLUBS-51): the club's
- * records up top (CLUBS-77), then its leaders (the honours, then graft and
- * discipline), then the latest landmarks, feats, streaks and records, newest first, grouped by Session and
- * then by Match, so each Match's score strip shows once with its Milestones
- * under it. Filter by kind with `?type=` and
+ * Milestones (`/milestones`, CLUBS-36, CLUBS-51, CLUBS-116): the club's
+ * records up top (CLUBS-77), then its leaders (the honours beside graft and
+ * discipline), then the landmarks, feats, streaks and records, newest first
+ * and a page at a time, grouped by Session and then by Match, so each Match
+ * shows once with its Milestones under it. Filter by kind with `?type=` and
  * to Our Club or one Squad Member with `?who=`; the two combine. Milestones
  * ignore the stats filter, like EA's totals, so there is no FilterBar.
  */
@@ -16,26 +16,34 @@ import {
   chipClassName,
   EmptyState,
   LondonTime,
-  MatchScoreBar,
-  MilestoneRow,
+  MatchRow,
+  MilestoneList,
+  MoreLink,
   PageHeader,
+  Pagination,
   ScrollRail,
+  SectionHeading,
 } from "~/components";
 import { getDb } from "~/db/client";
+import { formatLondonDate } from "~/lib/london-time";
 import { pageMeta } from "~/lib/page-meta";
+import { pageCount, parsePage } from "~/lib/pagination";
 import { sessionPath } from "~/lib/paths";
 import {
+  countMilestones,
   getClubLeaders,
   getClubRecords,
   listMilestonePlayers,
   listMilestones,
-  MILESTONE_PAGE_SIZE,
   type MilestoneCategory,
   type MilestoneEntry,
   type MilestoneQuery,
 } from "~/stats";
 
 import type { Route } from "./+types/milestones";
+
+/** How many Milestones a page of the feed has. */
+const PAGE_SIZE = 30;
 
 /** The `who` value for Our Club's Milestones. */
 const CLUB = "club";
@@ -52,7 +60,7 @@ export function meta({ location }: Route.MetaArgs) {
   return pageMeta({
     title: "A Bloo Bloo — Milestones",
     description:
-      "The club's records and leaders, then landmarks, standout performances, streaks and club records, Session by Session.",
+      "The club's records and leaders, then landmarks, standout performances, streaks and club records, session by session.",
     path: location.pathname,
   });
 }
@@ -72,22 +80,29 @@ export async function loader({ request }: Route.LoaderArgs) {
   else if (players.some((p) => p.playerId === who)) {
     query = { playerId: who as string };
   }
-  const milestones = await listMilestones(db, env.EA_CLUB_NAME, {
-    who: query,
-    category: type,
-  });
+  const page = parsePage(params);
+  const [milestones, total] = await Promise.all([
+    listMilestones(db, env.EA_CLUB_NAME, {
+      who: query,
+      category: type,
+      limit: PAGE_SIZE,
+      offset: (page - 1) * PAGE_SIZE,
+    }),
+    countMilestones(db, { who: query, category: type }),
+  ]);
   return {
-    clubName: env.EA_CLUB_NAME,
     leaders,
     records,
     players,
     selected: { who: query === undefined ? null : who, type: type ?? null },
     milestones,
+    page,
+    pages: pageCount(total, PAGE_SIZE),
   };
 }
 
 export default function Milestones({ loaderData }: Route.ComponentProps) {
-  const { clubName, leaders, records, players, selected, milestones } =
+  const { leaders, records, players, selected, milestones, page, pages } =
     loaderData;
   const filtered = selected.who !== null || selected.type !== null;
   const href = (change: Partial<typeof selected>) =>
@@ -96,87 +111,106 @@ export default function Milestones({ loaderData }: Route.ComponentProps) {
     <>
       <PageHeader
         title="Milestones"
-        subtitle={`The club's records and who leads it, then landmarks, standout performances and new records, newest first: the latest ${MILESTONE_PAGE_SIZE} at most`}
+        subtitle="The club's records, who leads what, and every landmark as it happened."
       />
-      <ClubRecords
-        records={records}
-        subtitle="Our best and worst since records began"
-      />
-      <ClubLeaders
-        boards={leaders.filter((b) => b.group === "honours")}
-        subtitle="EA's career totals; Perfect ratings since tracking began"
-      />
-      <ClubLeaders
-        title="Graft and discipline"
-        boards={leaders.filter((b) => b.group === "graft")}
-        subtitle="Recorded Matches since tracking began"
-      />
-      <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:gap-8">
-        <FilterLinks
-          label="Milestone type"
-          options={[
-            {
-              key: "all",
-              label: "All",
-              to: href({ type: null }),
-              on: !selected.type,
-            },
-            ...TYPES.map(({ type, label }) => ({
-              key: type,
-              label,
-              to: href({ type }),
-              on: selected.type === type,
-            })),
-          ]}
+      <div className="grid grid-cols-1 gap-12">
+        <ClubRecords
+          records={records}
+          subtitle="Our best and worst since this site started keeping count."
         />
-        <FilterLinks
-          label="Whose Milestones"
-          options={[
-            {
-              key: "all",
-              label: "All",
-              to: href({ who: null }),
-              on: !selected.who,
-            },
-            {
-              key: CLUB,
-              label: "Club",
-              to: href({ who: CLUB }),
-              on: selected.who === CLUB,
-            },
-            ...players.map((p) => ({
-              key: p.playerId,
-              label: p.name,
-              to: href({ who: p.playerId }),
-              on: selected.who === p.playerId,
-            })),
-          ]}
-        />
-      </div>
-      {milestones.length === 0 ? (
-        filtered ? (
-          <EmptyState
-            title="No Milestones match"
-            description="Nothing recorded fits this type and Squad Member yet. Pick All to see every Milestone."
+        <div className="grid grid-cols-1 gap-x-12 gap-y-10 lg:grid-cols-2">
+          <ClubLeaders
+            boards={leaders.filter((b) => b.group === "honours")}
+            subtitle="EA's career totals, with perfect ratings from the matches on this site."
           />
-        ) : (
-          <EmptyState
-            title="No Milestones yet"
-            description="Each Poll checks new Matches for landmarks (a 50th goal, a 100th Win), standout performances and club records, and lists them here."
+          <ClubLeaders
+            title="Graft and discipline"
+            boards={leaders.filter((b) => b.group === "graft")}
+            subtitle="From the matches on this site."
           />
-        )
-      ) : (
-        <div className="flex flex-col gap-10">
-          {groupMilestones(milestones).map((session) => (
-            <SessionMilestones
-              key={session.sessionId}
-              clubName={clubName}
-              session={session}
-            />
-          ))}
         </div>
-      )}
+        <section aria-label="Every milestone">
+          <SectionHeading
+            title="Every milestone"
+            subtitle="Newest first. Runs and records count from when this site started."
+          />
+          <div className="my-5 flex flex-col gap-3 lg:flex-row lg:gap-8">
+            <FilterLinks
+              label="Type"
+              options={[
+                {
+                  key: "all",
+                  label: "All",
+                  to: href({ type: null }),
+                  on: !selected.type,
+                },
+                ...TYPES.map(({ type, label }) => ({
+                  key: type,
+                  label,
+                  to: href({ type }),
+                  on: selected.type === type,
+                })),
+              ]}
+            />
+            <FilterLinks
+              label="Who"
+              options={[
+                {
+                  key: "all",
+                  label: "Everyone",
+                  to: href({ who: null }),
+                  on: !selected.who,
+                },
+                {
+                  key: CLUB,
+                  label: "The club",
+                  to: href({ who: CLUB }),
+                  on: selected.who === CLUB,
+                },
+                ...players.map((p) => ({
+                  key: p.playerId,
+                  label: p.name,
+                  to: href({ who: p.playerId }),
+                  on: selected.who === p.playerId,
+                })),
+              ]}
+            />
+          </div>
+          {milestones.length === 0 && (
+            <NoMilestones filtered={filtered} page={page} />
+          )}
+          {groupMilestones(milestones).map((session) => (
+            <SessionMilestones key={session.sessionId} session={session} />
+          ))}
+          <Pagination page={page} pages={pages} noun="milestones" />
+        </section>
+      </div>
     </>
+  );
+}
+
+function NoMilestones({ filtered, page }: { filtered: boolean; page: number }) {
+  if (page > 1) {
+    return (
+      <EmptyState
+        title="No milestones on this page"
+        description="This page is past our first milestone."
+      />
+    );
+  }
+  if (filtered) {
+    return (
+      <EmptyState
+        title="No milestones match"
+        description="Nothing of this type for them yet. Pick All and Everyone to see the lot."
+      />
+    );
+  }
+  return (
+    <EmptyState
+      title="No milestones yet"
+      description="A 50th goal, a 100th win, a hat-trick or a club record shows up here within a few minutes of full time."
+    />
   );
 }
 
@@ -230,7 +264,6 @@ interface MatchGroup {
 interface SessionGroup {
   sessionId: string;
   day: Date;
-  count: number;
   matches: MatchGroup[];
 }
 
@@ -248,12 +281,10 @@ function groupMilestones(
       session = {
         sessionId: m.sessionId,
         day: m.achievedAt,
-        count: 0,
         matches: [],
       };
       sessions.set(m.sessionId, session);
     }
-    session.count++;
     let match = session.matches.find(
       (g) => g.match.matchId === m.match.matchId,
     );
@@ -266,63 +297,34 @@ function groupMilestones(
   return [...sessions.values()];
 }
 
-function SessionMilestones({
-  clubName,
-  session,
-}: {
-  clubName: string;
-  session: SessionGroup;
-}) {
-  const headingId = `session-${session.sessionId}`;
+/** A Session's Milestones: when on the left, each Match with what happened in it on the right. */
+function SessionMilestones({ session }: { session: SessionGroup }) {
   return (
-    <section aria-labelledby={headingId}>
-      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-shale-700 border-b pb-2">
-        <span className="clip-slant-r bg-rave py-1 pr-4 pl-2 font-display font-extrabold text-base text-shale-950 uppercase leading-none tracking-wide [--slant:0.5rem]">
-          Session
-        </span>
-        <h2
-          id={headingId}
-          className="font-display font-extrabold text-2xl text-ink uppercase leading-none tracking-wide"
-        >
+    <section
+      aria-label={`Session, ${formatLondonDate(session.day)}`}
+      className="grid grid-cols-1 gap-x-12 gap-y-3 border-shale-600 border-t py-6 lg:grid-cols-[13rem_minmax(0,1fr)]"
+    >
+      <div>
+        <h3 className="font-bold text-xl leading-snug">
           <LondonTime date={session.day} format="day" />
-        </h2>
-        <span className="text-ink-muted text-sm">
-          {session.count === 1 ? "1 Milestone" : `${session.count} Milestones`}
-        </span>
-        <Link
+        </h3>
+        <MoreLink
           to={sessionPath(session.sessionId)}
-          className="font-display font-bold text-lg text-sound-300 uppercase tracking-wide hover:text-ink sm:ml-auto"
+          className="mt-1 text-base"
         >
-          Session details <span aria-hidden>›</span>
-        </Link>
+          More about this session
+        </MoreLink>
       </div>
-      <div className="flex flex-col gap-6">
+      <ul className="flex min-w-0 flex-col gap-4">
         {session.matches.map(({ match, milestones }) => (
-          <div
-            key={match.matchId}
-            className="grid gap-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-4"
-          >
-            <Link
-              to={`/matches/${match.matchId}`}
-              aria-label={`Match v ${match.opponent.name}, ${match.goalsFor}-${match.goalsAgainst}`}
-              className="block self-start hover:opacity-90 lg:sticky lg:top-24"
-            >
-              <MatchScoreBar
-                clubName={clubName}
-                match={match}
-                when={<LondonTime date={match.playedAt} format="moment" />}
-              />
-            </Link>
-            <ul className="flex flex-col gap-2">
-              {milestones.map((milestone) => (
-                <li key={milestone.id}>
-                  <MilestoneRow milestone={milestone} />
-                </li>
-              ))}
-            </ul>
-          </div>
+          <li key={match.matchId}>
+            <MatchRow match={match} />
+            <div className="border-shale-700 border-l-2 pl-4">
+              <MilestoneList milestones={milestones} showMatch={false} />
+            </div>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }

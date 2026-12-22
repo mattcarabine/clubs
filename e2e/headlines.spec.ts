@@ -6,6 +6,9 @@ import { matchList } from "./support/match-list.ts";
 import { expect, test } from "./support/test.ts";
 import { SESSION_CLOCK, serveSession } from "./support/writeups.ts";
 
+/** CLUBS-22's moment format, e.g. "Sat 17 Oct, 22:49". */
+const MOMENT = /^\w{3} \d{1,2} \w{3}( \d{4})?, \d{2}:\d{2}$/;
+
 test.use({ pollAt: SESSION_CLOCK });
 
 // CLUBS-43: a tabloid headline per Match, written with the Session's recap.
@@ -92,9 +95,9 @@ test("without a headline the score line shows on its own", async ({
   await expect(row).toHaveText(/^\d–\dWon.+\d{2}:\d{2}$/);
 
   await page.goto(`/matches/${matchId}`);
-  await expect(page.getByRole("region", { name: "Score" })).toContainText(
-    "A Bloo Bloo",
-  );
+  await expect(
+    page.getByRole("region", { name: "Score" }).getByRole("paragraph"),
+  ).toHaveText([/^\d–\dWon$/, MOMENT]);
   expect(await ogDescription(page)).toMatch(/^League · /);
 });
 

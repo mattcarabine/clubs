@@ -13,6 +13,11 @@ export function playerJobPath(playerId: string, job: Job | null): string {
   return job === null ? path : `${path}?job=${job}`;
 }
 
+/** An Opponent's page. */
+export function opponentPath(clubId: string): string {
+  return `/opponents/${clubId}`;
+}
+
 /** A Match's page. */
 export function matchPath(matchId: string): string {
   return `/matches/${matchId}`;

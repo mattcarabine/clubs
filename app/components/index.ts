@@ -32,6 +32,7 @@ export {
 } from "./charts/step-chart";
 export { WinRateBarChart } from "./charts/win-rate-bar-chart";
 export { Chip, ChipGroup, chipClassName } from "./chip";
+export { ClubCrest } from "./club-crest";
 export { ClubLeaders } from "./club-leaders";
 export { ClubRecords } from "./club-records";
 export {
@@ -52,26 +53,18 @@ export { Disclosure } from "./disclosure";
 export { EmptyState } from "./empty-state";
 export { FilterBar } from "./filter-bar";
 export { FormBadge } from "./form-badge";
-export { FormGuide } from "./form-guide";
 export { FormWatch } from "./form-watch";
-export { HeadToHeadBar, type HeadToHeadRecord } from "./head-to-head-bar";
-export { PageHeader, PageTitle, SectionHeading } from "./headings";
+export { PageHeader, PageLede, PageTitle, SectionHeading } from "./headings";
 export { JobFilter, JobPicker, usePickJob } from "./job-picker";
 export { LastUpdatedBadge } from "./last-updated-badge";
 export { LondonTime } from "./london-time";
-export { MatchHeadline } from "./match-headline";
-export { MatchBlocks, MatchRow } from "./match-result";
-export { MatchScoreBar } from "./match-score-bar";
-export {
-  MilestoneCard,
-  type MilestoneCardData,
-  MilestoneList,
-  MilestoneRow,
-} from "./milestone-card";
+export { MatchBlocks, MatchRow, matchNote } from "./match-result";
+export { type MilestoneItemData, MilestoneList } from "./milestone-list";
 export { MoreLink } from "./more-link";
-export { OutcomeBadge } from "./outcome-badge";
+export { OUTCOME_FILL } from "./outcome-fill";
+export { Pagination, usePageLink } from "./pagination";
 export { PERFORMER_COLUMNS } from "./performer-columns";
-export { PlayerChip } from "./player-chip";
+export { PlayerName } from "./player-name";
 export {
   Popover,
   PopoverCaret,
@@ -80,7 +73,6 @@ export {
   popoverTriggerProps,
   usePopover,
 } from "./popover";
-export { RageQuitBadge } from "./rage-quit-badge";
 export { RecordStrip } from "./record-strip";
 export { BackLink, isNotFound, RouteError } from "./route-error";
 export {
@@ -89,11 +81,6 @@ export {
   ROW_HEADER_LINK,
   useRowLink,
 } from "./row-link";
-export {
-  ScoreBar,
-  type ScoreBarSide,
-  type ScoreBarStat,
-} from "./score-bar";
 export { ScrollRail } from "./scroll-rail";
 export { LoadingState, Skeleton } from "./skeleton";
 export { StandingWord } from "./standing-word";
@@ -106,7 +93,6 @@ export {
   TaleOfTheTape,
   type TapeRow,
 } from "./tale-of-the-tape";
-export { UPSET_FILL, UpsetBadge, upsetLabel } from "./upset-badge";
 export {
   type VersusBar,
   VersusBars,

@@ -107,7 +107,7 @@ const STATS: Readonly<Record<LeaderStat, StatDefinition>> = {
   },
   motm: {
     group: "honours",
-    label: "Man of the Match",
+    label: "Man of the match",
     value: (c) => c.career?.manOfTheMatch ?? null,
     figure: String,
   },
@@ -119,7 +119,7 @@ const STATS: Readonly<Record<LeaderStat, StatDefinition>> = {
   },
   appearances: {
     group: "honours",
-    label: "Appearances",
+    label: "Matches played",
     value: (c) => c.career?.gamesPlayed ?? null,
     figure: String,
   },

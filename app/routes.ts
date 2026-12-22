@@ -9,7 +9,7 @@ export default [
   route("trends", "routes/to-analysis.ts"),
   route("analysis", "routes/analysis/route.tsx"),
   route("matches", "routes/to-matches.ts", { id: "matches-redirect" }),
-  route("matches/:matchId", "routes/match.tsx"),
+  route("matches/:matchId", "routes/match/route.tsx"),
   route("milestones", "routes/milestones.tsx"),
   route("sessions", "routes/to-matches.ts", { id: "sessions-redirect" }),
   route("sessions/:sessionId", "routes/session.tsx"),

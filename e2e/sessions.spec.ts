@@ -106,7 +106,7 @@ test("a Session links to its page and a Match row to its Match page", async ({
   await older.getByRole("link", { name: / about this session$/ }).click();
   await expect(page).toHaveURL(new RegExp(`/sessions/${SESSIONS.older[0]}$`));
   await expect(
-    page.getByRole("heading", { level: 1, name: "Session" }),
+    page.getByRole("heading", { level: 1, name: "Won 1, lost 1" }),
   ).toBeVisible();
 
   await page.goBack();
@@ -201,9 +201,13 @@ test("the Session page shows its Matches in order, a leaderboard and its record"
   await page.goto(`/sessions/${SESSIONS.older[0]}`);
 
   await expect(page.getByRole("link", { name: "All Matches" })).toBeVisible();
-  const record = page.getByRole("region", { name: "Record" });
-  await expect(record.getByText("Won 1, drawn 0, lost 1")).toBeAttached();
-  await expect(record.getByText("50% won")).toBeVisible();
+  // It opens on its record, in words, with the day above it.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Won 1, lost 1",
+  );
+  await expect(page.getByRole("main").locator("header")).toContainText(
+    "Session on ",
+  );
 
   // Oldest first, and only this Session's.
   const matches = matchLinks(page.getByRole("region", { name: "Matches" }));
@@ -217,7 +221,7 @@ test("the Session page shows its Matches in order, a leaderboard and its record"
     `/matches/${SESSIONS.older[1]}`,
   );
 
-  const table = page.getByRole("table", { name: "Session leaderboard" });
+  const table = page.getByRole("table", { name: "Who played" });
   // Header plus one row each: Kabeeble played twice and scored twice, Trevor once.
   await expect(table.getByRole("row")).toHaveCount(3);
   // Cells after the name: Played, G, A, G+A, Rating, MOTM.
@@ -229,9 +233,12 @@ test("the Session page shows its Matches in order, a leaderboard and its record"
   await expect(cells(TREV.name).nth(0)).toHaveText("1");
   await expect(cells(TREV.name).nth(1)).toHaveText("0");
   await expect(cells(TREV.name).nth(4)).toHaveText("6.5");
-  await expect(
-    page.getByRole("region", { name: "Session form" }),
-  ).toContainText("3 points");
+
+  // The running points wait behind "More numbers".
+  const points = page.getByRole("region", { name: "Points as it went" });
+  await expect(points).toBeHidden();
+  await page.getByText("More numbers from this session").click();
+  await expect(points).toBeVisible();
 });
 
 test("the Session page compares the Session with the usual once there are 3 other Matches", async ({
@@ -240,10 +247,10 @@ test("the Session page compares the Session with the usual once there are 3 othe
   triggerPoll,
 }) => {
   await recordTwoSessions(fakeEa, triggerPoll);
-  const usual = page.getByRole("region", { name: "Compared with your usual" });
+  const usual = page.getByRole("region", { name: "Beside our usual" });
   // Two other Matches say too little.
   await page.goto(`/sessions/${SESSIONS.newer[0]}`);
-  await expect(page.getByRole("region", { name: "Record" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Matches" })).toBeVisible();
   await expect(usual).toHaveCount(0);
 
   await fakeEa.addMatch(
@@ -254,8 +261,9 @@ test("the Session page compares the Session with the usual once there are 3 othe
   );
   await triggerPoll();
   await page.reload();
+  await page.getByText("More numbers from this session").click();
   const table = usual.getByRole("table", {
-    name: "This Session against the usual",
+    name: "Beside our usual",
   });
   await expect(table.getByRole("row", { name: /^Goals per 90/ })).toBeVisible();
   await expect(
@@ -278,7 +286,7 @@ test("the home page opens on tonight's Session and a Match links to its Session"
   await expect(page).toHaveURL(new RegExp(`/sessions/${SESSIONS.newer[0]}$`));
 
   await page.goto(`/matches/${SESSIONS.older[1]}`);
-  await page.getByRole("link", { name: "This Match's Session" }).click();
+  await page.getByRole("link", { name: "The rest of the session" }).click();
   await expect(page).toHaveURL(new RegExp(`/sessions/${SESSIONS.older[0]}$`));
 });
 

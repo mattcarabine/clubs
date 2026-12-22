@@ -13,7 +13,7 @@ export function Skeleton({ className = "h-4 w-full" }: SkeletonProps) {
   );
 }
 
-/** Announces loading once and lays out skeletons for a typical panel: score bar, tiles, rows. */
+/** Announces loading once and lays out skeletons for a typical panel: a heading, tiles, rows. */
 export function LoadingState({
   label = "Loading",
   rows = 4,
