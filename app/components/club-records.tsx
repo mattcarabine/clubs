@@ -1,21 +1,20 @@
-import { useId } from "react";
 import { Link } from "react-router";
 
 import { londonDateKey } from "~/lib/london-time";
 import { fadeAttributes, useScrollFade } from "~/lib/use-scroll-fade";
 import type { ClubRecord, RecordWhen } from "~/stats/club-records";
 
+import { SectionHeading } from "./headings";
 import { LondonTime } from "./london-time";
+import { Tag } from "./tag";
 
 /**
- * Our Club's records since records began (CLUBS-77), as broadcast record
- * boards like `ClubLeaders`: a slanted tab names the record, its figure is a
- * scoreboard numeral, and a line and a date say where it came from. A run
- * still going is tagged "Still going". The low points (heaviest defeat,
- * longest winless run) take a `loss` tab and rule. On phones one row of
- * compact boards (no dates) that scrolls sideways (its clipped edge fades);
- * a grid from `sm`. The whole
- * board links to the Match or Session when there is one. Hidden with none.
+ * Our Club's records since records began (CLUBS-77): what each is, its figure,
+ * where it came from and when. A run still going is tagged "Still going", and
+ * the low points (heaviest defeat, longest winless run) sit under a `loss`
+ * rule. On phones one row of compact boards (no dates) that scrolls sideways
+ * (its clipped edge fades); a grid from `sm`. The whole board links to the
+ * Match or Session when there is one. Hidden with none.
  */
 export function ClubRecords({
   records,
@@ -25,23 +24,14 @@ export function ClubRecords({
   subtitle?: string;
 }) {
   const [ref, edges] = useScrollFade<HTMLUListElement>();
-  const headingId = useId();
   if (records.length === 0) return null;
   return (
-    <section aria-labelledby={headingId} className="mb-6 sm:mb-8">
-      <div className="mb-3">
-        <h2
-          id={headingId}
-          className="font-display font-extrabold text-3xl text-ink uppercase leading-none tracking-wide"
-        >
-          Club records
-        </h2>
-        {subtitle && <p className="mt-1 text-ink-muted text-sm">{subtitle}</p>}
-      </div>
+    <section aria-label="Club records">
+      <SectionHeading title="Club records" subtitle={subtitle} />
       <ul
         ref={ref}
         {...fadeAttributes(edges)}
-        className="scroll-fade flex snap-x gap-2 overflow-x-auto [scrollbar-width:none] sm:grid sm:grid-cols-3 sm:gap-3 sm:overflow-visible lg:grid-cols-4 xl:grid-cols-6"
+        className="scroll-fade flex snap-x gap-4 overflow-x-auto [scrollbar-width:none] sm:grid sm:grid-cols-3 sm:gap-x-6 sm:gap-y-5 sm:overflow-visible lg:grid-cols-4 xl:grid-cols-6"
       >
         {records.map((record) => (
           <RecordTile key={record.id} record={record} />
@@ -54,39 +44,30 @@ export function ClubRecords({
 function RecordTile({ record }: { record: ClubRecord }) {
   const body = (
     <>
-      <h3
-        className={`clip-slant-r self-start py-1 pr-4 pl-3 font-display font-extrabold text-shale-950 text-sm uppercase leading-none tracking-wide [--slant:0.4rem] ${record.low ? "bg-loss" : "bg-rave"}`}
-      >
-        {record.label}
-      </h3>
-      <span className="mt-2 block px-3 font-display font-extrabold text-4xl text-ink italic tabular leading-none sm:text-5xl">
+      <h3 className="text-ink-soft text-sm leading-snug">{record.label}</h3>
+      <span className="mt-1 block font-display font-extrabold text-4xl leading-none group-hover:underline group-hover:decoration-2 group-hover:underline-offset-4 sm:text-5xl">
         {record.figure}
       </span>
-      <span className="mt-1 truncate px-3 text-ink-soft text-sm group-hover:text-ink sm:line-clamp-2 sm:whitespace-normal">
+      <span className="mt-1.5 truncate text-ink-soft text-sm leading-snug sm:line-clamp-2 sm:whitespace-normal">
         {record.note}
       </span>
-      <span className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pt-2 text-ink-muted text-xs">
-        {record.when && (
-          <span className="hidden sm:inline">
-            <When when={record.when} />
-          </span>
-        )}
-        {record.ongoing && (
-          <span className="clip-slant bg-rave px-2 py-0.5 font-display font-bold text-shale-950 text-xs uppercase tracking-wide [--slant:0.2rem]">
-            Still going
-          </span>
-        )}
-      </span>
+      {record.when && (
+        <span className="mt-0.5 hidden text-ink-muted text-sm sm:block">
+          <When when={record.when} />
+        </span>
+      )}
+      {record.ongoing && (
+        <span className="mt-1.5">
+          <Tag>Still going</Tag>
+        </span>
+      )}
     </>
   );
-  const className = `flex min-w-0 flex-1 flex-col border-t-2 bg-shale-900 pb-3 ${record.low ? "border-loss" : "border-rave"}`;
+  const className = `flex min-w-0 flex-1 flex-col border-t-2 pt-2.5 ${record.low ? "border-loss" : "border-shale-600"}`;
   return (
-    <li className="flex w-40 shrink-0 snap-start sm:w-auto">
+    <li className="flex w-36 shrink-0 snap-start sm:w-auto">
       {record.href ? (
-        <Link
-          to={record.href}
-          className={`group ${className} hover:bg-shale-800`}
-        >
+        <Link to={record.href} className={`group ${className}`}>
           {body}
         </Link>
       ) : (

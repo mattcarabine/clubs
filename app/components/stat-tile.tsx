@@ -9,7 +9,7 @@ export type StatDelta = {
 };
 
 type StatTileProps = {
-  /** Sentence case, no trailing colon, e.g. "Goals per Match". */
+  /** Sentence case, no trailing colon, e.g. "Goals per match". */
   label: string;
   /** Preformatted value, e.g. "2.4" or "61%". */
   value: ReactNode;
@@ -40,7 +40,9 @@ export function StatTile({
     <div
       className={[
         "relative flex min-w-0 flex-col gap-1 overflow-hidden border-t-2 p-4",
-        featured ? "border-rave bg-sound-900" : "border-shale-700 bg-shale-900",
+        featured
+          ? "border-sound-700 bg-sound-900"
+          : "border-shale-700 bg-shale-900",
       ].join(" ")}
     >
       <dt className="text-ink-soft text-sm">{label}</dt>

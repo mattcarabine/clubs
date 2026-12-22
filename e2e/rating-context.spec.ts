@@ -135,7 +135,7 @@ test("Compare says whether two Squad Members rise and fall together, or with the
   await expect(aboveTeam.locator("[data-figure]")).toHaveText(["+0.6", "−0.3"]);
 
   const panel = riseAndFall(page);
-  await expect(panel).toContainText("10 Matches both were rated together");
+  await expect(panel).toContainText("10 matches they both played");
   const straight = panel.locator("div").filter({ hasText: "Straight up" });
   await expect(straight.first()).toContainText("+0.96");
   await expect(straight.first()).toContainText("Rise and fall together");
@@ -185,8 +185,8 @@ test("Compare won't call it on too few Matches together", async ({
   );
   await page.goto(`/compare?players=${ALPHA.id},${BRAVO.id}`);
   const panel = riseAndFall(page);
-  await expect(panel).toContainText("Too few Matches together to call it");
+  await expect(panel).toContainText("Too few matches together to tell");
   await expect(panel).toContainText(
-    `${ALPHA.name} and ${BRAVO.name} have 3 rated Matches together; it takes 8.`,
+    `${ALPHA.name} and ${BRAVO.name} have 3 matches together. It takes 8.`,
   );
 });

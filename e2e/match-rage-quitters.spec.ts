@@ -10,6 +10,7 @@ import {
   withLineup,
 } from "./support/match-builders.ts";
 import { daysAgo } from "./support/record.ts";
+import { tapeFigures } from "./support/tape.ts";
 import { expect, test } from "./support/test.ts";
 
 // CLUBS-53: EA records a player who rage quits with 0 seconds, a 3.0 and
@@ -78,10 +79,11 @@ test("our player who rage quit is tagged, with dashes for stats", async ({
 
   // The 3.0 never drags our average rating down.
   await expect(
-    page
-      .getByRole("region", { name: "Match stats" })
-      .getByText(new RegExp(`^Average rating: ${CLUB_NAME} 8\\.0,`)),
-  ).toBeAttached();
+    tapeFigures(
+      page.getByRole("table", { name: "Match stats" }),
+      "Average rating",
+    ).first(),
+  ).toHaveText("8.0");
   await expect(page.getByRole("main")).not.toContainText("DNF");
 });
 

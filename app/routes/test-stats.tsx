@@ -12,20 +12,18 @@ import {
   type DataTableColumn,
   EmptyState,
   FilterBar,
+  MatchRow,
   PageHeader,
-  ScoreBar,
   SectionHeading,
   StatGrid,
   StatTile,
 } from "~/components";
 import { getDb } from "~/db/client";
-import { formatLondonDateTime } from "~/lib/london-time";
 import { pageMeta } from "~/lib/page-meta";
 import {
   clubRecord,
   type LeaderboardRow,
   listMatches,
-  rageQuitLabel,
   squadLeaderboard,
   statsFilterFromRequest,
 } from "~/stats";
@@ -55,7 +53,6 @@ export async function loader({ request }: Route.LoaderArgs) {
     squadLeaderboard(db, filter),
   ]);
   return {
-    clubName: env.EA_CLUB_NAME,
     filter,
     record,
     matches,
@@ -82,7 +79,7 @@ const LEADERBOARD_COLUMNS: DataTableColumn<LeaderboardRow>[] = [
 ];
 
 export default function TestStats({ loaderData }: Route.ComponentProps) {
-  const { clubName, filter, record, matches, leaderboard } = loaderData;
+  const { filter, record, matches, leaderboard } = loaderData;
   return (
     <>
       <PageHeader
@@ -116,26 +113,10 @@ export default function TestStats({ loaderData }: Route.ComponentProps) {
               description="No Matches fit these filters. Widen the Match Types or dates."
             />
           ) : (
-            <ul className="flex flex-col gap-4">
+            <ul className="divide-y divide-shale-700">
               {matches.map((match) => (
                 <li key={match.matchId}>
-                  <ScoreBar
-                    home={{
-                      name: clubName,
-                      score: match.goalsFor,
-                      isOurClub: true,
-                    }}
-                    away={{
-                      name: match.opponent.name,
-                      score: match.goalsAgainst,
-                    }}
-                    label={match.matchType}
-                    meta={[
-                      rageQuitLabel(match) ??
-                        formatLondonDateTime(match.playedAt),
-                    ]}
-                    outcome={match.outcome}
-                  />
+                  <MatchRow match={match} />
                 </li>
               ))}
             </ul>

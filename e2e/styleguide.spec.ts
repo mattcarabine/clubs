@@ -28,26 +28,6 @@ test("every component section renders", async ({ page }) => {
 
   const section = (id: string) => page.getByTestId(`sg-${id}`);
 
-  await expect(
-    section("score-bar").getByText("A Bloo Bloo 3, Northside Athletic 1"),
-  ).toBeAttached();
-  await expect(
-    section("score-bar")
-      .getByText("Northside Athletic", { exact: true })
-      .first(),
-  ).toBeVisible();
-  // CLUBS-31: a hero for every result.
-  for (const result of [
-    "Win",
-    "Draw",
-    "Loss",
-    "We rage quit",
-    "They rage quit",
-  ]) {
-    await expect(
-      section("score-bar").getByText(result, { exact: true }).first(),
-    ).toBeVisible();
-  }
   // CLUBS-114: the lead scores and the list rows, one of each result.
   for (const id of ["match-blocks", "match-rows"]) {
     for (const word of ["Won", "Drew", "Lost"]) {
@@ -58,12 +38,14 @@ test("every component section renders", async ({ page }) => {
   await expect(
     section("charts").getByRole("img", { name: "Division over time" }),
   ).toBeVisible();
+  await expect(section("record-strip")).toContainText("57% won");
   await expect(
-    section("form-guide").getByRole("list", {
-      name: "Form, oldest to newest: Win, Win, Draw, Loss, Win, Win",
-    }),
+    section("tale-of-the-tape").getByRole("table", { name: "Two clubs" }),
   ).toBeVisible();
-  await expect(section("player-chip").getByText("Kopite Kev")).toBeVisible();
+  await expect(
+    section("milestone-list").getByText("Kopite Kev: 50th goal"),
+  ).toBeVisible();
+  await expect(section("player-name").getByText("Kopite Kev")).toBeVisible();
   await expect(
     section("last-updated-badge").getByText("4 min ago"),
   ).toBeVisible();
@@ -83,7 +65,7 @@ test("every component section renders", async ({ page }) => {
   ).toBeVisible();
   await expect(
     section("charts").getByRole("slider", {
-      name: "Goals and assists by Appearance",
+      name: "Goals and assists by match played",
     }),
   ).toBeVisible();
   await expect(
@@ -130,16 +112,6 @@ test("has no horizontal page scroll, down to a 375px phone", async ({
     );
     expect(fits, `no horizontal scroll at ${width}px`).toBe(true);
   }
-});
-
-test("the head-to-head bar reads the record in words", async ({ page }) => {
-  await expect(
-    page
-      .getByTestId("sg-head-to-head-bar")
-      .getByText(
-        "A Bloo Bloo against Northside Athletic: 4 wins, 1 draw, 2 losses",
-      ),
-  ).toBeAttached();
 });
 
 test("the date-range picker opens its presets and calendar", async ({

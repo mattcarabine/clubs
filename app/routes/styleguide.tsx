@@ -14,25 +14,19 @@ import {
   Disclosure,
   EmptyState,
   FormBadge,
-  FormGuide,
-  HeadToHeadBar,
   JobPicker,
   LastUpdatedBadge,
   LineChart,
   LoadingState,
   MatchBlocks,
-  MatchHeadline,
   MatchRow,
-  MilestoneCard,
-  type MilestoneCardData,
-  MilestoneRow,
+  type MilestoneItemData,
+  MilestoneList,
   MixBar,
   MoreLink,
-  OutcomeBadge,
   PageHeader,
-  PlayerChip,
-  RageQuitBadge,
-  ScoreBar,
+  PlayerName,
+  RecordStrip,
   SectionHeading,
   Skeleton,
   SmallSampleTag,
@@ -45,10 +39,11 @@ import {
   type StepChartPoint,
   TabNav,
   Tag,
+  TaleOfTheTape,
+  type TapeRow,
   useColumnLayout,
   VersusBars,
 } from "~/components";
-import { crestUrl } from "~/ea/crest";
 import {
   type Job,
   type MatchType,
@@ -116,46 +111,30 @@ const MILESTONE_MATCH: MilestoneEntry["match"] = {
   skillRatings: { ours: null, opponent: null, oursBefore: null },
 };
 
-const SAMPLE_MILESTONES: MilestoneCardData[] = [
+const SAMPLE_MILESTONES: MilestoneItemData[] = [
   {
-    category: "landmark",
-    subject: "player",
+    id: 1,
     playerId: "sg-player",
     name: "Kopite Kev",
-    headline: "Kopite Kev — 50th goal",
-    badge: "Landmark",
-    figure: "50",
+    title: "50th goal",
     comment:
-      "Fifty up, and he brought it up with a tap-in he will pretend was a screamer. Three in his last two Matches says there is more to come.",
+      "Fifty up, and he brought it up with a tap-in he will pretend was a screamer. Three in his last two matches says there is more to come.",
     match: MILESTONE_MATCH,
-    sessionId: "sg-milestone",
   },
   {
-    category: "record",
-    subject: "club",
+    id: 2,
     playerId: null,
     name: "A Bloo Bloo",
-    headline: "A Bloo Bloo — Record Win, by 5 goals",
-    badge: "Record",
-    figure: "+5",
+    title: "Record win, by 5 goals",
     comment:
-      "A 6-1 hammering and the biggest Win since records began. Northside never laid a glove on us.",
+      "A 6-1 hammering and the biggest win since records began. Northside never laid a glove on us.",
     match: MILESTONE_MATCH,
-    sessionId: "sg-milestone",
   },
-  {
-    category: "streak",
-    subject: "player",
-    playerId: "sg-player",
-    name: "Kopite Kev",
-    headline: "Kopite Kev — Scored in 4 in a row",
-    badge: "Streak",
-    figure: "4",
-    comment:
-      "Four Matches, four games on the scoresheet. Defences have started marking the tap-in zone, and it has not helped.",
-    match: MILESTONE_MATCH,
-    sessionId: "sg-milestone",
-  },
+];
+
+const TAPE_ROWS: TapeRow[] = [
+  { label: "Goals", values: [12, 9], format: String, better: "higher" },
+  { label: "Fouls", values: [4, 1], format: String, better: "lower" },
 ];
 
 const SAMPLE_LEADERS: LeaderBoard[] = [
@@ -186,44 +165,6 @@ const SAMPLE_LEADERS: LeaderBoard[] = [
   },
 ];
 
-/** A hero for each result, including both rage quits, as /styleguide shows them. */
-const HERO_STATES: {
-  name: string;
-  matchType: MatchType;
-  outcome: Outcome;
-  dnf: boolean;
-  score: [number, number];
-}[] = [
-  {
-    name: "Kebab Over6pack",
-    matchType: "Playoff",
-    outcome: "L",
-    dnf: false,
-    score: [3, 7],
-  },
-  {
-    name: "Cosmos FC",
-    matchType: "League",
-    outcome: "D",
-    dnf: false,
-    score: [2, 2],
-  },
-  {
-    name: "The Oak Tree",
-    matchType: "League",
-    outcome: "W",
-    dnf: true,
-    score: [3, 0],
-  },
-  {
-    name: "Real Gravesend Rovers Football Club",
-    matchType: "League",
-    outcome: "L",
-    dnf: true,
-    score: [0, 3],
-  },
-];
-
 /** A Match for the score blocks and rows, whatever its result. */
 function result(
   outcome: Outcome,
@@ -251,7 +192,7 @@ const RESULTS = [
   result("L", "Real Gravesend Rovers Football Club", 0, 4, { dnf: true }),
 ];
 
-const HEADLINES = {
+const HEADLINES: Record<string, string> = {
   "Northside Athletic": "Northside go south as Kev bags a hat-trick",
   "Real Gravesend Rovers Football Club":
     "Bloos dig their own hole as Gravesend bury four in a night to forget",
@@ -318,7 +259,7 @@ const SQUAD: SquadRow[] = [
 const SQUAD_COLUMNS: DataTableColumn<SquadRow>[] = [
   {
     id: "name",
-    header: "Squad Member",
+    header: "Squad member",
     cell: (r) => r.name,
     sortValue: (r) => r.name,
     firstSort: "asc",
@@ -374,7 +315,7 @@ function CustomisableTable() {
         <ColumnPicker columns={SQUAD_COLUMNS} layout={layout} />
       </div>
       <DataTable
-        caption="Squad Members this Season"
+        caption="Squad members this season"
         columns={SQUAD_COLUMNS}
         layout={layout}
         rows={SQUAD}
@@ -464,85 +405,16 @@ export default function Styleguide() {
           ))}
         </ul>
         <div className="mt-6 grid gap-2">
-          <p className="font-display font-extrabold text-6xl text-ink uppercase italic leading-none">
+          <p className="font-display font-extrabold text-6xl leading-none">
             Full time 3–1
           </p>
-          <p className="font-display font-bold text-2xl text-ink-soft uppercase tracking-wide">
-            Sofia Sans Extra Condensed, for numerals and names
+          <p className="font-bold text-2xl">
+            Extra Condensed is for page titles, records and scores
           </p>
           <p className="max-w-prose text-ink-soft">
-            Sofia Sans carries tables and running text. It stays readable at
-            small sizes and has tabular figures, so columns of stats line up.
+            Sofia Sans carries everything else. It stays readable at small sizes
+            and has tabular figures, so columns of stats line up.
           </p>
-        </div>
-      </Section>
-
-      <Section id="score-bar" title="ScoreBar">
-        <div className="grid gap-10">
-          <ScoreBar
-            size="hero"
-            label="League"
-            meta={["Full time", "Sat 17 Oct, 22:30"]}
-            outcome="W"
-            home={{
-              name: "A Bloo Bloo",
-              score: 3,
-              isOurClub: true,
-              detail: "Skill rating 1632",
-            }}
-            away={{
-              name: "Northside Athletic",
-              score: 1,
-              crestUrl: crestUrl("99060111"),
-              detail: "Skill rating 1418",
-            }}
-            stats={[
-              { label: "Shots", home: "11", away: "6" },
-              { label: "Pass %", home: "83%", away: "72%" },
-              { label: "Tackles", home: "14", away: "9" },
-            ]}
-          />
-          {HERO_STATES.map((state) => (
-            <ScoreBar
-              key={state.name}
-              size="hero"
-              label={state.matchType}
-              meta={[
-                state.dnf ? (
-                  <RageQuitBadge key="quit" dnf outcome={state.outcome} />
-                ) : (
-                  "Full time"
-                ),
-                "Sat 17 Oct, 22:49",
-              ]}
-              outcome={state.outcome}
-              home={{
-                name: "A Bloo Bloo",
-                score: state.score[0],
-                isOurClub: true,
-              }}
-              away={{ name: state.name, score: state.score[1] }}
-            />
-          ))}
-          <div className="grid gap-3 lg:grid-cols-2">
-            <ScoreBar
-              label="Playoff"
-              meta={[
-                <RageQuitBadge key="quit" dnf outcome="L" />,
-                "Wed 14 Oct, 22:17",
-              ]}
-              outcome="L"
-              home={{ name: "A Bloo Bloo", score: 0, isOurClub: true }}
-              away={{ name: "Real Gravesend Rovers Football Club", score: 3 }}
-            />
-            <ScoreBar
-              label="League"
-              meta={["Wed 14 Oct, 22:35"]}
-              outcome="D"
-              home={{ name: "A Bloo Bloo", score: 2, isOurClub: true }}
-              away={{ name: "Cosmos FC", score: 2 }}
-            />
-          </div>
         </div>
       </Section>
 
@@ -554,10 +426,7 @@ export default function Styleguide() {
         <ul className="divide-y divide-shale-700">
           {RESULTS.map((match) => (
             <li key={match.matchId}>
-              <MatchRow
-                match={match}
-                headline={HEADLINES[match.matchId as keyof typeof HEADLINES]}
-              />
+              <MatchRow match={match} headline={HEADLINES[match.matchId]} />
             </li>
           ))}
         </ul>
@@ -577,61 +446,60 @@ export default function Styleguide() {
         </div>
       </Section>
 
-      <Section id="head-to-head-bar" title="HeadToHeadBar">
-        <div className="grid gap-6">
-          <HeadToHeadBar
-            size="hero"
-            label="Head-to-head"
-            status="7 Matches"
-            ourClub="A Bloo Bloo"
-            opponent="Northside Athletic"
-            record={{ wins: 4, draws: 1, losses: 2 }}
-          />
-          <HeadToHeadBar
-            label="Most played"
-            status="3 Matches"
-            ourClub="A Bloo Bloo"
-            opponent="Real Gravesend Rovers Football Club"
-            record={{ wins: 0, draws: 1, losses: 2 }}
-          />
-        </div>
-      </Section>
-
       <Section id="stat-tile" title="StatTile">
         <StatGrid>
           <StatTile
             featured
             label="Win rate"
             value="64%"
-            delta={{ text: "+6 pts vs last Season", tone: "positive" }}
+            delta={{ text: "+6 pts vs last season", tone: "positive" }}
             trend={[48, 52, 50, 55, 58, 61, 60, 64]}
           />
           <StatTile
-            label="Goals per Match"
+            label="Goals per match"
             value="2.8"
-            delta={{ text: "+0.4 vs last Season", tone: "positive" }}
+            delta={{ text: "+0.4 vs last season", tone: "positive" }}
             trend={[2.1, 2.4, 2.2, 2.6, 3.1, 2.8]}
           />
           <StatTile
-            label="Conceded per Match"
+            label="Conceded per match"
             value="1.3"
-            delta={{ text: "+0.2 vs last Season", tone: "negative" }}
+            delta={{ text: "+0.2 vs last season", tone: "negative" }}
           />
           <StatTile
             label="Matches"
             value="47"
-            delta={{ text: "Same as last Season", tone: "neutral" }}
+            delta={{ text: "Same as last season", tone: "neutral" }}
           />
         </StatGrid>
       </Section>
 
-      <Section id="form-guide" title="FormGuide">
-        <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
-          <FormGuide results={["W", "W", "D", "L", "W", "W"]} size="md" />
-          <FormGuide results={["L", "D", "W", "W", "W"]} />
-          <span className="flex items-center gap-2 text-ink-soft text-sm">
-            OutcomeBadge <OutcomeBadge outcome="W" />
-          </span>
+      <Section id="record-strip" title="RecordStrip">
+        <RecordStrip
+          record={{
+            wins: 4,
+            draws: 1,
+            losses: 2,
+            goalsFor: 17,
+            goalsAgainst: 11,
+            winPercentage: 57,
+          }}
+        />
+      </Section>
+
+      <Section id="tale-of-the-tape" title="TaleOfTheTape">
+        <div className="grid items-start gap-6 lg:grid-cols-2">
+          <TaleOfTheTape
+            caption="Two squad members"
+            names={["Kopite Kev", "Wingback Wes"]}
+            rows={TAPE_ROWS}
+          />
+          <TaleOfTheTape
+            caption="Two clubs"
+            names={["A Bloo Bloo", "Northside Athletic"]}
+            rows={TAPE_ROWS}
+            right="opponent"
+          />
         </div>
       </Section>
 
@@ -641,7 +509,7 @@ export default function Styleguide() {
             label="Session recap"
             writtenAt={minutesAgo(20)}
             text={
-              "Three Wins from five and a night Kopite Kev will want framed.\n\nHe scored four, set up two more and took Man of the Match twice. The one blot was a 1-3 loss in the fourth Match, where we had 5 shots to their 14."
+              "Three wins from five and a night Kopite Kev will want framed.\n\nHe scored four, set up two more and took man of the match twice. The one blot was a 1-3 loss in the fourth match, where we had 5 shots to their 14."
             }
           />
           <AiWriteup
@@ -656,54 +524,19 @@ export default function Styleguide() {
         </div>
       </Section>
 
-      <Section id="milestone-card" title="MilestoneCard">
-        <div className="grid items-start gap-4 lg:grid-cols-2">
-          {SAMPLE_MILESTONES.map((milestone) => (
-            <MilestoneCard
-              key={milestone.headline}
-              clubName="A Bloo Bloo"
-              milestone={milestone}
-            />
-          ))}
-        </div>
-      </Section>
-
-      <Section id="milestone-row" title="MilestoneRow">
-        <ul className="flex max-w-3xl flex-col gap-2">
-          {SAMPLE_MILESTONES.map((milestone) => (
-            <li key={milestone.headline}>
-              <MilestoneRow milestone={milestone} />
-            </li>
-          ))}
-        </ul>
+      <Section id="milestone-list" title="MilestoneList">
+        <MilestoneList milestones={SAMPLE_MILESTONES} />
       </Section>
 
       <Section id="club-leaders" title="ClubLeaders">
-        <ClubLeaders
-          boards={SAMPLE_LEADERS}
-          subtitle="EA's career totals; Perfect ratings since tracking began"
-        />
+        <ClubLeaders boards={SAMPLE_LEADERS} subtitle="EA's career totals." />
       </Section>
 
-      <Section id="match-headline" title="MatchHeadline">
-        <MatchHeadline text="Kebab Over6pack run riot as Bloo Bloo collapse" />
-      </Section>
-
-      <Section id="player-chip" title="PlayerChip">
-        <div className="flex flex-wrap gap-2">
-          <PlayerChip
-            name="Kopite Kev"
-            positionGroup="Forward"
-            stat="31"
-            to="/squad"
-          />
-          <PlayerChip name="TrentBoi_99" positionGroup="Midfielder" />
-          <PlayerChip
-            name="xX_Gloves_Xx"
-            positionGroup="Goalkeeper"
-            stat="12 CS"
-          />
-          <PlayerChip name="Old Timer" positionGroup="Defender" former />
+      <Section id="player-name" title="PlayerName">
+        <div className="flex flex-wrap gap-6">
+          <PlayerName name="Kopite Kev" positionGroup="Forward" />
+          <PlayerName name="TrentBoi_99" />
+          <PlayerName name="Old Timer" positionGroup="Defender" former />
         </div>
       </Section>
 
@@ -859,19 +692,19 @@ export default function Styleguide() {
       <Section id="charts" title="Charts">
         <div className="grid gap-4 lg:grid-cols-2">
           <ChartFrame
-            title="Goals by Match"
-            subtitle="Last 10 Competitive Matches"
+            title="Goals by match"
+            subtitle="Last 10 competitive matches"
             legend={<ChartLegend entries={GOAL_SERIES} />}
           >
             <LineChart
-              label="Goals for and against by Match"
+              label="Goals for and against by match"
               labels={MATCH_LABELS}
               series={GOAL_SERIES}
             />
           </ChartFrame>
-          <ChartFrame title="Top scorers" subtitle="This Season">
+          <ChartFrame title="Top scorers" subtitle="This season">
             <BarChart
-              label="Goals by Squad Member"
+              label="Goals by squad member"
               data={SQUAD.map((r) => ({
                 id: r.name,
                 label: r.name,
@@ -881,11 +714,11 @@ export default function Styleguide() {
           </ChartFrame>
           <ChartFrame
             title="Goal contributions"
-            subtitle="Goals and assists by Appearance"
+            subtitle="Goals and assists by match played"
             legend={<ChartLegend entries={CONTRIBUTION_SERIES} mark="box" />}
           >
             <StackedColumnChart
-              label="Goals and assists by Appearance"
+              label="Goals and assists by match played"
               labels={APPEARANCE_DATES}
               series={CONTRIBUTION_SERIES}
             />
@@ -917,8 +750,8 @@ export default function Styleguide() {
 
       <Section id="empty-state" title="EmptyState">
         <EmptyState
-          title="No Matches yet"
-          description="Matches appear here a few minutes after full time, once the next Poll picks them up."
+          title="No matches yet"
+          description="Matches appear here a few minutes after full time, once the next check picks them up."
         />
       </Section>
 
@@ -927,7 +760,7 @@ export default function Styleguide() {
       </Section>
 
       <Section id="loading" title="Loading">
-        <LoadingState label="Loading Matches" />
+        <LoadingState label="Loading matches" />
         <div className="mt-4 grid max-w-sm gap-2">
           <Skeleton className="h-4 w-3/4" />
           <Skeleton className="h-4 w-1/2" />

@@ -394,12 +394,10 @@ function alignClass(align: "left" | "right" = "left") {
   return align === "right" ? "text-right" : "text-left";
 }
 
-/** The sticky first cell; a highlighted row gets a rave edge inside its border. */
+/** The sticky first cell; a highlighted row is on club blue. */
 function rowHeaderClass(highlighted: boolean): string {
-  const sticky = "sticky left-0 z-10 font-semibold text-ink";
-  return highlighted
-    ? `${sticky} bg-sound-900 shadow-[inset_3px_0_0_var(--color-rave),1px_0_0_var(--color-shale-700)]`
-    : `${sticky} bg-shale-900 shadow-[1px_0_0_var(--color-shale-700)]`;
+  const fill = highlighted ? "bg-sound-900" : "bg-shale-900";
+  return `sticky left-0 z-10 font-semibold text-ink shadow-[1px_0_0_var(--color-shale-700)] ${fill}`;
 }
 
 function cellClass(highlighted: boolean): string {

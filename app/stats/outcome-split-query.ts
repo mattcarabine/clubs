@@ -2,7 +2,7 @@
  * The Outcome Split queries (CLUBS-25): parallel reads, then the pure
  * roll-ups in `outcome-split.ts`. Each club's Appearances are summed per
  * Match in SQL, so the Worker handles two rows per Match rather than one per
- * Appearance. The Match page's "Why we dropped points" panel (CLUBS-27)
+ * Appearance. The Match page's "What was different from our wins" panel (CLUBS-27)
  * reads the same totals.
  */
 import { count, eq, max, or, type SQL, sql } from "drizzle-orm";
@@ -201,7 +201,7 @@ export async function getDroppedPointsReasons(
 
 /** One Session beside the rest, on the Session page. */
 export interface SessionComparison {
-  /** "Compared with your usual" (CLUBS-34); null with too few other Matches. */
+  /** "Beside our usual" (CLUBS-34); null with too few other Matches. */
   usual: UsualComparisonRow[] | null;
   /** What it did best and worst among our Sessions (CLUBS-96); null with too few. */
   standouts: SessionStandouts | null;

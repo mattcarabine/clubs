@@ -12,8 +12,8 @@ import {
 } from "./support/match-builders.ts";
 import { expect, test } from "./support/test.ts";
 
-// CLUBS-27: the Match page's "Why we dropped points" panel, a Dropped Points
-// Match against the average Win.
+// CLUBS-27: what was different from our wins, on the page of a Match we
+// dropped points in.
 
 test.beforeEach(async ({ fakeEa }) => {
   // Only the Matches each test adds, so the baseline is exact.
@@ -39,12 +39,12 @@ function seededWins(): AddMatchBody[] {
 }
 
 function panel(page: Page) {
-  return page.getByRole("region", { name: "Why we dropped points" });
+  return page.getByRole("region", { name: "What was different from our wins" });
 }
 
 function deviations(page: Page) {
   return panel(page)
-    .getByRole("list", { name: "Biggest differences from a typical Win" })
+    .getByRole("list", { name: "Biggest gaps from a typical win" })
     .getByRole("listitem");
 }
 
@@ -65,10 +65,10 @@ test("a loss with far fewer shots than the Wins leads with shots and both values
   // Page filters never change the baseline.
   await page.goto(`/matches/${LOSS_ID}?types=playoff`);
   await expect(panel(page)).toContainText(
-    "Against the average of 3 Wins: Competitive Matches, all time, rage quits included.",
+    "the average of our 3 wins, good or bad, per 90 minutes.",
   );
   await expect(deviations(page).first()).toContainText(
-    "10.0 fewer shots per 90 than in a typical Win (2.0 vs 12.0)",
+    "10.0 fewer shots per 90 than in a typical win (2.0 vs 12.0)",
   );
   await expect(deviations(page).first()).toContainText("A Bloo Bloo");
 });
@@ -88,10 +88,10 @@ test("a draw shows the panel and a Win does not", async ({
 
   await page.goto(`/matches/${drawId}`);
   await expect(panel(page)).toBeVisible();
-  await expect(panel(page)).toContainText("Against the average of 4 Wins");
+  await expect(panel(page)).toContainText("the average of our 4 wins");
   // 12 shots is the average Win: nothing else differs either.
   await expect(panel(page)).toContainText(
-    "Nothing stood out: every stat was in line with a typical Win.",
+    "Nothing stood out: every stat was about what we see in a win.",
   );
 
   await page.goto(`/matches/${winId}`);
@@ -128,7 +128,7 @@ test("a 45-minute loss is compared per 90, not as raw totals", async ({
 
   await page.goto(`/matches/${shortId}`);
   await expect(deviations(page)).toHaveText([
-    /6\.0 more shots per 90 than in a typical Win \(18\.0 vs 12\.0\)/,
+    /6\.0 more shots per 90 than in a typical win \(18\.0 vs 12\.0\)/,
   ]);
 });
 

@@ -3,7 +3,7 @@
  * only ever read; nothing here (or anything a route imports) calls the
  * model (docs/adr/0006).
  */
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 
 import type { Db } from "~/db/client";
 import { aiJobs, aiWriteups } from "~/db/schema";
@@ -77,8 +77,9 @@ export async function writtenSubjects(
 }
 
 /**
- * The latest write-up for each of several subjects (at most 90, for D1's
- * bound-parameter cap), keyed by subject. One query.
+ * The latest write-up for each of several subjects, keyed by subject. One
+ * query, with the keys as one JSON parameter: D1 binds at most 100 to a
+ * statement, and an Opponent's page asks for every meeting.
  */
 export async function latestWriteups(
   db: Db,
@@ -96,7 +97,10 @@ export async function latestWriteups(
     .where(
       and(
         eq(aiWriteups.kind, kind),
-        inArray(aiWriteups.subjectKey, [...subjectKeys]),
+        inArray(
+          aiWriteups.subjectKey,
+          sql`(select value from json_each(${JSON.stringify(subjectKeys)}))`,
+        ),
       ),
     )
     .orderBy(desc(aiWriteups.id));
@@ -105,6 +109,21 @@ export async function latestWriteups(
     if (!latest.has(subjectKey)) latest.set(subjectKey, { text, writtenAt });
   }
   return latest;
+}
+
+/** Each Match's headline by Match ID, for a list of them; a Match without one is left out. */
+export async function matchHeadlines(
+  db: Db,
+  matches: readonly { matchId: string }[],
+): Promise<Record<string, string>> {
+  const headlines = await latestWriteups(
+    db,
+    "headline",
+    matches.map((m) => m.matchId),
+  );
+  return Object.fromEntries(
+    [...headlines].map(([id, headline]) => [id, headline.text]),
+  );
 }
 
 /**

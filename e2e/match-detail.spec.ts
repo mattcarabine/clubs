@@ -65,7 +65,8 @@ test("the Match page sets our players' stats against theirs", async ({
   await triggerPoll();
 
   await page.goto(`/matches/${match.match.matchId}`);
-  const tape = page.getByRole("table", { name: "In more detail" });
+  await page.locator("summary", { hasText: "More match stats" }).click();
+  const tape = page.getByRole("table", { name: "More match stats" });
   await expectTape(tape, "Shots on target", ["4", "1"], 0);
   await expectTape(tape, "Interceptions", ["3", "3"], null);
   // Fewer is better for these, so the lower figure leads.
@@ -85,9 +86,7 @@ test("the Match page has no detail tape when EA sent a side no detail", async ({
 
   await page.goto(`/matches/${match.match.matchId}`);
   await expect(page.getByRole("table", { name: /line-up$/ })).toHaveCount(2);
-  await expect(page.getByRole("table", { name: "In more detail" })).toHaveCount(
-    0,
-  );
+  await expect(page.getByText("More match stats")).toHaveCount(0);
 });
 
 test("line-ups show yellow cards and switch to each player's detail", async ({
@@ -224,8 +223,9 @@ test.describe("on a 375px phone", () => {
       );
 
     await page.goto(`/matches/${match.match.matchId}`);
+    await page.locator("summary", { hasText: "More match stats" }).click();
     await expect(
-      page.getByRole("table", { name: "In more detail" }),
+      page.getByRole("table", { name: "More match stats" }),
     ).toBeVisible();
     expect(await fits()).toBe(true);
     await page

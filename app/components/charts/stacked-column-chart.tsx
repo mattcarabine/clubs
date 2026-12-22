@@ -127,7 +127,7 @@ export function StackedColumnChart({
           {active !== null && (
             <div
               aria-hidden
-              className="pointer-events-none absolute top-0 z-10 min-w-28 border-rave border-l-2 bg-shale-800 px-3 py-2 shadow-lg"
+              className="pointer-events-none absolute top-0 z-10 min-w-28 border-shale-600 border-l-2 bg-shale-800 px-3 py-2 shadow-lg"
               style={tooltipPosition(active, labels.length)}
             >
               <div className="mb-1 text-ink-muted text-xs">

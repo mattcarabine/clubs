@@ -32,12 +32,12 @@ export function RatingLink({ link, names: [a, b] }: RatingLinkProps) {
     <section aria-label="Rise and fall together?" className="mt-8">
       <SectionHeading
         title="Rise and fall together?"
-        subtitle={`Their ratings in the ${formatCount(straight.matches, "Match", "Matches")} both were rated together`}
+        subtitle={`Their ratings in the ${formatCount(straight.matches, "match", "matches")} they both played`}
       />
       {straight.strength === null ? (
         <EmptyState
-          title="Too few Matches together to call it"
-          description={`${a} and ${b} have ${formatCount(straight.matches, "rated Match", "rated Matches")} together; it takes ${MIN_LINK_MATCHES}.`}
+          title="Too few matches together to tell"
+          description={`${a} and ${b} have ${formatCount(straight.matches, "match", "matches")} together. It takes ${MIN_LINK_MATCHES}.`}
         />
       ) : (
         <>
@@ -45,7 +45,7 @@ export function RatingLink({ link, names: [a, b] }: RatingLinkProps) {
             <LinkCard
               kicker="Straight up"
               figure={straight}
-              detail={`Correlation of their ratings over ${formatCount(straight.matches, "Match", "Matches")}, from −1 to +1`}
+              detail="How closely their ratings follow each other: +1 is always together, −1 is always opposite."
               lead
             />
             <LinkCard
@@ -53,8 +53,8 @@ export function RatingLink({ link, names: [a, b] }: RatingLinkProps) {
               figure={beyondTeam}
               detail={
                 beyondTeam.strength === null
-                  ? `Needs ${MIN_LINK_MATCHES} Matches with another rated teammate; they have ${beyondTeam.matches}`
-                  : `With the rest of the line-up's average taken out, over ${formatCount(beyondTeam.matches, "Match", "Matches")}`
+                  ? `Needs ${MIN_LINK_MATCHES} matches with another teammate. They have ${beyondTeam.matches}.`
+                  : `The same with how the rest of the team played taken out, over ${formatCount(beyondTeam.matches, "match", "matches")}.`
               }
             />
           </div>
@@ -80,7 +80,7 @@ function LinkCard({ kicker, figure, detail, lead = false }: LinkCardProps) {
   const { correlation, strength, matches } = figure;
   return (
     <div
-      className={`flex min-w-0 flex-col gap-2 border-t-2 p-4 ${lead ? "border-rave bg-sound-900" : "border-shale-700 bg-shale-900"}`}
+      className={`flex min-w-0 flex-col gap-2 border-t-2 p-4 ${lead ? "border-sound-700 bg-sound-900" : "border-shale-700 bg-shale-900"}`}
     >
       <div className="flex flex-wrap items-center gap-2">
         <Tag>{kicker}</Tag>
@@ -92,11 +92,11 @@ function LinkCard({ kicker, figure, detail, lead = false }: LinkCardProps) {
             ? NO_VALUE
             : formatSignedDecimal(correlation, 2)}
         </span>
-        <span className="font-display font-bold text-ink text-xl uppercase tracking-wide">
+        <span className="font-bold text-lg">
           {strength === null ? "No verdict" : LINK_LABEL[strength]}
         </span>
       </p>
-      <p className="text-ink-muted text-xs">{detail}</p>
+      <p className="text-ink-soft text-sm">{detail}</p>
     </div>
   );
 }

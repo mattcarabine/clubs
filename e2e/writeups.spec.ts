@@ -65,9 +65,13 @@ test("the recap, Match reports and State of the club show as site copy, and no p
   expect(await fakeAnthropic.requests()).toHaveLength(1);
 
   await page.goto(`/sessions/${ids[0]}`);
+  // The page opens on the recap's first sentence, with the rest lower down.
+  await expect(page.getByRole("main").locator("header")).toContainText(
+    "A split night at the office.",
+  );
   const recap = page.getByRole("article", { name: "Session recap" });
   await expect(recap.getByRole("paragraph")).toHaveText([
-    "A split night at the office. Kabeeble scored in both Matches.",
+    "Kabeeble scored in both Matches.",
     "The loss stung.",
     /^Filed /,
   ]);
@@ -136,8 +140,9 @@ test("a write-up is shown as plain text: no HTML, links or URLs from the model",
 
   await page.goto(`/sessions/${sessionId}`);
   const recap = page.getByRole("article", { name: "Session recap" });
+  await expect(page.getByText("Bold claim.", { exact: true })).toBeVisible();
   await expect(recap.getByRole("paragraph")).toHaveText([
-    "Bold claim. See our stats or now.",
+    "See our stats or now.",
     // Text that looks like markup is escaped, not rendered.
     "We won 5 < 6 & 7 > 3.",
     /^Filed /,
@@ -180,9 +185,9 @@ test("an Opponent named like an instruction reaches the model only as short data
 
   // The stored reply passed validation and shows as usual.
   await page.goto(`/sessions/${sessionId}`);
-  await expect(
-    page.getByRole("article", { name: "Session recap" }),
-  ).toContainText("Fake recap");
+  await expect(page.getByRole("main").locator("header")).toContainText(
+    "Fake recap",
+  );
 });
 
 test("an out-of-credit error keeps the previous write-ups on the pages", async ({
@@ -223,9 +228,9 @@ test("an out-of-credit error keeps the previous write-ups on the pages", async (
   expect(runs.map((r) => r.status)).toEqual(["ok", "ok"]);
 
   await page.goto(`/sessions/${ids[0]}`);
-  await expect(
-    page.getByRole("article", { name: "Session recap" }),
-  ).toContainText("First recap.");
+  await expect(page.getByRole("main").locator("header")).toContainText(
+    "First recap.",
+  );
   await page.goto(`/matches/${ids[0]}`);
   await expect(
     page.getByRole("article", { name: "Match report" }),

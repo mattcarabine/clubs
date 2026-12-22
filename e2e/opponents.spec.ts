@@ -58,8 +58,14 @@ async function seedHeadToHead(
   await triggerPoll();
 }
 
+/** The clubs met more than once, as a table. */
 function recordsTable(page: Page) {
-  return page.getByRole("table", { name: "Head-to-head records" });
+  return page.getByRole("table", { name: "Clubs we've met more than once" });
+}
+
+/** The clubs met once, each as its result. */
+function metOnce(page: Page) {
+  return page.getByRole("list", { name: "Clubs we've met once" });
 }
 
 /** P, W, D, L, GF, GA, GD and Win % for one Opponent's row. */
@@ -85,7 +91,7 @@ function matchLinks(page: Page) {
     .getByRole("link");
 }
 
-test("the Opponents list shows each club's head-to-head record, most played first", async ({
+test("the Opponents page has a record for clubs met more than once, with the rest folded away as results", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -104,34 +110,48 @@ test("the Opponents list shows each club's head-to-head record, most played firs
     "+2",
     "67%",
   ]);
-  expect(await opponentRow(page, CLUB_Y.name)).toEqual([
-    "1",
-    "1",
-    "0",
-    "0",
-    "3",
-    "1",
-    "+2",
-    "100%",
-  ]);
-
-  // Most played is the default order, and X leads the page.
   await expect(recordsTable(page).getByRole("rowheader")).toHaveText([
     CLUB_X.name,
-    CLUB_Y.name,
   ]);
   await expect(
-    page.getByRole("link", {
-      name: `A Bloo Bloo against ${CLUB_X.name}: 2 wins, 0 draws, 1 loss Most played`,
-    }),
+    page.getByText("2 clubs, 1 of them met more than once."),
   ).toBeVisible();
 
-  // Sortable: Last met puts the most recent meeting first.
-  await recordsTable(page).getByRole("button", { name: "Last met" }).click();
-  await expect(recordsTable(page).getByRole("rowheader")).toHaveText([
-    CLUB_Y.name,
-    CLUB_X.name,
+  // A club met once is just its result, behind "1 club we've met once".
+  await expect(metOnce(page)).toBeHidden();
+  await page.getByText("1 club we've met once").click();
+  await expect(metOnce(page).getByRole("listitem")).toHaveText([
+    /^3–1Northside AthleticWon, /,
   ]);
+  await metOnce(page).getByRole("link", { name: CLUB_Y.name }).click();
+  await expect(page).toHaveURL(`/opponents/${CLUB_Y.clubId}`);
+});
+
+test("the Opponents table starts with the most played and sorts by its headers", async ({
+  page,
+  fakeEa,
+  triggerPoll,
+}) => {
+  await seedHeadToHead(fakeEa, triggerPoll);
+  await fakeEa.addMatch(
+    against(CLUB_Y, loss({ matchId: "9006", playedAt: hoursAgo(3) })),
+  );
+  await triggerPoll();
+
+  await page.goto("/opponents");
+  await expect(recordsTable(page).getByRole("rowheader")).toHaveText([
+    CLUB_X.name,
+    CLUB_Y.name,
+  ]);
+  // Last met puts the most recent meeting first. Retried: a click that lands
+  // before hydration does nothing.
+  await expect(async () => {
+    await recordsTable(page).getByRole("button", { name: "Last met" }).click();
+    await expect(recordsTable(page).getByRole("rowheader")).toHaveText(
+      [CLUB_Y.name, CLUB_X.name],
+      { timeout: 1000 },
+    );
+  }).toPass();
 });
 
 test("an Opponent's page lists exactly the Matches against them, newest first", async ({
@@ -154,18 +174,17 @@ test("an Opponent's page lists exactly the Matches against them, newest first", 
   );
   expect(hrefs).toEqual(["/matches/9003", "/matches/9002", "/matches/9001"]);
 
-  const record = page.getByRole("region", { name: "Head-to-head record" });
-  await expect(
-    record.getByText(
-      "A Bloo Bloo against Bunch of bums: 2 wins, 0 draws, 1 loss",
-    ),
-  ).toBeAttached();
-  await expect(record.getByText("+2", { exact: true })).toBeVisible();
-
-  // Top performers link to their Squad Member pages.
-  const performers = page.getByRole("table", {
-    name: "Top performers against them",
+  const record = page.getByRole("region", {
+    name: "Our record against them",
   });
+  await expect(record.getByText("Won 2, drawn 0, lost 1")).toBeAttached();
+  await expect(record).toContainText("67% won, 6 scored, 4 conceded");
+  // Every row is this club, so each is named by when it was.
+  await expect(matchLinks(page).first()).not.toContainText(CLUB_X.name);
+  await expect(matchLinks(page).first().locator("time")).toBeVisible();
+
+  // Whoever played links to their Squad Member page.
+  const performers = page.getByRole("table", { name: "Who played" });
   await expect(performers.getByRole("link").first()).toHaveAttribute(
     "href",
     /^\/players\/\d+$/,
@@ -217,8 +236,8 @@ test("both pages respect the Match Type filter", async ({
 
   // Only Playoffs: Y drops off the list and X's page shows one Match.
   await page.goto("/opponents?types=playoff");
-  await expect(recordsTable(page).getByRole("rowheader")).toHaveText([
-    CLUB_X.name,
+  await expect(metOnce(page).getByRole("listitem")).toHaveText([
+    new RegExp(`4–4${CLUB_X.name}Drew`),
   ]);
   await page.goto(`/opponents/${CLUB_X.clubId}?types=playoff`);
   await expect(matchLinks(page)).toHaveCount(1);
@@ -232,7 +251,7 @@ test("an Opponent with no Matches in the filter says so", async ({
 }) => {
   await seedHeadToHead(fakeEa, triggerPoll);
   await page.goto(`/opponents/${CLUB_Y.clubId}?types=playoff`);
-  await expect(page.getByText("No Matches against them")).toBeVisible();
+  await expect(page.getByText("No matches against them")).toBeVisible();
 });
 
 test("an unknown Opponent is a 404 with a way back to all Opponents", async ({
@@ -243,11 +262,11 @@ test("an unknown Opponent is a 404 with a way back to all Opponents", async ({
   await expect(page).toHaveTitle("A Bloo Bloo — Opponent not found");
   await expect(page.getByText("Opponent not found")).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "All Opponents" }),
+    page.getByRole("link", { name: "All opponents" }),
   ).toHaveAttribute("href", "/opponents");
 });
 
-test("no Opponent is crowned most played when every club was met once", async ({
+test("when every club was met once, their results are the page, newest first", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -259,37 +278,33 @@ test("no Opponent is crowned most played when every club was met once", async ({
   await triggerPoll();
 
   await page.goto("/opponents");
-  await expect(recordsTable(page).getByRole("rowheader")).toHaveCount(2);
-  await expect(page.getByText("Most played")).toHaveCount(0);
+  await expect(page.getByText("2 clubs, none met twice so far.")).toBeVisible();
+  await expect(recordsTable(page)).toHaveCount(0);
+  await expect(metOnce(page).getByRole("listitem")).toHaveText([
+    new RegExp(CLUB_Y.name),
+    new RegExp(CLUB_X.name),
+  ]);
 });
 
-test("the Opponent header shows form only once there are 3 results", async ({
+test("an Opponent met once shows the result and when, without a record of one Match", async ({
   page,
   fakeEa,
   triggerPoll,
 }) => {
   await seedHeadToHead(fakeEa, triggerPoll);
-  const form = page.locator("header").getByRole("list", {
-    name: /^Form, oldest to newest/,
-  });
-
-  await page.goto(`/opponents/${CLUB_X.clubId}`);
-  await expect(form).toHaveAccessibleName(
-    "Form, oldest to newest: Win, Loss, Win",
-  );
-
   await page.goto(`/opponents/${CLUB_Y.clubId}`);
+  await expect(page.getByText(/^Met once, on /)).toBeVisible();
+  await expect(matchLinks(page)).toHaveCount(1);
   await expect(
-    page.getByRole("heading", { level: 1, name: CLUB_Y.name }),
-  ).toBeVisible();
-  await expect(form).toHaveCount(0);
+    page.getByRole("region", { name: "Our record against them" }),
+  ).toHaveCount(0);
 });
 
 test("with no Matches the Opponents page explains what will fill it", async ({
   page,
 }) => {
   await page.goto("/opponents");
-  await expect(page.getByText("No Opponents yet")).toBeVisible();
+  await expect(page.getByText("No opponents yet")).toBeVisible();
 });
 
 test("both pages fit a 375px phone without horizontal page scroll", async ({

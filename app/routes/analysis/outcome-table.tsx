@@ -66,9 +66,7 @@ function OutcomePanel({
   const panel = PANELS[club];
   return (
     <div className={`min-w-0 border-t-2 bg-shale-900 ${panel.rule}`}>
-      <h3
-        className={`px-3 py-2 font-display font-bold text-ink text-xl uppercase tracking-wide ${panel.header}`}
-      >
+      <h3 className={`px-3 py-2 font-bold text-lg ${panel.header}`}>
         {panel.title}
       </h3>
       {table.rows.length > 0 ? (
@@ -81,7 +79,7 @@ function OutcomePanel({
             <col className="w-16 sm:w-20" />
           </colgroup>
           <thead>
-            <tr className="font-display font-bold text-ink-muted text-sm uppercase tracking-wide">
+            <tr className="font-semibold text-ink-muted text-sm">
               <th scope="col" className="px-3 py-2 text-left">
                 Stat
               </th>

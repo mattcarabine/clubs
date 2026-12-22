@@ -31,7 +31,7 @@ export const links: Route.LinksFunction = () => [
   {
     // Sofia Sans for text, its Extra Condensed cut for numerals and display.
     rel: "stylesheet",
-    href: "https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:ital,wght@0,600..800;1,800&family=Sofia+Sans:wght@400..700&display=swap",
+    href: "https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@600..800&family=Sofia+Sans:wght@400..700&display=swap",
   },
 ];
 
@@ -124,11 +124,8 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return (
     <AppShell clubName={clubName}>
       <PageHeader title={message} subtitle={details} />
-      <Link
-        to="/"
-        className="font-display font-bold text-lg text-sound-300 uppercase tracking-wide hover:text-ink"
-      >
-        Back to Matches
+      <Link to="/" className="font-semibold text-sound-300 hover:text-ink">
+        Back to matches
       </Link>
       {stack && (
         <pre className="w-full overflow-x-auto bg-shale-900 p-4 text-sm">

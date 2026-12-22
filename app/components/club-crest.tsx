@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 /**
  * An Opponent's crest from EA's CDN, a touch larger than Our Club's
  * `CrestMark` since EA's image pads the shield. The URL is undocumented, so a
- * crest that fails to load takes its slot with it: the panel then shows the
+ * crest that fails to load takes its slot with it: the page then shows the
  * name alone, never a broken image.
  */
 export function ClubCrest({ src }: { src: string }) {

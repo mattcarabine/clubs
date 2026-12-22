@@ -150,7 +150,7 @@ export function FilterBar({ className = "mb-8", ...props }: FilterBarProps) {
       {source === "ea" && (
         // Under the rail, so phones never scroll the note out of view.
         <p className="mt-2 max-w-md text-ink-muted text-sm leading-snug">
-          EA's own totals, including matches from before tracking began. The
+          EA's own totals, including matches from before this site started. The
           match filters don't apply to them, and they can't be split by job.
         </p>
       )}

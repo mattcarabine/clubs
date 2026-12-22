@@ -9,6 +9,7 @@ import {
   fromSentence,
   openingSentences,
   paragraphs,
+  restOfText,
   uncapitalise,
 } from "./text";
 
@@ -88,6 +89,20 @@ describe("afterFirstSentence", () => {
   it("is empty when there is nothing more", () => {
     expect(afterFirstSentence("A split night.")).toBe("");
     expect(afterFirstSentence("")).toBe("");
+  });
+});
+
+describe("restOfText", () => {
+  it("keeps every paragraph after the first sentence", () => {
+    expect(restOfText("A split night. Kab scored.\n\nThe end.")).toBe(
+      "Kab scored.\n\nThe end.",
+    );
+    expect(restOfText("A split night.\n\nKab scored.")).toBe("Kab scored.");
+  });
+
+  it("is empty when there is nothing more", () => {
+    expect(restOfText("A split night.")).toBe("");
+    expect(restOfText("")).toBe("");
   });
 });
 

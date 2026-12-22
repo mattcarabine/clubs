@@ -225,7 +225,7 @@ export const RECENT_STATS: readonly RecentStat[] = [
   appearanceRate(
     "motm",
     "MOTM %",
-    "Man of the Match rate",
+    "Man of the match rate",
     (a) => a.manOfTheMatch,
   ),
 ];

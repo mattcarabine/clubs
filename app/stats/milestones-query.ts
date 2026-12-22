@@ -153,10 +153,8 @@ export interface MilestoneEntry extends MilestoneFigures {
   name: string;
   /** "Loltown95 — 50th goal". */
   headline: string;
-  /** The kind's badge, e.g. "Landmark". */
-  badge: string;
-  /** The big figure: "50", "9.4", "+5". */
-  figure: string;
+  /** The headline without whose it is: "50th goal". */
+  title: string;
   /** The written comment, or the plain sentence until one is written. */
   comment: string;
   achievedAt: Date;
@@ -176,12 +174,14 @@ export interface MilestoneQuery {
   batchKey?: string;
   /** Newest first, at most this many (and at most 90, for D1's bound-parameter cap). */
   limit?: number;
+  /** Skip this many of the newest, for a later page. */
+  offset?: number;
   /** Every kick-off (`listKickoffs`), when already read, to save reading them again. */
   kickoffs?: readonly Kickoff[];
 }
 
 /** The most Milestones one query returns. */
-export const MILESTONE_PAGE_SIZE = 60;
+const MAX_MILESTONES = 60;
 
 /**
  * Stored Milestones, newest first, with their Match, Session and comment, in
@@ -195,16 +195,12 @@ export async function listMilestones(
     category,
     matchIds,
     batchKey,
-    limit = MILESTONE_PAGE_SIZE,
+    limit = MAX_MILESTONES,
+    offset = 0,
     kickoffs: known,
   }: MilestoneQuery = {},
 ): Promise<MilestoneEntry[]> {
-  const conditions: SQL[] = [isShownMatch, isDetectedKind];
-  if (who === "club") conditions.push(eq(milestones.subject, "club"));
-  else if (who) conditions.push(eq(milestones.playerId, who.playerId));
-  if (category) {
-    conditions.push(inArray(milestones.kind, milestoneKindsIn(category)));
-  }
+  const conditions = milestoneFilter({ who, category });
   if (matchIds) conditions.push(inArray(milestones.matchId, [...matchIds]));
   if (batchKey) conditions.push(eq(milestones.batchKey, batchKey));
 
@@ -228,7 +224,8 @@ export async function listMilestones(
       .leftJoin(players, eq(players.playerId, milestones.playerId))
       .where(and(...conditions))
       .orderBy(desc(milestones.achievedAt), desc(milestones.id))
-      .limit(Math.min(limit, MILESTONE_PAGE_SIZE)),
+      .limit(Math.min(limit, MAX_MILESTONES))
+      .offset(offset),
     known ?? listKickoffs(db),
   ]);
   const comments = await latestWriteups(
@@ -258,8 +255,7 @@ export async function listMilestones(
       playerId: row.playerId,
       name,
       headline: milestoneHeadline(kind, name, figures),
-      badge: definition.badge,
-      figure: definition.figure(figures),
+      title: definition.title(figures),
       comment:
         comments.get(String(row.id))?.text ??
         definition.sentence(name, figures),
@@ -268,6 +264,33 @@ export async function listMilestones(
       sessionId: sessionOf.get(row.matchId) ?? row.matchId,
     };
   });
+}
+
+/** Which stored Milestones the feed's own filters select. */
+function milestoneFilter({
+  who,
+  category,
+}: Pick<MilestoneQuery, "who" | "category">): SQL[] {
+  const conditions: SQL[] = [isShownMatch, isDetectedKind];
+  if (who === "club") conditions.push(eq(milestones.subject, "club"));
+  else if (who) conditions.push(eq(milestones.playerId, who.playerId));
+  if (category) {
+    conditions.push(inArray(milestones.kind, milestoneKindsIn(category)));
+  }
+  return conditions;
+}
+
+/** How many Milestones the feed's filters select, for its page count. One query. */
+export async function countMilestones(
+  db: Db,
+  filter: Pick<MilestoneQuery, "who" | "category">,
+): Promise<number> {
+  const [row] = await db
+    .select({ total: count() })
+    .from(milestones)
+    .innerJoin(matches, eq(matches.matchId, milestones.matchId))
+    .where(and(...milestoneFilter(filter)));
+  return row?.total ?? 0;
 }
 
 /** The kinds in a category, e.g. every feat. */

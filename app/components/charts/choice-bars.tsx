@@ -73,7 +73,7 @@ export function ChoiceBars({ label, groups }: ChoiceBarsProps) {
             className={i > 0 ? "border-shale-700 border-t pt-4" : undefined}
           >
             {group.label && (
-              <p className="mb-3 font-display font-bold text-ink-muted text-sm uppercase tracking-wide">
+              <p className="mb-3 font-semibold text-ink-soft text-base">
                 {group.label}
               </p>
             )}
@@ -110,7 +110,7 @@ function ChoiceBar({ row }: { row: ChoiceBarRow }) {
         {row.to ? (
           <Link
             to={row.to}
-            className="truncate font-semibold text-ink text-sm hover:text-rave hover:underline sm:max-w-full"
+            className="truncate font-semibold text-ink text-sm hover:underline sm:max-w-full"
           >
             {row.name}
           </Link>
@@ -168,7 +168,7 @@ function ChoiceTooltip({ row }: { row: ChoiceBarRow }) {
   return (
     <span
       aria-hidden
-      className="pointer-events-none absolute bottom-full left-0 z-10 mb-2 hidden min-w-52 border-rave border-l-2 bg-shale-800 px-3 py-2 group-hover/bar:block group-focus/bar:block"
+      className="pointer-events-none absolute bottom-full left-0 z-10 mb-2 hidden min-w-52 border-shale-600 border-l-2 bg-shale-800 px-3 py-2 group-hover/bar:block group-focus/bar:block"
     >
       <span className="mb-1 block text-ink-muted text-xs">{row.name}</span>
       {CHOICE_VERDICTS.map(({ id, label }) => (

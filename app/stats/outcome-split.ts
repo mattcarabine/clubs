@@ -156,7 +156,7 @@ export interface PerformanceMetric {
   gap: (diff: number) => string;
   /** The finding's sentence after "In draws and defeats". */
   describe: (club: Club, diff: number) => string;
-  /** One Match against a typical Win, before "than in a typical Win": "6.1 fewer shots per 90". */
+  /** One Match against a typical Win, before "than in a typical win": "6.1 fewer shots per 90". */
   compare: (club: Club, diff: number) => string;
 }
 
@@ -1182,7 +1182,7 @@ export type MatchPerformance = Pick<
 export interface Deviation {
   id: string;
   club: Club;
-  /** "6.1 fewer shots per 90 than in a typical Win (5.9 vs 12.0)", or "than usual" for an angle. */
+  /** "6.1 fewer shots per 90 than in a typical win (5.9 vs 12.0)", or "than usual" for an angle. */
   text: string;
   /** Standard deviations of the stat across the baseline, signed; infinite when it never varies. */
   standardDeviations: number;
@@ -1210,7 +1210,7 @@ export function droppedPointsReasons(
   const candidates = withoutNulls(
     PERFORMANCE_METRICS.flatMap((metric) =>
       CLUBS.map((club) =>
-        deviationFrom(metric, club, match, wins, "in a typical Win"),
+        deviationFrom(metric, club, match, wins, "in a typical win"),
       ),
     ),
   );

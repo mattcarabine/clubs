@@ -25,7 +25,10 @@ async function expectNoHorizontalScroll(page: Page) {
 }
 
 function card(page: Page, headline: string) {
-  return page.getByRole("article", { name: headline });
+  return page
+    .getByRole("listitem")
+    .getByRole("listitem")
+    .filter({ hasText: headline });
 }
 
 test("a Milestone's comment shows as site copy, and the plain sentence stands in while the call fails", async ({
@@ -39,8 +42,8 @@ test("a Milestone's comment shows as site copy, and the plain sentence stands in
   await triggerPoll();
 
   await page.goto("/milestones");
-  const hatTrick = card(page, "Kabeeble — Hat-trick");
-  await expect(hatTrick).toContainText("Kabeeble scored 3 goals in one Match.");
+  const hatTrick = card(page, "Kabeeble: Hat-trick");
+  await expect(hatTrick).toContainText("Kabeeble scored 3 goals in one match.");
 
   await fakeAnthropic.reply({
     comments: [
@@ -55,7 +58,7 @@ test("a Milestone's comment shows as site copy, and the plain sentence stands in
   await expect(hatTrick).toContainText(
     "Three goals and the match ball. He will be unbearable.",
   );
-  await expect(hatTrick).not.toContainText("scored 3 goals in one Match");
+  await expect(hatTrick).not.toContainText("scored 3 goals in one match");
   await expect(page.getByRole("main")).not.toContainText(AI_LABEL);
   await expectNoHorizontalScroll(page);
 });
@@ -83,22 +86,19 @@ test("the Match page and the profile show the relevant Milestones", async ({
   await triggerPoll();
 
   await page.goto(`/matches/${big}`);
-  const inMatch = page.getByRole("region", {
-    name: "Milestones in this Match",
-  });
-  await expect(inMatch.getByRole("article")).toHaveText([
-    /Loltown95 — 4 goal involvements/,
-    /Kabeeble — Hat-trick/,
+  const inMatch = page.getByRole("region", { name: "Milestones" });
+  await expect(inMatch.getByRole("listitem")).toHaveText([
+    /^Loltown95: 4 goal involvements/,
+    /^Kabeeble: Hat-trick/,
   ]);
   await page.goto(`/matches/${quiet}`);
-  await expect(
-    page.getByRole("region", { name: "Milestones in this Match" }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Milestones" })).toHaveCount(0);
 
   await page.goto(profilePath(LOL.id, "matches"));
   const theirs = page.getByRole("region", { name: "Milestones" });
-  await expect(theirs.getByRole("article")).toHaveText([
-    /Loltown95 — 4 goal involvements/,
+  // On their own profile the name goes without saying.
+  await expect(theirs.getByRole("listitem")).toHaveText([
+    /^4 goal involvements/,
   ]);
   await expect(
     theirs.getByRole("link", { name: "All their milestones" }),

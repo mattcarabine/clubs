@@ -165,7 +165,7 @@ export function expectation(
     : null;
 }
 
-/** How a Win Chance billed us before kick-off. */
+/** How a Win Chance billed us before kick-off, in the words the Match page shows. */
 export type Billing = "favourites" | "toss-up" | "underdogs";
 
 /** Judged on the whole percentage shown, so "55%" is never a toss-up. */

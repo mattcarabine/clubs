@@ -19,7 +19,7 @@ export function FormWatch({ rows }: { rows: readonly SquadFormRow[] }) {
   return (
     <section
       aria-label="Form watch"
-      className="flex flex-col divide-y divide-shale-700 border-shale-700 border-t-2 bg-shale-900"
+      className="flex flex-col divide-y divide-shale-700 border-shale-700 border-y"
     >
       {FORM_WATCH.map(({ status, label }) => {
         const players = rows.filter((r) => r.formIndicator.status === status);
@@ -27,11 +27,9 @@ export function FormWatch({ rows }: { rows: readonly SquadFormRow[] }) {
         return (
           <div
             key={status}
-            className="flex min-w-0 flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4"
+            className="flex min-w-0 flex-col gap-2 py-3 sm:flex-row sm:items-center sm:gap-4"
           >
-            <h2 className="shrink-0 font-display font-extrabold text-ink text-lg uppercase tracking-wide sm:w-32">
-              {label}
-            </h2>
+            <h2 className="shrink-0 font-bold text-lg sm:w-32">{label}</h2>
             <ul
               aria-label={label}
               className="flex min-w-0 flex-wrap gap-x-5 gap-y-2"

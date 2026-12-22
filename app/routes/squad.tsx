@@ -28,7 +28,7 @@ import {
   FormBadge,
   FormWatch,
   PageHeader,
-  PlayerChip,
+  PlayerName,
   type RowSelection,
   ScrollRail,
   SectionHeading,
@@ -262,9 +262,7 @@ function JobSection({ job, children }: { job: Job; children: ReactNode }) {
   const { label } = JOB_WORDS[job];
   return (
     <section aria-label={label} className="min-w-0">
-      <h3 className="mb-2 font-display font-extrabold text-2xl text-ink uppercase tracking-wide">
-        {label}
-      </h3>
+      <h3 className="mb-2 font-bold text-xl leading-tight">{label}</h3>
       {children}
     </section>
   );
@@ -356,7 +354,7 @@ function SquadToggle({ includeFormer }: { includeFormer: boolean }) {
     );
   return (
     <fieldset className="min-w-0">
-      <legend className="sr-only">Squad Members to show</legend>
+      <legend className="sr-only">Squad members to show</legend>
       <div className="flex gap-1">
         <Chip pressed={!includeFormer} onClick={() => show(false)}>
           Current squad
@@ -495,7 +493,7 @@ const LEADERS: readonly Leader<EaMemberTotals>[] = [
   },
 ];
 
-/** The broadcast "leaders" strip over EA's totals: who tops each headline stat. */
+/** The leaders over EA's totals: who tops each headline stat. */
 function Leaders<Row extends SquadRow>({
   leaders,
   rows,
@@ -547,11 +545,13 @@ function LeaderTile({
 }) {
   return (
     // Phones get a compact tile (number beside the name) so the Squad table
-    // starts on the first screen; wider screens stack it broadcast-size.
+    // starts on the first screen; wider screens stack it at full size.
     <div
       className={[
         "grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2 gap-y-1 border-t-2 px-3 py-2.5 sm:flex sm:flex-col sm:items-stretch sm:p-4",
-        featured ? "border-rave bg-sound-900" : "border-shale-700 bg-shale-900",
+        featured
+          ? "border-sound-700 bg-sound-900"
+          : "border-shale-700 bg-shale-900",
       ].join(" ")}
     >
       <dt className="col-span-2 truncate text-ink-soft text-xs sm:text-sm">
@@ -572,9 +572,9 @@ const MEANING = {
     "Rating against teammates' average in the same matches: above 0 lifts the team",
   red: "Red cards (EA does not report yellow cards)",
   recent: `Biggest change over their last ${RECENT_WINDOW} matches in that job`,
-  cs: "Clean sheets as Goalkeeper or Defender",
-  eaCs: "Clean sheets in goal for a Goalkeeper, else as a Defender",
-  games: "Games played this Season, as EA counts them",
+  cs: "Clean sheets in goal or defence",
+  eaCs: "Clean sheets in goal for a goalkeeper, in defence for anyone else",
+  games: "Games played this season, as EA counts them",
   shotSuccess: "Shot success, as EA rates it",
 } as const;
 
@@ -585,7 +585,7 @@ const KEY: readonly [string, string][] = [
   ["Tkl %", "Tackle success"],
   ["Form", MEANING.form],
   ["Above team", MEANING.aboveTeam],
-  ["MOTM", "Man of the Match"],
+  ["MOTM", "Man of the match"],
   ["CS", MEANING.cs],
   ["Red", MEANING.red],
   ["Recent", MEANING.recent],
@@ -596,7 +596,7 @@ const EA_KEY: readonly [string, string][] = [
   ["G / A", "Goals / assists"],
   ["Shot %", MEANING.shotSuccess],
   ["Tkl %", "Tackle success"],
-  ["MOTM", "Man of the Match"],
+  ["MOTM", "Man of the match"],
   ["CS", MEANING.eaCs],
   ["Red", MEANING.red],
 ];
@@ -606,9 +606,7 @@ function ColumnKey({ entries }: { entries: readonly [string, string][] }) {
     <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-ink-muted text-xs">
       {entries.map(([abbr, meaning]) => (
         <div key={abbr} className="flex gap-1.5">
-          <dt className="font-display font-bold text-ink-soft text-sm uppercase leading-4">
-            {abbr}
-          </dt>
+          <dt className="font-semibold text-ink-soft">{abbr}</dt>
           <dd>{meaning}</dd>
         </div>
       ))}
@@ -665,11 +663,10 @@ function nameColumn<Row extends SquadRow>(
     header: "Squad member",
     cell: (r) => (
       <span className="flex max-w-24 flex-col items-start sm:max-w-none sm:flex-row sm:items-center sm:gap-1.5">
-        <PlayerChip
+        <PlayerName
           name={r.name}
           positionGroup={position?.(r) ?? undefined}
           former={r.former}
-          dense
         />
         {note?.(r)}
       </span>
@@ -688,12 +685,12 @@ type ColumnInfo = { label?: string; description: string };
 const RECORDED_INFO: Readonly<Record<string, ColumnInfo>> = {
   ga: { label: "Goal contributions", description: "Goals plus assists" },
   motm: {
-    label: "Man of the Match",
-    description: "Man of the Match awards",
+    label: "Man of the match",
+    description: "Man of the match awards",
   },
   rating: {
     label: "Average rating",
-    description: "Average Match rating, out of 10",
+    description: "Average match rating, out of 10",
   },
   form: { description: MEANING.form },
   apps: {
@@ -744,9 +741,9 @@ const EA_INFO: Readonly<Record<string, ColumnInfo>> = {
   assists: RECORDED_INFO.assists,
   shot: { label: "Shot success", description: MEANING.shotSuccess },
   tackle: RECORDED_INFO.tackle,
-  win: { label: "Win rate", description: "Share of games won this Season" },
-  passes: { description: "Passes completed this Season" },
-  tackles: { description: "Tackles won this Season" },
+  win: { label: "Win rate", description: "Share of games won this season" },
+  passes: { description: "Passes completed this season" },
+  tackles: { description: "Tackles won this season" },
   motm: RECORDED_INFO.motm,
   cs: { label: "Clean sheets", description: MEANING.eaCs },
   red: RECORDED_INFO.red,

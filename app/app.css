@@ -77,7 +77,7 @@
   }
 }
 
-/* Angled broadcast edges. `clip-slant` cuts both ends; `-r` / `-l` cut one. */
+/* An angled block, for the lead scores only (ADR 0014). */
 @utility clip-slant {
   clip-path: polygon(
     var(--slant) 0,
@@ -85,14 +85,6 @@
     calc(100% - var(--slant)) 100%,
     0 100%
   );
-}
-
-@utility clip-slant-r {
-  clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
-}
-
-@utility clip-slant-l {
-  clip-path: polygon(var(--slant) 0, 100% 0, 100% 100%, 0 100%);
 }
 
 /*

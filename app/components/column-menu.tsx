@@ -115,7 +115,7 @@ export function ColumnMenu({
         }
         onClose();
       }}
-      className="fixed m-0 min-w-44 border-rave border-t-2 bg-shale-900 p-1 text-ink"
+      className="fixed m-0 min-w-44 border-shale-600 border-t-2 bg-shale-900 p-1 text-ink"
     >
       {actions.map((action) => (
         <button

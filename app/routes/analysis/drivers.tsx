@@ -8,7 +8,13 @@
  */
 import { Link } from "react-router";
 
-import { EmptyState, SectionHeading, SmallSampleTag, Tag } from "~/components";
+import {
+  Disclosure,
+  EmptyState,
+  SectionHeading,
+  SmallSampleTag,
+  Tag,
+} from "~/components";
 import { JOB_WORDS } from "~/lib/domain";
 import { formatCount, formatPercentage } from "~/lib/number-format";
 import { playerJobPath } from "~/lib/paths";
@@ -83,17 +89,17 @@ export function DriversSection({
       )}
       <DriverPanels drivers={drivers} hasLead={hasLead} />
       <ShotsLine performance={performance} />
-      <details className="mt-4">
-        <summary className="cursor-pointer font-display font-bold text-ink-soft text-lg uppercase tracking-wide hover:text-ink">
-          Every stat, wins vs draws and defeats
-        </summary>
-        <p className="mt-2 mb-3 text-ink-muted text-sm">
+      <Disclosure
+        label="Every stat, wins vs draws and defeats"
+        className="mt-4"
+      >
+        <p className="mb-3 text-ink-muted text-sm">
           What we and our opponents do differently when we win, biggest
           differences first. Counts are per 90 minutes, and the gap is wins
           minus draws and defeats.
         </p>
         <OutcomeTables performance={performance} />
-      </details>
+      </Disclosure>
     </section>
   );
 }
@@ -103,13 +109,11 @@ function LeadReasonCard({ reason }: { reason: LeadReason }) {
   return (
     <section
       aria-label={title}
-      className="flex min-w-0 flex-col gap-3 border-rave border-t-2 bg-shale-900 px-4 py-3"
+      className="flex min-w-0 flex-col gap-3 border-shale-600 border-t-2 bg-shale-900 px-4 py-3"
     >
       <div>
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="font-display font-bold text-2xl text-ink uppercase tracking-wide">
-            {title}
-          </h3>
+          <h3 className="font-bold text-xl leading-tight">{title}</h3>
           {reason.smallSample && <SmallSampleTag />}
         </div>
         <p className="text-ink-soft text-sm">{meaning}</p>
@@ -194,7 +198,7 @@ function DriverPanels({
           aria-label={PANELS[side].title}
           className={`min-w-0 border-t-2 bg-shale-900 ${PANELS[side].rule}`}
         >
-          <h3 className="px-4 pt-3 font-display font-bold text-2xl text-ink uppercase tracking-wide">
+          <h3 className="px-4 pt-4 font-bold text-xl leading-tight">
             {PANELS[side].title}
           </h3>
           {drivers[side].length > 0 ? (
@@ -257,9 +261,7 @@ function Figures({ wins, dropped }: { wins: string; dropped: string }) {
           <dd className="font-display font-extrabold text-3xl text-ink leading-none">
             {value}
           </dd>
-          <dt className="font-display font-bold text-ink-muted text-sm uppercase tracking-wide">
-            {label}
-          </dt>
+          <dt className="text-ink-muted text-sm">{label}</dt>
         </div>
       ))}
     </dl>

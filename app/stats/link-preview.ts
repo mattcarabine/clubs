@@ -28,7 +28,7 @@ export function rageQuitAside(match: QuitInput): string | null {
   return label && `(${label.toLowerCase()})`;
 }
 
-/** "A Bloo Bloo 3–7 Kebab Over6pack": Our Club first, as on the ScoreBar. */
+/** "A Bloo Bloo 3–7 Kebab Over6pack": Our Club first. */
 export function scoreLine(
   clubName: string,
   match: Pick<MatchDetail, "goalsFor" | "goalsAgainst" | "opponent">,

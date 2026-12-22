@@ -9,28 +9,31 @@ export type RecordStripProps = {
 };
 
 /**
- * The record over a set of Matches (a Session, or what a filter selects): the
- * W-D-L as scoreboard numerals, the Win % on a club-blue tab ("33% won",
+ * The record over a set of Matches (what a filter selects, or every meeting
+ * with an Opponent): the W-D-L in big numerals, then the Win % ("33% won",
  * CLUBS-98) and the goals either way.
  */
 export function RecordStrip({ record }: RecordStripProps) {
   const { wins, draws, losses, goalsFor, goalsAgainst, winPercentage } = record;
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <p className="font-display font-extrabold text-3xl text-ink uppercase tabular leading-none">
+    <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+      <p className="font-display font-extrabold text-4xl leading-none">
         <span className="sr-only">{`Won ${wins}, drawn ${draws}, lost ${losses}`}</span>
-        <span aria-hidden className="flex gap-3">
+        <span aria-hidden className="flex gap-4">
           <RecordCount value={wins} letter="W" />
           <RecordCount value={draws} letter="D" />
           <RecordCount value={losses} letter="L" />
         </span>
       </p>
-      {winPercentage !== null && (
-        <span className="clip-slant bg-sound-700 px-3 py-1 font-display font-extrabold text-base text-ink uppercase tabular leading-none tracking-wide [--slant:0.35rem]">
-          {formatPercentage(winPercentage)} won
-        </span>
-      )}
-      <p className="text-ink-soft text-sm">
+      <p className="text-ink-soft">
+        {winPercentage !== null && (
+          <>
+            <span className="font-semibold text-ink">
+              {formatPercentage(winPercentage)} won
+            </span>
+            ,{" "}
+          </>
+        )}
         {goalsFor} scored, {goalsAgainst} conceded
       </p>
     </div>
@@ -41,7 +44,7 @@ function RecordCount({ value, letter }: { value: number; letter: string }) {
   return (
     <span>
       {value}
-      <span className="ml-0.5 text-ink-muted text-xl">{letter}</span>
+      <span className="ml-0.5 text-2xl text-ink-muted">{letter}</span>
     </span>
   );
 }

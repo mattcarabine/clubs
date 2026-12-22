@@ -30,7 +30,7 @@ export function SessionStandoutsSection({
 }) {
   const typical = standouts.well.length + standouts.badly.length === 0;
   return (
-    <section aria-label="Against our other sessions" className="mb-8">
+    <section aria-label="Against our other sessions">
       <SectionHeading
         title="Against our other sessions"
         subtitle={`Where this session ranks among our sessions of ${MIN_SESSION_MATCHES} or more matches.`}
@@ -47,7 +47,7 @@ export function SessionStandoutsSection({
               aria-label={PANELS[end].title}
               className={`min-w-0 border-t-2 bg-shale-900 ${PANELS[end].rule}`}
             >
-              <h3 className="px-4 pt-3 font-display font-bold text-2xl text-ink uppercase tracking-wide">
+              <h3 className="px-4 pt-4 font-bold text-xl leading-tight">
                 {PANELS[end].title}
               </h3>
               {standouts[end].length > 0 ? (

@@ -160,9 +160,9 @@ test("a Friendly recorded by a Poll appears on no page and in no count", async (
   await page.goto("/opponents");
   await expect(
     page
-      .getByRole("table", { name: "Head-to-head records" })
-      .getByRole("rowheader"),
-  ).toHaveText([LEAGUE_OPPONENT.name]);
+      .getByRole("list", { name: "Clubs we've met once" })
+      .getByRole("listitem"),
+  ).toHaveText([new RegExp(LEAGUE_OPPONENT.name)]);
   await page.goto("/squad");
   await expect(overallTable(page).getByRole("rowheader")).toHaveText([
     new RegExp(REGULAR.name),

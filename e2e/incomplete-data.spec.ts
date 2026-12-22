@@ -114,7 +114,7 @@ test("Compare counts our stats from a DNF we quit, and its record counts the los
 
   await page.goto(`/compare?players=${ALPHA.id},${BRAVO.id}`);
   const headline = page.getByRole("table", { name: "Headline stats" });
-  await expect(compareFigure(headline, "Appearances")).toHaveText("3");
+  await expect(compareFigure(headline, "Played")).toHaveText("3");
   const teamRecord = page.getByRole("table", { name: "Team record" });
   // The two full Wins and the DNF we quit; never the Win Alpha dropped out of.
   await expect(compareFigure(teamRecord, "Played")).toHaveText("3");

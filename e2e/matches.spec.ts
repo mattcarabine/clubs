@@ -10,6 +10,7 @@ import {
   win,
 } from "./support/match-builders.ts";
 import { matchList } from "./support/match-list.ts";
+import { tapeFigures } from "./support/tape.ts";
 import { expect, test } from "./support/test.ts";
 
 // CLUBS-11: the Match list (the home page, /) and Match detail (/matches/:matchId).
@@ -59,12 +60,8 @@ test.describe("Match detail", () => {
       page.getByRole("heading", { level: 1, name: `v ${opponentName}` }),
     ).toBeVisible();
     await expect(
-      page
-        .getByRole("region", { name: "Score" })
-        .getByText(
-          `${CLUB_NAME} ${ours.goals}, ${opponentName} ${theirs.goals}`,
-        ),
-    ).toBeAttached();
+      page.getByRole("region", { name: "Score" }).getByTestId("score"),
+    ).toContainText(`${ours.goals}–${theirs.goals}`);
 
     for (const [clubId, clubName] of [
       [OUR_CLUB_ID, CLUB_NAME],
@@ -96,8 +93,8 @@ test.describe("Match detail", () => {
     );
     if (motm?.playername) {
       await expect(
-        playerRow(lineup(page, CLUB_NAME), motm.playername).getByTitle(
-          "Man of the Match",
+        playerRow(lineup(page, CLUB_NAME), motm.playername).getByText(
+          "Man of the match",
         ),
       ).toBeVisible();
     }
@@ -109,14 +106,10 @@ test.describe("Match detail", () => {
         0,
       );
     await expect(
-      page
-        .getByRole("region", { name: "Match stats" })
-        .getByText(
-          `Shots: ${CLUB_NAME} ${shots(OUR_CLUB_ID)}, ${opponentName} ${shots(opponentId)}`,
-        ),
-    ).toBeAttached();
+      tapeFigures(page.getByRole("table", { name: "Match stats" }), "Shots"),
+    ).toHaveText([String(shots(OUR_CLUB_ID)), String(shots(opponentId))]);
     await expect(
-      page.getByRole("link", { name: `Head-to-head with ${opponentName}` }),
+      page.getByRole("link", { name: `Every match against ${opponentName}` }),
     ).toHaveAttribute("href", `/opponents/${opponentId}`);
   });
 
@@ -141,20 +134,16 @@ test.describe("Match detail", () => {
 
     await page.goto("/matches/800000000000001");
     const score = page.getByRole("region", { name: "Score" });
-    await expect(
-      score.getByText("They rage quit", { exact: true }),
-    ).toBeVisible();
-    await expect(score.getByText("Win", { exact: true })).toBeVisible();
+    await expect(score).toContainText(", they rage quit");
+    await expect(score.getByText("Won", { exact: true })).toBeVisible();
 
     await page.goto("/matches/800000000000003");
-    await expect(
-      score.getByText("We rage quit", { exact: true }),
-    ).toBeVisible();
-    await expect(score.getByText("Loss", { exact: true })).toBeVisible();
+    await expect(score).toContainText(", we rage quit");
+    await expect(score.getByText("Lost", { exact: true })).toBeVisible();
     await expect(
       page.getByRole("complementary", { name: "Rage quit" }),
     ).toContainText(
-      `${CLUB_NAME} rage quit before full time, so EA awarded the Match to`,
+      `${CLUB_NAME} rage quit before full time, so EA awarded the match to`,
     );
     await expect(page.getByRole("main")).not.toContainText("DNF");
   });
