@@ -10,6 +10,7 @@ import {
   win,
   withLineup,
 } from "./support/match-builders.ts";
+import { profilePath } from "./support/profile.ts";
 import { daysAgo, record } from "./support/record.ts";
 import { expect, test } from "./support/test.ts";
 
@@ -123,7 +124,7 @@ test("a Squad Member with too few Matches on one side has no Swing", async ({
   const alpha = playerRow(page, ALPHA.name).getByRole("cell");
   await expect(alpha.nth(0)).toHaveText("–");
 
-  await page.goto(`/players/${ALPHA.id}`);
+  await page.goto(profilePath(ALPHA.id, "matches"));
   await expect(
     page.getByText(/when they play above their average/),
   ).toHaveCount(0);
@@ -135,10 +136,10 @@ test("the profile says the Swing in a sentence", async ({
   triggerPoll,
 }) => {
   await recordDeciderAndPadder(fakeEa, triggerPoll);
-  await page.goto(`/players/${ALPHA.id}`);
+  await page.goto(profilePath(ALPHA.id, "matches"));
   const panel = page.getByRole("region", { name: "Wins vs draws and defeats" });
   await expect(panel).toContainText(
-    "We win 100% when they play above their average and 0% when below (a Swing of +100 pts).",
+    "We win 100% when they play above their average and 0% when below (a swing of +100 pts).",
   );
   await expect(panel.getByText("Small sample").first()).toBeVisible();
 });

@@ -9,6 +9,7 @@ import {
   win,
   withLineup,
 } from "./support/match-builders.ts";
+import { profilePath } from "./support/profile.ts";
 import { daysAgo, record } from "./support/record.ts";
 import { jobTable, memberRow } from "./support/squad-tables.ts";
 import { expect, test } from "./support/test.ts";
@@ -63,7 +64,7 @@ function changes(page: Page, list: "Improving" | "Dropping off") {
   return section(page).getByRole("list", { name: list }).getByRole("listitem");
 }
 
-const profile = `/players/${FINDER.id}`;
+const profile = profilePath(FINDER.id, "matches");
 
 test("a clear rise in pass % shows under Improving with both values and counts", async ({
   page,
@@ -84,9 +85,9 @@ test("a clear rise in pass % shows under Improving with both values and counts",
   await expect(changes(page, "Improving")).toHaveCount(1);
   await expect(pass).toContainText("Pass %");
   await expect(pass).toContainText(
-    "Form Finder's pass % is up 20 points over the last 10 Appearances (90% vs 70%)",
+    "Form Finder's pass % is up 20 points over the last 10 matches (90% vs 70%)",
   );
-  await expect(pass).toContainText("10 recent Appearances, 10 before");
+  await expect(pass).toContainText("10 recent matches, 10 before");
   await expect(pass).not.toContainText("Small sample");
   await expect(pass.getByRole("img", { name: /^Pass %/ })).toBeVisible();
   await expect(
@@ -113,7 +114,7 @@ test("a clear drop in shots per 90 shows under Dropping off", async ({
     hasText: "Shots per 90",
   });
   await expect(shots).toContainText("Form Finder's shots per 90 are down");
-  await expect(shots).toContainText("10 recent Appearances, 8 before");
+  await expect(shots).toContainText("10 recent matches, 8 before");
   await expect(shots).toContainText("Small sample");
 });
 
@@ -132,7 +133,7 @@ test("with fewer than 5 Appearances before the last 10 the section shows the Emp
   );
 
   await page.goto(profile);
-  await expect(section(page)).toContainText("Not enough Appearances yet");
+  await expect(section(page)).toContainText("Not enough matches yet");
   await expect(section(page)).toContainText(
     "Form Finder has 14 in these filters",
   );
@@ -161,7 +162,7 @@ test("changes under the effect-size threshold are not shown", async ({
   await page.goto(profile);
   await expect(section(page)).toContainText("No clear changes");
   await expect(section(page)).toContainText(
-    "Form Finder's last 10 Appearances are in line with the 10 before them.",
+    "Form Finder's last 10 matches are in line with the 10 before them.",
   );
   await expect(section(page).getByRole("listitem")).toHaveCount(0);
 });
@@ -190,15 +191,15 @@ test("changes stay inside one job, and follow the Match Type filter", async ({
   ).toHaveCount(1);
 
   // Up front there is nothing before the last 10.
-  await page.goto(`${profile}?job=forward`);
-  await expect(section(page)).toContainText("Not enough Appearances yet");
+  await page.goto(`${profile}&job=forward`);
+  await expect(section(page)).toContainText("Not enough matches yet");
   await expect(section(page)).toContainText(
     "Form Finder has 10 in these filters",
   );
 
   // League only: just the first 10.
-  await page.goto(`${profile}?types=league`);
-  await expect(section(page)).toContainText("Not enough Appearances yet");
+  await page.goto(`${profile}&types=league`);
+  await expect(section(page)).toContainText("Not enough matches yet");
 });
 
 test("a job table shows each Squad Member's biggest recent change", async ({
@@ -220,7 +221,7 @@ test("a job table shows each Squad Member's biggest recent change", async ({
   const cell = row.locator("[title]", { hasText: "Pass %" });
   await expect(cell).toHaveAttribute(
     "title",
-    "Form Finder's pass % is up 20 points over the last 10 Appearances (90% vs 70%)",
+    "Form Finder's pass % is up 20 points over the last 10 matches (90% vs 70%)",
   );
   await expect(cell).toContainText("Improving:");
 });

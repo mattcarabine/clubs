@@ -1495,7 +1495,7 @@ function perNinetyFormat(value: number | null): string {
 export const PLAYER_SPLIT_STATS: readonly PlayerSplitStat[] = [
   {
     id: "apps",
-    label: "Appearances",
+    label: "Matches",
     short: "Played",
     value: (t) => t.appearances,
     format: (v) => String(v ?? 0),

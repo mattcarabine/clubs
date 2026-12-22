@@ -18,7 +18,8 @@
     "app/poll/collect.ts",
     "app/poll/rating-targets.ts",
     "app/poll/relay.ts",
-    "app/ai/config.ts"
+    "app/ai/config.ts",
+    "app/routes/player-profile/tabs.ts"
   ],
   "compilerOptions": {
     "composite": true,

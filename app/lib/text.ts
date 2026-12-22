@@ -34,6 +34,39 @@ export function afterFirstSentence(text: string): string {
   return lead.slice(firstSentence(text).length).trim() || next;
 }
 
+/** Prose cut into sentences, each ending with its ".", "!" or "?" where a word ends there. */
+function sentences(text: string): string[] {
+  return text.match(/.+?(?:[.!?](?=\s|$)|$)\s*/g) ?? [];
+}
+
+/**
+ * The opening of some prose: as many whole sentences of the first paragraph
+ * as fit in `max` characters, and always at least one.
+ */
+export function openingSentences(text: string, max = 240): string {
+  const [lead = ""] = paragraphs(text);
+  let opening = "";
+  for (const sentence of sentences(lead)) {
+    if (opening && (opening + sentence).trim().length > max) break;
+    opening += sentence;
+  }
+  return opening.trim();
+}
+
+/**
+ * From the sentence that `pattern` first matches to the end of its paragraph,
+ * looking from the last paragraph back; the last paragraph when none does.
+ */
+export function fromSentence(text: string, pattern: RegExp): string {
+  const blocks = paragraphs(text);
+  for (const block of [...blocks].reverse()) {
+    const all = sentences(block);
+    const start = all.findIndex((sentence) => pattern.test(sentence));
+    if (start >= 0) return all.slice(start).join("").trim();
+  }
+  return blocks.at(-1) ?? "";
+}
+
 /** Lower-cases the first letter, to run a label on in a sentence: "They rage quit" becomes "they rage quit". */
 export function uncapitalise(text: string): string {
   return text.charAt(0).toLowerCase() + text.slice(1);

@@ -66,11 +66,11 @@ export function OutcomeSplitPanel({
 function SwingLine({ swing }: { swing: Swing }) {
   if (swing.gap === null) return null;
   return (
-    <p className="mb-4 flex flex-wrap items-center gap-2 text-ink-soft text-sm">
+    <p className="mb-4 flex flex-wrap items-center gap-2 text-ink-soft">
       <span>
         We win {formatPercentage(swing.above.winPercentage)} when they play
         above their average and {formatPercentage(swing.below.winPercentage)}{" "}
-        when below (a Swing of{" "}
+        when below (a swing of{" "}
         <strong className="text-ink">{formatPointsGap(swing.gap)}</strong>).
       </span>
       {swing.smallSample && <SmallSampleTag />}
@@ -86,10 +86,10 @@ function ConsistencyLine({ consistency }: { consistency: Consistency }) {
   const { floor, spread, smallSample } = consistency;
   if (floor === null || spread === null) return null;
   return (
-    <p className="mb-4 flex flex-wrap items-center gap-2 text-ink-soft text-sm">
+    <p className="mb-4 flex flex-wrap items-center gap-2 text-ink-soft">
       <span>
         They rate <strong className="text-ink">{formatDecimal(floor)}</strong>{" "}
-        or better in 4 of 5 Matches, give or take {formatDecimal(spread, 2)}.
+        or better in 4 of 5 matches, give or take {formatDecimal(spread, 2)}.
       </span>
       {smallSample && <SmallSampleTag />}
     </p>

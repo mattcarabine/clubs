@@ -3,6 +3,7 @@
 import type { Page } from "@playwright/test";
 
 import { KAB, LOL, serveMatch } from "./support/milestones.ts";
+import { profilePath } from "./support/profile.ts";
 import { expect, test } from "./support/test.ts";
 
 // CLUBS-36: Milestone comments, and Milestones on the Match page, the
@@ -94,13 +95,13 @@ test("the Match page and the profile show the relevant Milestones", async ({
     page.getByRole("region", { name: "Milestones in this Match" }),
   ).toHaveCount(0);
 
-  await page.goto(`/players/${LOL.id}`);
+  await page.goto(profilePath(LOL.id, "matches"));
   const theirs = page.getByRole("region", { name: "Milestones" });
   await expect(theirs.getByRole("article")).toHaveText([
     /Loltown95 — 4 goal involvements/,
   ]);
   await expect(
-    theirs.getByRole("link", { name: "All their Milestones" }),
+    theirs.getByRole("link", { name: "All their milestones" }),
   ).toHaveAttribute("href", `/milestones?who=${LOL.id}`);
 });
 

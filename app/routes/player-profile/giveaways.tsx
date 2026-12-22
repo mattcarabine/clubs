@@ -1,26 +1,22 @@
-import { MixBar, YardstickList } from "~/components";
-import { formatCount, formatPercentage } from "~/lib/number-format";
-import type { PlayerEventProfile, ShareMix } from "~/stats/event-stats";
+import type { ReactNode } from "react";
 
-import { yardstickItems } from "./influence";
+import { MixBar, VersusBars } from "~/components";
+import { formatCount, formatPercentage } from "~/lib/number-format";
+import {
+  formatEventStat,
+  type PlayerEventProfile,
+  type ShareMix,
+} from "~/stats/event-stats";
+
+import { type Versus, yardstickRow } from "./figures";
 
 type GiveawaysProps = {
   events: PlayerEventProfile;
-  /** Who the yardstick is: "typical opposing midfielder". */
-  against: string;
+  versus: Versus;
 };
 
-const CARD = "min-w-0 border-loss border-t-2 bg-shale-900 p-4";
-const CARD_TITLE =
-  "mb-4 font-display font-bold text-ink text-xl uppercase tracking-wide";
+const COLUMN_TITLE = "mb-3 font-bold text-ink text-xl leading-tight";
 
-/**
- * "How they give the ball away" (CLUBS-99): passes gone astray beside the
- * ball lost while on it (tackled, or a dribble or touch gone wrong, which EA
- * counts together) and where on the pitch that happens; the failed passes by
- * kind and direction; and how often each kind of pass comes off against a
- * typical opponent in the same job.
- */
 const ballLostMix = (events: PlayerEventProfile) =>
   events.mixes.find((mix) => mix.id === "ballLost");
 
@@ -29,7 +25,14 @@ export function hasGiveaways(events: PlayerEventProfile): boolean {
   return events.giveaways !== null || ballLostMix(events) !== undefined;
 }
 
-export function Giveaways({ events, against }: GiveawaysProps) {
+/**
+ * "How they give the ball away" (CLUBS-99): passes gone astray beside the
+ * ball lost while on it (tackled, or a dribble or touch gone wrong, which EA
+ * counts together) and where on the pitch that happens; the failed passes by
+ * kind and direction; and how often each kind of pass comes off against a
+ * typical opponent in the same job.
+ */
+export function Giveaways({ events, versus }: GiveawaysProps) {
   const { giveaways } = events;
   const onTheBall = [
     {
@@ -57,47 +60,49 @@ export function Giveaways({ events, against }: GiveawaysProps) {
   ] as const;
   const passTypes = giveaways?.passTypes ?? [];
   return (
-    <div className="grid gap-6">
-      <div className="grid gap-6 lg:grid-cols-3">
-        <MixCard title="How it goes" mixes={onTheBall}>
-          <YardstickList
-            label="Lost on the ball"
-            against={against}
-            items={yardstickItems(events, ["ballLost"]).map((item) => ({
-              ...item,
-              label: "Lost on the ball",
+    <div className="grid gap-8">
+      <MixColumn title="How it goes" mixes={onTheBall}>
+        <VersusBars
+          label="Lost on the ball"
+          rows={[
+            yardstickRow(versus, {
+              ...events.lines.ballLost,
+              title: "Lost on the ball",
               description:
                 "Times they were tackled or lost a dribble or touch, per 90 minutes",
-            }))}
-          />
-        </MixCard>
-        <MixCard title="Passes that go astray" mixes={passes} />
-        {passTypes.length > 0 && (
-          <section aria-label="Passes that came off" className={CARD}>
-            <h3 className={CARD_TITLE}>Passes that came off</h3>
-            <YardstickList
-              label="Passes that came off"
-              against={against}
-              items={passTypes.map((type) => ({
+              format: (value) => formatEventStat("ballLost", value),
+            }),
+          ]}
+        />
+      </MixColumn>
+      <MixColumn title="Passes that go astray" mixes={passes} />
+      {passTypes.length > 0 && (
+        <section aria-label="Passes that came off" className="min-w-0">
+          <h3 className={COLUMN_TITLE}>Passes that came off</h3>
+          <VersusBars
+            label="Passes that came off"
+            max={100}
+            rows={passTypes.map(({ label, ...type }) =>
+              yardstickRow(versus, {
                 ...type,
+                title: label,
                 description: `${type.attempted - type.failed} of ${type.attempted} reached a teammate`,
                 format: formatPercentage,
-              }))}
-            />
-          </section>
-        )}
-      </div>
-      <p className="-mt-3 text-ink-muted text-xs">
+              }),
+            )}
+          />
+        </section>
+      )}
+      <p className="text-ink-muted text-sm">
         Lost on the ball means tackled, or a dribble or touch gone wrong: EA
-        counts those together. Lost on the ball is per 90 minutes, and less is
-        better.
+        counts those together. Less is better.
       </p>
     </div>
   );
 }
 
-/** A card of 100% bars, left out when none has anything to share out. */
-function MixCard({
+/** A column of 100% bars, left out when none has anything to share out. */
+function MixColumn({
   title,
   mixes,
   children,
@@ -108,12 +113,12 @@ function MixCard({
     mix: ShareMix | null | undefined;
     unit: readonly [string, string];
   }[];
-  children?: React.ReactNode;
+  children?: ReactNode;
 }) {
   if (mixes.every(({ mix }) => !mix)) return null;
   return (
-    <section aria-label={title} className={CARD}>
-      <h3 className={CARD_TITLE}>{title}</h3>
+    <section aria-label={title} className="min-w-0">
+      <h3 className={COLUMN_TITLE}>{title}</h3>
       <div className="grid gap-5">
         {mixes.map(
           ({ label, mix, unit }) =>

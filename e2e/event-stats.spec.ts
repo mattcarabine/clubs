@@ -1,6 +1,6 @@
 // page.evaluate callbacks run in the browser, so they need DOM types.
 /// <reference lib="dom" />
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import type { AddMatchBody } from "./fake-ea/control.ts";
 import {
@@ -9,10 +9,12 @@ import {
   OUR_CLUB_ID,
   win,
 } from "./support/match-builders.ts";
+import { profilePath, versusRow } from "./support/profile.ts";
 import { jobTable, memberCell, overallTable } from "./support/squad-tables.ts";
 import { expect, test } from "./support/test.ts";
 
-// CLUBS-85: the Squad table and profiles rebuilt around Match Events.
+// CLUBS-85: the Squad table and profiles rebuilt around Match Events. The
+// profile's tabs (CLUBS-115) hold them by part of the game.
 
 /** In every recorded Match, as midfielders for Our Club. */
 const KABEEBLE = "256171605";
@@ -21,7 +23,7 @@ const TINBS = "380993182";
 const OPPONENT_ID = "356611";
 const THEIR_MIDFIELDER = "1011157123282";
 
-const PROFILE = `/players/${KABEEBLE}`;
+const PROFILE = profilePath(KABEEBLE);
 const FULL_MATCH = 90 * 60;
 
 type Events = Record<number, number>;
@@ -67,11 +69,6 @@ function opposing(match: AddMatchBody, events: Events) {
   });
 }
 
-/** One figure's row in a list set against the yardstick. */
-function yardstick(scope: Locator, id: string) {
-  return scope.locator(`[data-yardstick="${id}"]`);
-}
-
 test.beforeEach(async ({ fakeEa }) => {
   // Only the Matches each test adds, so every figure is exact.
   for (const variant of ["leagueMatch", "playoffMatch", "friendlyMatch"]) {
@@ -79,7 +76,7 @@ test.beforeEach(async ({ fakeEa }) => {
   }
 });
 
-test("a profile leads with the Squad Member's share of what the team did", async ({
+test("a profile says how much of what the team did was theirs", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -99,33 +96,24 @@ test("a profile leads with the Squad Member's share of what the team did", async
   await fakeEa.addMatch(match);
   await triggerPoll();
 
-  await page.goto(PROFILE);
-  const influence = section(page, "Influence");
-  await expect(influence).toBeVisible();
-  // Influence comes before the charts.
-  const [influenceTop, chartTop] = await Promise.all(
-    [influence, page.getByRole("table", { name: "Match rating" })].map(
-      async (l) => (await l.boundingBox())?.y ?? 0,
-    ),
+  await page.goto(profilePath(KABEEBLE, "attacking"));
+  const share = (id: string) =>
+    versusRow(section(page, "Share of the team"), id);
+  // One goal can count for its scorer and both passers, so goals have no
+  // even share beside them.
+  await expect(share("goals")).toHaveText(
+    /^Of our goals, scored or set up\s*Kabeeble\s*67% \(2 of 3\)$/,
   );
-  expect(influenceTop).toBeLessThan(chartTop);
-
-  const shares = section(page, "Share of the team");
-  const tile = (label: string) =>
-    shares.locator("div").filter({
-      has: page.getByText(label, { exact: true }),
-    });
-  await expect(tile("Of our goals, scored or set up")).toContainText("67%");
-  await expect(tile("Of our goals, scored or set up")).toContainText("2 of 3");
-  // Each other share says where it sits against an equal split of the minutes.
-  await expect(tile("Of our shots on target")).toContainText(
-    "75%■3 of 4, more than an even share (50%)",
+  await expect(share("shotsOnTarget")).toHaveText(
+    /^Of our shots on target\s*Kabeeble\s*75% \(3 of 4\)\s*An even share\s*50%$/,
   );
-  await expect(tile("Of the ball we won back")).toContainText(
-    "50%■2 of 4, an even share (50%)",
+  await page.goto(profilePath(KABEEBLE, "defending"));
+  await expect(share("ballWon")).toHaveText(
+    /^Of the ball we won back\s*Kabeeble\s*50% \(2 of 4\)\s*An even share\s*50%$/,
   );
-  await expect(tile("Of the ball we lost")).toContainText(
-    "75%■3 of 4, more than an even share (50%)",
+  await page.goto(profilePath(KABEEBLE, "passing"));
+  await expect(share("ballLost")).toHaveText(
+    /^Of the ball we lost\s*Kabeeble\s*75% \(3 of 4\)\s*An even share\s*50%$/,
   );
 });
 
@@ -153,15 +141,11 @@ test("a Match a teammate dropped out of is left out of the shares of the team (C
   await fakeEa.addMatch(short);
   await triggerPoll();
 
-  await page.goto(PROFILE);
+  await page.goto(profilePath(KABEEBLE, "attacking"));
   const shares = section(page, "Share of the team");
-  const tile = (label: string) =>
-    shares.locator("div").filter({
-      has: page.getByText(label, { exact: true }),
-    });
-  await expect(tile("Of our goals, scored or set up")).toContainText("1 of 3");
-  await expect(tile("Of our shots on target")).toContainText(
-    "75%■3 of 4, more than an even share (50%)",
+  await expect(versusRow(shares, "goals")).toContainText("1 of 3");
+  await expect(versusRow(shares, "shotsOnTarget")).toContainText(
+    /75% \(3 of 4\)\s*An even share\s*50%/,
   );
 });
 
@@ -179,13 +163,13 @@ test("a small gap is better or worse, a big one much better or much worse", asyn
 
   await page.goto(PROFILE);
   await expect(
-    yardstick(section(page, "What they add"), "interceptions").getByText(
+    versusRow(section(page, "What they add"), "interceptions").getByText(
       "Better",
       { exact: true },
     ),
   ).toBeVisible();
   await expect(
-    yardstick(section(page, "What they give away"), "ballLost").getByText(
+    versusRow(section(page, "What they give away"), "ballLost").getByText(
       "Much worse",
       { exact: true },
     ),
@@ -193,7 +177,7 @@ test("a small gap is better or worse, a big one much better or much worse", asyn
 });
 
 // CLUBS-105
-test("what they add and give away runs from their best to their worst", async ({
+test("what they add runs from their best to their worst, and what they give away from the costliest", async ({
   page,
   fakeEa,
   triggerPoll,
@@ -230,18 +214,18 @@ test("what they add and give away runs from their best to their worst", async ({
   await page.goto(PROFILE);
   const order = (name: string) =>
     section(page, name)
-      .locator("[data-yardstick]")
+      .locator("[data-versus]")
       .evaluateAll((rows) =>
-        rows.map((row) => row.getAttribute("data-yardstick")),
+        rows.map((row) => row.getAttribute("data-versus")),
       );
   const words = (name: string) =>
     section(page, name)
-      .locator("[data-yardstick]")
+      .locator("[data-versus]")
       .evaluateAll((rows) =>
         rows.map(
           (row) =>
-            /(Much better|Better|Level|Worse|Much worse)$/.exec(
-              row.textContent ?? "",
+            /(Much better|Better|Level|Much worse|Worse)$/.exec(
+              row.querySelector("p")?.textContent ?? "",
             )?.[0] ?? null,
         ),
       );
@@ -249,7 +233,7 @@ test("what they add and give away runs from their best to their worst", async ({
   // More is better: the furthest above their midfielder first, the furthest
   // below last, and the ones that are level in their usual order between.
   const adds = section(page, "What they add");
-  await expect(adds).toContainText("More is better. Their best comes first.");
+  await expect(adds).toContainText("More is better.");
   expect(await order("What they add")).toEqual([
     "interceptions",
     "tacklesWon",
@@ -271,30 +255,44 @@ test("what they add and give away runs from their best to their worst", async ({
     "Much worse",
   ]);
 
-  // Less is better: the furthest below their midfielder first. Nobody was
-  // ever in or out of position, so that has nothing to sit beside and is last.
+  // Less is better: the furthest above their midfielder first (CLUBS-115).
+  // Nobody was ever in or out of position, so that has nothing to sit beside
+  // and is last.
   const costs = section(page, "What they give away");
-  await expect(costs).toContainText("Less is better. Their best comes first.");
+  await expect(costs).toContainText("Less is better.");
   expect(await order("What they give away")).toEqual([
-    "tacklesLost",
-    "ballLost",
+    "foulsConceded",
     "ballLostOwnThird",
     "passesFailed",
     "poorPassChoices",
     "yellowCards",
-    "foulsConceded",
+    "ballLost",
+    "tacklesLost",
     "outOfPosition",
   ]);
   expect(await words("What they give away")).toEqual([
-    "Much better",
-    "Much better",
-    "Level",
-    "Level",
-    "Level",
-    "Level",
     "Much worse",
+    "Level",
+    "Level",
+    "Level",
+    "Level",
+    "Much better",
+    "Much better",
     null,
   ]);
+  // It says so, and draws no bar: alone, one would always look full.
+  const alone = versusRow(
+    section(page, "What they give away"),
+    "outOfPosition",
+  );
+  await expect(alone).toContainText(
+    "No typical defensive midfielder to compare with",
+  );
+  expect(
+    await alone
+      .locator("[aria-hidden] > span")
+      .evaluateAll((bars) => bars.map((bar) => bar.clientWidth)),
+  ).toEqual([0]);
 });
 
 test("what they add and give away sits beside a typical opponent doing the same job", async ({
@@ -312,28 +310,24 @@ test("what they add and give away sits beside a typical opponent doing the same 
 
   await page.goto(PROFILE);
   const adds = section(page, "What they add");
-  await expect(yardstick(adds, "interceptions")).toContainText(
-    /Interceptions\s*4\.00/,
-  );
-  await expect(yardstick(adds, "interceptions")).toContainText(
-    "Typical opposing defensive midfielder: 2.00",
+  await expect(versusRow(adds, "interceptions")).toContainText(
+    /Kabeeble\s*4\.00\s*Typical defensive midfielder\s*2\.00/,
   );
   // Twice a typical opponent's is much better, and says so.
-  await expect(yardstick(adds, "interceptions")).toContainText("Much better");
+  await expect(versusRow(adds, "interceptions")).toContainText("Much better");
 
   // Losing the ball half as often as they do is much better too.
   const costs = section(page, "What they give away");
-  await expect(yardstick(costs, "ballLost")).toContainText(/Ball lost\s*3\.00/);
-  await expect(yardstick(costs, "ballLost")).toContainText(
-    "Typical opposing defensive midfielder: 6.00",
+  await expect(versusRow(costs, "ballLost")).toContainText(
+    /Kabeeble\s*3\.00\s*Typical defensive midfielder\s*6\.00/,
   );
-  await expect(yardstick(costs, "ballLost")).toContainText("Much better");
+  await expect(versusRow(costs, "ballLost")).toContainText("Much better");
 
-  // The rest of their game, by part of the game.
-  const attacking = section(page, "How they play").getByRole("region", {
-    name: "Attacking",
-  });
-  await expect(yardstick(attacking, "shotAccuracy")).toContainText("75%");
+  // The rest of their game is on the other tabs, by part of the game.
+  await page.goto(profilePath(KABEEBLE, "attacking"));
+  await expect(
+    versusRow(section(page, "Attacking"), "shotAccuracy"),
+  ).toContainText("75%");
 });
 
 test("a profile says how they give the ball away", async ({
@@ -367,7 +361,7 @@ test("a profile says how they give the ball away", async ({
   await fakeEa.addMatch(match);
   await triggerPoll();
 
-  await page.goto(PROFILE);
+  await page.goto(profilePath(KABEEBLE, "passing"));
   const giveaways = section(page, "How they give the ball away");
   await expect(
     giveaways.getByRole("img", {
@@ -391,21 +385,20 @@ test("a profile says how they give the ball away", async ({
     }),
   ).toBeVisible();
   await expect(
-    yardstick(section(page, "How it goes"), "ballLost"),
-  ).toContainText(/Lost on the ball\s*4\.00/);
+    versusRow(section(page, "How it goes"), "ballLost"),
+  ).toContainText(/Lost on the ball.*Kabeeble\s*4\.00/);
 
   // Each kind of pass tried often enough, beside a typical opponent.
   const cameOff = section(page, "Passes that came off");
-  await expect(yardstick(cameOff, "short")).toContainText(/Short passes\s*80%/);
-  await expect(yardstick(cameOff, "short")).toContainText(
-    "Typical opposing defensive midfielder: 85%",
+  await expect(versusRow(cameOff, "short")).toContainText(
+    /Short passes.*Kabeeble\s*80%\s*Typical defensive midfielder\s*85%/,
   );
   await expect(
-    yardstick(cameOff, "short").getByText("Worse", { exact: true }),
+    versusRow(cameOff, "short").getByText("Worse", { exact: true }),
   ).toBeVisible();
-  await expect(yardstick(cameOff, "long")).toContainText("Much better");
+  await expect(versusRow(cameOff, "long")).toContainText("Much better");
   // Two crosses are too few to judge.
-  await expect(yardstick(cameOff, "crosses")).toHaveCount(0);
+  await expect(versusRow(cameOff, "crosses")).toHaveCount(0);
 
   await expect(giveaways).toContainText(
     "Lost on the ball means tackled, or a dribble or touch gone wrong",
@@ -429,16 +422,18 @@ test("a profile says what goes with winning", async ({
   await triggerPoll();
 
   await page.goto(PROFILE);
-  const movers = section(page, "What goes with winning");
-  await expect(movers).toContainText("A pattern in 10 matches so far");
-  const more = movers.getByRole("list", { name: "We win more with" });
-  await expect(more.getByRole("listitem")).toHaveText([
-    /3 or more interceptions.*Small sample.*Won 5 of 5 \(100%\)\. With fewer, won 0 of 5 \(0%\)\./,
-  ]);
-  const less = movers.getByRole("list", { name: "We win less with" });
-  await expect(less.getByRole("listitem")).toHaveText([
-    /6 or more passes gone astray.*Won 0 of 5 \(0%\)\. With fewer, won 5 of 5 \(100%\)\./,
-  ]);
+  const movers = section(page, "When we win");
+  await expect(movers).toContainText("over 10 matches. A pattern, not proof.");
+  await expect(
+    movers.getByRole("listitem").filter({ hasText: "3 or more interceptions" }),
+  ).toHaveText(
+    /Small sample\s*When they do\s*100% of 5\s*When they don't\s*0% of 5$/,
+  );
+  await expect(
+    movers
+      .getByRole("listitem")
+      .filter({ hasText: "6 or more passes gone astray" }),
+  ).toHaveText(/When they do\s*0% of 5\s*When they don't\s*100% of 5$/);
 });
 
 test("a profile with no detailed stats says so", async ({
@@ -449,11 +444,19 @@ test("a profile with no detailed stats says so", async ({
   await fakeEa.addMatch(bare(win()));
   await triggerPoll();
 
-  await page.goto(PROFILE);
-  await expect(section(page, "Influence")).toContainText(
-    "No detailed stats in these matches",
-  );
-  await expect(section(page, "How they play")).toHaveCount(0);
+  for (const tab of [
+    "overview",
+    "attacking",
+    "passing",
+    "defending",
+  ] as const) {
+    await page.goto(profilePath(KABEEBLE, tab));
+    await expect(
+      page.getByText("No detailed stats in these matches"),
+      tab,
+    ).toBeVisible();
+    await expect(page.locator("[data-versus]")).toHaveCount(0);
+  }
 });
 
 test("the Squad table shows one part of the game at a time", async ({
@@ -579,9 +582,16 @@ test.describe("on a 375px phone", () => {
       page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
       );
-    await page.goto(PROFILE);
-    await expect(section(page, "Influence")).toBeVisible();
-    expect(await fits()).toBe(true);
+    for (const tab of [
+      "overview",
+      "attacking",
+      "passing",
+      "defending",
+    ] as const) {
+      await page.goto(profilePath(KABEEBLE, tab));
+      await expect(page.locator("[data-versus]").first()).toBeVisible();
+      expect(await fits(), tab).toBe(true);
+    }
 
     for (const view of ["attacking", "passing", "onTheBall", "defending"]) {
       await page.goto(`/squad?view=${view}`);

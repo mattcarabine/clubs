@@ -182,7 +182,7 @@ export function DataTable<T>({
                       },
                     })}
                     className={[
-                      "border-shale-700 border-b bg-shale-800 px-2 py-2 font-display font-bold text-base text-ink-muted uppercase leading-tight tracking-wide first:pl-3 sm:px-3",
+                      "border-shale-700 border-b bg-shale-800 px-2 py-2.5 font-semibold text-ink-muted text-sm leading-tight first:pl-3 sm:px-3",
                       alignClass(column.align),
                       // The pinned header may wrap on phones, so a long label
                       // ("Squad Member") never widens the pinned column.
@@ -198,7 +198,7 @@ export function DataTable<T>({
                         type="button"
                         aria-description={column.description}
                         onClick={() => toggle(column)}
-                        className={`inline-flex items-center gap-1 text-left uppercase hover:text-ink ${direction ? "text-ink" : ""}`}
+                        className={`inline-flex items-center gap-1 text-left hover:text-ink ${direction ? "text-ink" : ""}`}
                       >
                         {column.header}
                         <SortIcon direction={direction} />

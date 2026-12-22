@@ -48,6 +48,7 @@ export {
   type RowSelection,
 } from "./data-table";
 export { DateRangePicker } from "./date-range-picker";
+export { Disclosure } from "./disclosure";
 export { EmptyState } from "./empty-state";
 export { FilterBar } from "./filter-bar";
 export { FormBadge } from "./form-badge";
@@ -55,7 +56,7 @@ export { FormGuide } from "./form-guide";
 export { FormWatch } from "./form-watch";
 export { HeadToHeadBar, type HeadToHeadRecord } from "./head-to-head-bar";
 export { PageHeader, PageTitle, SectionHeading } from "./headings";
-export { JobFilter, JobPicker } from "./job-picker";
+export { JobFilter, JobPicker, usePickJob } from "./job-picker";
 export { LastUpdatedBadge } from "./last-updated-badge";
 export { LondonTime } from "./london-time";
 export { MatchHeadline } from "./match-headline";
@@ -67,6 +68,7 @@ export {
   MilestoneList,
   MilestoneRow,
 } from "./milestone-card";
+export { MoreLink } from "./more-link";
 export { OutcomeBadge } from "./outcome-badge";
 export { PERFORMER_COLUMNS } from "./performer-columns";
 export { PlayerChip } from "./player-chip";
@@ -94,7 +96,9 @@ export {
 } from "./score-bar";
 export { ScrollRail } from "./scroll-rail";
 export { LoadingState, Skeleton } from "./skeleton";
+export { StandingWord } from "./standing-word";
 export { type StatDelta, StatGrid, StatTile } from "./stat-tile";
+export { TabNav } from "./tab-nav";
 export { EstimateTag, SmallSampleTag, Tag } from "./tag";
 export {
   leadingSide,
@@ -104,8 +108,8 @@ export {
 } from "./tale-of-the-tape";
 export { UPSET_FILL, UpsetBadge, upsetLabel } from "./upset-badge";
 export {
-  StandingWord,
-  type YardstickItem,
-  YardstickList,
-  type YardstickStanding,
-} from "./yardstick-list";
+  type VersusBar,
+  VersusBars,
+  type VersusRow,
+  type VersusTone,
+} from "./versus-bars";

@@ -11,6 +11,7 @@ import {
   withLineup,
   withShots,
 } from "./support/match-builders.ts";
+import { profilePath } from "./support/profile.ts";
 import { daysAgo, record } from "./support/record.ts";
 import { jobTable, memberCell } from "./support/squad-tables.ts";
 import { expect, test } from "./support/test.ts";
@@ -82,7 +83,7 @@ test("the profile plots only counted Appearances", async ({
 }) => {
   await record(fakeEa, triggerPoll, alphaMatches());
 
-  await page.goto(`/players/${ALPHA.id}`);
+  await page.goto(profilePath(ALPHA.id, "matches"));
   const ratings = page
     .getByRole("table", { name: "Match rating" })
     .locator("tbody tr");

@@ -23,7 +23,7 @@ type EaTotalsProps = {
 };
 
 /**
- * EA's own Career and This Season (EA) totals for a Squad Member, kept
+ * EA's own Career and This season (EA) totals for a Squad Member, kept
  * visibly apart from what this site has tracked: EA counts Matches from
  * before tracking began, and the filter does not touch them.
  */
@@ -36,7 +36,7 @@ export function EaTotals({
     return (
       <EmptyState
         title="No EA totals yet"
-        description="EA's season and career totals arrive with the next Poll that reaches EA."
+        description="EA's own totals will show here the next time we hear from EA."
       />
     );
   }
@@ -51,8 +51,8 @@ export function EaTotals({
           figures={career ? careerFigures(career) : null}
         />
         <TotalsPanel
-          title="This Season (EA)"
-          detail="EA's current Season"
+          title="This season (EA)"
+          detail="EA's current season"
           gamesPlayed={season?.gamesPlayed ?? null}
           figures={season ? seasonFigures(season) : null}
         />
@@ -60,7 +60,7 @@ export function EaTotals({
       <p className="mt-3 text-ink-muted text-sm">
         Tracked here:{" "}
         <span className="font-semibold text-ink-soft">
-          {formatCount(trackedAppearances, "Appearance", "Appearances")}
+          {formatCount(trackedAppearances, "match", "matches")}
         </span>{" "}
         in these filters.
         {takenAt && <> EA as of {formatLondonDate(takenAt)}.</>}
@@ -80,7 +80,7 @@ function careerFigures(career: EaCareerTotals): Figure[] {
   return [
     { label: "Goals", value: formatOptional(career.goals) },
     { label: "Assists", value: formatOptional(career.assists) },
-    { label: "Man of the Match", value: formatOptional(career.manOfTheMatch) },
+    { label: "Man of the match", value: formatOptional(career.manOfTheMatch) },
     { label: "Avg rating", value: formatDecimal(career.averageRating) },
   ];
 }
@@ -101,7 +101,7 @@ function seasonFigures(season: EaSeasonTotals): Figure[] {
     rate("Pass success", season.passSuccessRate),
     { label: "Tackles", value: formatThousands(season.tacklesMade) },
     rate("Tackle success", season.tackleSuccessRate),
-    { label: "Man of the Match", value: formatOptional(season.manOfTheMatch) },
+    { label: "Man of the match", value: formatOptional(season.manOfTheMatch) },
     {
       label: goalkeeper ? "Clean sheets (GK)" : "Clean sheets (DEF)",
       value: formatOptional(eaCleanSheets(season)),
@@ -131,16 +131,11 @@ function TotalsPanel({
   figures,
 }: TotalsPanelProps) {
   return (
-    <section
-      aria-label={title}
-      className="min-w-0 border-sound-700 border-t-2 bg-shale-900"
-    >
-      <div className="flex items-end justify-between gap-4 bg-sound-900 px-4 py-3">
+    <section aria-label={title} className="min-w-0 bg-shale-900">
+      <div className="flex items-end justify-between gap-4 border-shale-600 border-b px-4 py-4">
         <div className="min-w-0">
-          <h3 className="font-display font-extrabold text-2xl text-ink uppercase leading-none tracking-wide">
-            {title}
-          </h3>
-          <p className="mt-1 text-ink-soft text-sm">{detail}</p>
+          <h3 className="font-bold text-ink text-xl leading-tight">{title}</h3>
+          <p className="mt-1 text-ink-muted text-sm">{detail}</p>
         </div>
         {figures && (
           <dl className="flex shrink-0 items-end gap-2">
@@ -159,8 +154,7 @@ function TotalsPanel({
         </dl>
       ) : (
         <p className="px-4 py-6 text-ink-soft text-sm">
-          No {title} totals from EA yet. They arrive with the next Poll that
-          reaches EA.
+          Nothing from EA yet. These will show the next time we hear from EA.
         </p>
       )}
     </section>
@@ -184,7 +178,7 @@ function RateMeter({ rate }: { rate: number }) {
   return (
     <span aria-hidden className="mt-2 block h-1 bg-shale-700">
       <span
-        className="block h-full bg-rave"
+        className="block h-full bg-sound-300"
         style={{ width: `${Math.min(100, Math.max(0, rate))}%` }}
       />
     </span>

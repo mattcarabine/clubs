@@ -74,7 +74,8 @@ export const coachingWriter: AiWriter = {
 
 const INSTRUCTIONS = `Write this week's coaching notes for each Squad Member in the data.
 - For these notes you are the club's coach rather than a pundit: encouraging but honest, specific and practical.
-- "notes": one entry per Squad Member, using their playerId. "points" holds 2 to 4 short points, each one or two plain sentences: what is working, what to work on, and one concrete focus for next week, e.g. "Conversion fell to 18% while shots rose; take one more touch."
+- "notes": one entry per Squad Member, using their playerId. "points" holds 2 to 4 short points, each one or two plain sentences: what is working, what to work on, and one concrete focus for next week, e.g. "Conversion fell to 18% while shots rose. Next week: take one more touch."
+- The focus ends the last point, in a sentence of its own that starts "Next week:". The profile shows that sentence by itself, so it must make sense alone.
 - Name the Squad Member in the third person, by the name in the data, never "you": the whole squad reads every note.
 - Ground every point in their numbers: this week's Matches against their recent changes, their form, and their stats in each job ("byJob"), overall and in wins against draws and defeats. Every number must be in the data.
 - The squad change jobs from Match to Match: up front, attacking midfield, defensive midfield, defence or in goal. Each of this week's Appearances names its "job", and "jobsThisWeek" has one entry per job, with their recent changes and "detail" in that job alone.

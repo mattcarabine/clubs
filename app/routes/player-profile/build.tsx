@@ -1,69 +1,65 @@
-import { EmptyState, LondonTime } from "~/components";
+import { ChangeArrow, Disclosure, EmptyState, LondonTime } from "~/components";
 import { formatOptional, NO_VALUE } from "~/lib/number-format";
-import type { BuildChange, BuildState } from "~/stats";
+import type { BuildChange } from "~/stats";
 
-type BuildPlateProps = {
-  build: BuildState | null;
-};
-
-/**
- * The header's build plate: current overall on a green slanted block, then
- * the position they are built for, from the latest Snapshot.
- */
-export function BuildPlate({ build }: BuildPlateProps) {
-  return (
-    <dl className="flex items-stretch">
-      <div className="clip-slant-r flex items-end gap-2 bg-rave py-2 pr-6 pl-4 text-shale-950 [--slant:0.9rem]">
-        <dd className="font-display font-extrabold text-score italic leading-none tabular">
-          {formatOptional(build?.overall ?? null)}
-        </dd>
-        <dt className="pb-1 font-display font-bold text-lg uppercase leading-none">
-          Overall
-        </dt>
-      </div>
-      <div className="clip-slant-l -ml-3 flex flex-col justify-center bg-shale-800 py-2 pr-5 pl-7 [--slant:0.9rem]">
-        <dt className="text-ink-muted text-sm">Position</dt>
-        <dd className="font-display font-extrabold text-2xl text-ink uppercase leading-none tracking-wide">
-          {build?.position ?? NO_VALUE}
-        </dd>
-      </div>
-    </dl>
-  );
-}
+/** How many changes show before the rest is folded away. */
+const CHANGES_SHOWN = 10;
 
 type BuildProgressionProps = {
   /** Oldest first, as `buildHistory` returns it. */
   history: readonly BuildChange[];
 };
 
-/** Every change of overall or position, newest first. */
+/**
+ * What EA has them built as now, then the latest changes of overall or
+ * position, newest first, with older ones folded away: a squad member who
+ * swaps builds between matches changes several times a night.
+ */
 export function BuildProgression({ history }: BuildProgressionProps) {
-  if (history.length === 0) {
+  const changes = [...history].reverse();
+  const [current] = changes;
+  if (!current) {
     return (
       <EmptyState
         title="No build history yet"
-        description="Each Poll copies EA's season stats; changes to overall or position show here."
+        description="Changes to their overall or position in EA will show here."
       />
     );
   }
   return (
-    <ol className="border-shale-700 border-t-2 bg-shale-900">
-      {[...history].reverse().map((entry, i) => (
+    <>
+      <p className="mb-4 text-ink-soft text-lg">
+        Now {formatOptional(current.overall)} overall
+        {current.position && `, playing ${current.position}`}.
+      </p>
+      <Changes changes={changes.slice(0, CHANGES_SHOWN)} />
+      {changes.length > CHANGES_SHOWN && (
+        <Disclosure
+          label={`Earlier changes (${changes.length - CHANGES_SHOWN})`}
+          className="mt-3"
+        >
+          <Changes changes={changes.slice(CHANGES_SHOWN)} />
+        </Disclosure>
+      )}
+    </>
+  );
+}
+
+function Changes({ changes }: { changes: readonly BuildChange[] }) {
+  return (
+    <ol className="divide-y divide-shale-700 border-shale-600 border-t">
+      {changes.map((entry) => (
         <li
           key={entry.takenAt.getTime()}
-          className="grid grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-x-3 border-shale-700 border-b py-2 pr-4 last:border-b-0"
+          className="grid grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-x-3 py-2"
         >
-          <span
-            className={`clip-slant-r flex h-11 items-center justify-center pr-2 font-display font-extrabold text-3xl tabular [--slant:0.6rem] ${i === 0 ? "bg-sound-900 text-ink" : "bg-shale-800 text-ink-soft"}`}
-          >
+          <span className="font-display font-extrabold text-3xl text-ink leading-none tabular">
             <span className="sr-only">Overall </span>
             {formatOptional(entry.overall)}
           </span>
-          <span className="min-w-0">
-            <span className="block truncate text-ink text-sm">
-              {entry.position ?? NO_VALUE}
-            </span>
-            <span className="block text-ink-muted text-sm">
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+            <span>{entry.position ?? NO_VALUE}</span>
+            <span className="text-ink-muted text-sm">
               <LondonTime date={entry.takenAt} format="day" />
             </span>
           </span>
@@ -78,12 +74,8 @@ function OverallChange({ change }: { change: number | null }) {
   if (change === null || change === 0) return <span />;
   const up = change > 0;
   return (
-    <span
-      className={`font-display font-bold text-lg tabular ${up ? "text-win" : "text-loss"}`}
-    >
-      <span aria-hidden className="mr-1 text-xs">
-        {up ? "▲" : "▼"}
-      </span>
+    <span className={`font-semibold tabular ${up ? "text-win" : "text-loss"}`}>
+      <ChangeArrow direction={up ? "up" : "down"} className="mr-1 text-xs" />
       {up ? `+${change}` : change}
     </span>
   );

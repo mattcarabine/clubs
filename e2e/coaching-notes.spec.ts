@@ -14,6 +14,7 @@ import {
   playSession,
   TREV,
 } from "./support/coaching.ts";
+import { profilePath } from "./support/profile.ts";
 import { expect, test } from "./support/test.ts";
 
 // CLUBS-44: each Squad Member's weekly coaching notes on their profile.
@@ -51,7 +52,7 @@ test("everyone who played gets notes signed by The Gaff, with no AI label; anyon
   await triggerPoll(afterRelease(week));
 
   for (const player of [KAB, TREV]) {
-    await page.goto(`/players/${player.id}`);
+    await page.goto(profilePath(player.id, "coaching"));
     const notes = coachingNotes(page);
     await expect(
       notes.getByRole("heading", { name: "Coaching notes" }),
@@ -64,9 +65,16 @@ test("everyone who played gets notes signed by The Gaff, with no AI label; anyon
     await expect(notes.getByText(/Earlier weeks/)).toHaveCount(0);
   }
 
-  await page.goto(`/players/${DAZ.id}`);
+  await page.goto(profilePath(DAZ.id, "coaching"));
   await expect(page.getByRole("heading", { name: DAZ.name })).toBeVisible();
   await expect(coachingNotes(page)).toHaveCount(0);
+  await expect(page.getByText("No coaching notes yet")).toBeVisible();
+  // The overview has nothing to lead with either.
+  await page.goto(profilePath(DAZ.id));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(DAZ.name);
+  await expect(
+    page.getByRole("region", { name: "Latest coaching" }),
+  ).toHaveCount(0);
 });
 
 test("an AI failure leaves last week's notes showing, the next Poll writes this week's, and earlier weeks move into the history", async ({
@@ -89,7 +97,7 @@ test("an AI failure leaves last week's notes showing, the next Poll writes this 
   await fakeAnthropic.failNext(500);
   await triggerPoll(afterRelease(second));
 
-  await page.goto(`/players/${KAB.id}`);
+  await page.goto(profilePath(KAB.id, "coaching"));
   const notes = coachingNotes(page);
   await expect(notes).toContainText(weekOf(first));
   await expect(notes.getByRole("listitem")).toHaveText([fakeNote(KAB.id)]);
@@ -108,6 +116,45 @@ test("an AI failure leaves last week's notes showing, the next Poll writes this 
   await expect(history.getByText(weekOf(first))).toBeVisible();
   await expect(history.getByRole("article")).toContainText("— The Gaff");
   await expect(page.getByRole("main")).not.toContainText(AI_LABEL);
+});
+
+// CLUBS-115
+test("the overview has what to work on next, and leads to the full notes", async ({
+  page,
+  fakeEa,
+  fakeAnthropic,
+  triggerPoll,
+}) => {
+  const week = pastWeek(2);
+  await playSession(fakeEa, triggerPoll, week, "9354820000", [
+    [{ player: KAB }],
+  ]);
+  await drainSessions(fakeAnthropic, triggerPoll);
+  await fakeAnthropic.reply({
+    notes: [
+      {
+        playerId: KAB.id,
+        points: [
+          "A hat-trick on Tuesday.",
+          "His passing dipped to 71%. Next week: look up earlier, and shoot sooner.",
+        ],
+      },
+    ],
+  });
+  await triggerPoll(afterRelease(week));
+
+  await page.goto(profilePath(KAB.id));
+  const latest = page.getByRole("region", { name: "Latest coaching" });
+  await expect(latest).toContainText("Latest from The Gaff");
+  await expect(latest).toContainText(weekOf(week));
+  await expect(
+    latest.getByText("Next week: look up earlier, and shoot sooner.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await latest.getByRole("link", { name: "Read their coaching notes" }).click();
+  await expect(page).toHaveURL(profilePath(KAB.id, "coaching"));
+  await expect(coachingNotes(page).getByRole("listitem")).toHaveCount(2);
 });
 
 test.describe("on a 375px phone", () => {
@@ -142,7 +189,7 @@ test.describe("on a 375px phone", () => {
     await triggerPoll(afterRelease(first));
     await triggerPoll(afterRelease(second));
 
-    await page.goto(`/players/${KAB.id}`);
+    await page.goto(profilePath(KAB.id, "coaching"));
     const notes = coachingNotes(page);
     await notes.locator("summary").click();
     await expect(notes.getByText(weekOf(first))).toBeVisible();

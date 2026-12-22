@@ -77,7 +77,7 @@ A figure worked out from a Squad Member's Match Events over a set of Appearances
 _Avoid_: Hidden stat, advanced stat, metric
 
 **Yardstick**:
-What an Event Stat is set against: the same figure for the opposing humans in the same Job, over the same minutes. On the page it is "a typical opposing defensive midfielder".
+What an Event Stat is set against: the same figure for the opposing humans in the same Job, over the same minutes. On the page it is "a typical defensive midfielder we've played".
 _Avoid_: Benchmark, baseline (that is a Squad Member's own earlier Appearances), league average
 
 **Influence**:

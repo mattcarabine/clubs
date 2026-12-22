@@ -3,7 +3,6 @@ import {
   EmptyState,
   SmallSampleTag,
   Sparkline,
-  Tag,
 } from "~/components";
 import { ROLLING_WINDOW } from "~/stats/formulas";
 import {
@@ -30,8 +29,8 @@ export function RecentChangesPanel({ name, changes }: RecentChangesPanelProps) {
     const total = recentCount + baselineCount;
     return (
       <EmptyState
-        title="Not enough Appearances yet"
-        description={`Recent changes compare the last ${RECENT_WINDOW} Appearances with at least ${MIN_RECENT_APPEARANCES} before them. ${name} has ${total} in these filters.`}
+        title="Not enough matches yet"
+        description={`Recent changes compare the last ${RECENT_WINDOW} matches with at least ${MIN_RECENT_APPEARANCES} before them. ${name} has ${total} in these filters.`}
       />
     );
   }
@@ -39,7 +38,7 @@ export function RecentChangesPanel({ name, changes }: RecentChangesPanelProps) {
     return (
       <EmptyState
         title="No clear changes"
-        description={`${name}'s last ${RECENT_WINDOW} Appearances are in line with the ${baselineCount} before them.`}
+        description={`${name}'s last ${RECENT_WINDOW} matches are in line with the ${baselineCount} before them.`}
       />
     );
   }
@@ -61,9 +60,7 @@ function ChangeList({
   if (changes.length === 0) return null;
   return (
     <div className="min-w-0">
-      <h3 className="mb-2 font-display font-bold text-ink-soft text-lg uppercase tracking-wide">
-        {title}
-      </h3>
+      <h3 className="mb-2 font-bold text-ink text-xl leading-tight">{title}</h3>
       <ul aria-label={title} className="grid gap-3">
         {changes.map((change) => (
           <ChangeItem key={change.id} change={change} />
@@ -74,20 +71,18 @@ function ChangeList({
 }
 
 function ChangeItem({ change }: { change: RecentChange }) {
-  const border = change.direction === "up" ? "border-win" : "border-loss";
   return (
-    <li className={`grid min-w-0 gap-2 border-t-2 bg-shale-900 p-4 ${border}`}>
+    <li className="grid min-w-0 gap-2 bg-shale-900 p-4">
       <div className="flex flex-wrap items-center gap-2">
-        {/* On shale-900: `loss` text is too faint on the tag's shale-800. */}
         <ChangeArrow direction={change.direction} className="text-xs" />
-        <Tag>{change.label}</Tag>
+        <span className="font-semibold">{change.label}</span>
         {change.smallSample && <SmallSampleTag />}
       </div>
-      <p className="text-ink">{change.text}</p>
+      <p className="text-ink-soft">{change.text}</p>
       <p className="text-ink-muted text-sm">{change.counts}</p>
       <Sparkline
         values={change.trend}
-        label={`${change.label}, ${ROLLING_WINDOW}-Appearance average over the last ${change.trend.length} Appearances`}
+        label={`${change.label}, ${ROLLING_WINDOW}-match average over the last ${change.trend.length} matches`}
       />
     </li>
   );

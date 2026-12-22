@@ -5,15 +5,10 @@ import type { PlayerChoiceProfile } from "~/stats/choices";
 type PlayerChoicesProps = {
   name: string;
   choices: PlayerChoiceProfile;
-  /** Who the yardstick is: "typical opposing midfielder". */
+  /** Who the yardstick is: "typical midfielder". */
   against: string;
 };
 
-/**
- * "Choices on the ball" (CLUBS-100): how EA judged a Squad Member's passes
- * and shots, as shares, over a typical opponent in the same job and Our
- * Club in the Matches they played.
- */
 /** The section's subtitle, naming only what the Squad Member is set beside. */
 export function playerChoicesSubtitle(
   choices: PlayerChoiceProfile,
@@ -28,6 +23,11 @@ export function playerChoicesSubtitle(
   }`;
 }
 
+/**
+ * "Choices on the ball" (CLUBS-100): how EA judged a Squad Member's passes
+ * and shots, as shares, over a typical opponent in the same job and Our
+ * Club in the Matches they played.
+ */
 export function PlayerChoices({ name, choices, against }: PlayerChoicesProps) {
   const rows: ChoiceBarRow[] = [{ id: "own", name, mix: choices.own }];
   if (choices.yardstick) {

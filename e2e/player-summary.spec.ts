@@ -23,6 +23,9 @@ import { expect, test } from "./support/test.ts";
 /** Anything that would label the copy as machine-written. */
 const AI_LABEL = /claude|anthropic|\bAI\b|written by|generated/i;
 
+/** What only a player summary's prompt says. */
+const SUMMARY_PROMPT = "Write a player summary";
+
 test.beforeEach(async ({ fakeEa }) => {
   // Only the Matches each test adds.
   await fakeEa.setPayload("clubs/matches", [], "leagueMatch");
@@ -36,7 +39,7 @@ async function summaryRequests(
   fakeAnthropic: typeof FakeAnthropic,
 ): Promise<RecordedRequest[]> {
   return (await fakeAnthropic.requests()).filter(({ body }) =>
-    promptText(body).includes("Write a player summary"),
+    promptText(body).includes(SUMMARY_PROMPT),
   );
 }
 
@@ -65,14 +68,14 @@ test("a Squad Member with five Appearances gets a summary of how they play, with
 
   await page.goto(`/players/${KAB.id}`);
   const summary = playerSummary(page);
-  await expect(
-    summary.getByRole("heading", { name: "Player summary" }),
-  ).toBeVisible();
   await expect(summary).toContainText(
     /Fake paragraphs for defensive-midfield \(reply \d+\)\./,
   );
+  // A filter that leaves matches out never changes it, and it says so.
+  await expect(summary).not.toContainText("The filters don't change this.");
+  await page.goto(`/players/${KAB.id}?types=league`);
   await expect(summary).toContainText(
-    `How ${KAB.name} plays in defensive midfield, from every match on record. The filters don't change this.`,
+    "From every match on record. The filters don't change this.",
   );
   await expect(summary.getByRole("button")).toHaveCount(0);
   await expect(page.getByRole("main")).not.toContainText(AI_LABEL);
@@ -80,6 +83,35 @@ test("a Squad Member with five Appearances gets a summary of how they play, with
   await page.goto(`/players/${TREV.id}`);
   await expect(page.getByRole("heading", { name: TREV.name })).toBeVisible();
   await expect(playerSummary(page)).toHaveCount(0);
+});
+
+// CLUBS-115
+test("the overview opens with the first sentences, and the rest is folded away", async ({
+  page,
+  fakeEa,
+  fakeAnthropic,
+  triggerPoll,
+}) => {
+  const first = "Kabeeble is a tidy midfielder. He keeps it moving.";
+  const second = "He gives it away too often when he goes long.";
+  await fakeAnthropic.reply(
+    {
+      summaries: [{ job: "defensive-midfield", paragraphs: [first, second] }],
+    },
+    { to: SUMMARY_PROMPT },
+  );
+  await playSession(fakeEa, triggerPoll, pastWeek(2), "9394960000", FIVE);
+  await drainSessions(fakeAnthropic, triggerPoll);
+
+  await page.goto(`/players/${KAB.id}`);
+  const summary = playerSummary(page);
+  await expect(summary.getByText(first, { exact: true })).toBeVisible();
+  await expect(summary.getByText(second, { exact: true })).toBeHidden();
+  await summary.getByText("Read the full summary").click();
+  await expect(summary.getByText(second, { exact: true })).toBeVisible();
+  await expect(summary).toContainText(
+    `How ${KAB.name} plays in defensive midfield, from every match on record.`,
+  );
 });
 
 test("a Squad Member gets a summary for each job they have done five times, and the profile shows the one it is counting", async ({
@@ -105,12 +137,11 @@ test("a Squad Member gets a summary for each job they have done five times, and 
   const summary = playerSummary(page);
   // Up front is what he has done most, so the page opens on it.
   await expect(summary).toContainText(/Fake paragraphs for forward/);
-  await expect(summary).toContainText(`How ${KAB.name} plays up front`);
   const jobs = page.getByRole("group", { name: "Job", exact: true });
   await expect(jobs.getByRole("button")).toHaveText([
-    "Up front",
-    "Defensive midfield",
-    "Defence",
+    /^Up front/,
+    /^Defensive midfield/,
+    /^Defence/,
   ]);
 
   await page.goto(`/players/${KAB.id}?job=defensive-midfield`);

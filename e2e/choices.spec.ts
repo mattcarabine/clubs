@@ -18,6 +18,7 @@ import {
   TINBS,
   verdicts,
 } from "./support/match-events.ts";
+import { profilePath } from "./support/profile.ts";
 import { expect, test } from "./support/test.ts";
 
 /** In every recorded Match for Our Club, as a forward. */
@@ -262,10 +263,10 @@ test("a profile sets the squad member beside a typical opponent in the same job 
   await fakeEa.addMatch(oneMatch());
   await triggerPoll();
 
-  await page.goto(`/players/${KABEEBLE}`);
+  await page.goto(profilePath(KABEEBLE, "passing"));
   const section = choices(page);
   await expect(section).toContainText(
-    "beside a typical opposing attacking midfielder and our club",
+    "beside a typical attacking midfielder and our club",
   );
   const rows = section
     .getByRole("listitem")
@@ -274,9 +275,7 @@ test("a profile sets the squad member beside a typical opponent in the same job 
   await expect(rows.nth(0)).toContainText("Kabeeble");
   await expect(rows.nth(0)).toContainText("200 choices");
   await expect(rows.nth(0)).toContainText("20% good or best");
-  await expect(rows.nth(1)).toContainText(
-    "Typical opposing attacking midfielder",
-  );
+  await expect(rows.nth(1)).toContainText("Typical attacking midfielder");
   await expect(rows.nth(1)).toContainText("30% good or best");
   await expect(rows.nth(2)).toContainText("Our club");
   await expect(rows.nth(2)).toContainText("30% good or best");
@@ -315,7 +314,7 @@ test("with no detail from EA the section is left out", async ({
 
   for (const path of [
     "/analysis",
-    `/players/${KABEEBLE}`,
+    profilePath(KABEEBLE, "passing"),
     `/compare?players=${KABEEBLE},${TINBS}`,
   ]) {
     await page.goto(path);
@@ -333,7 +332,7 @@ test.describe("on a 375px phone", () => {
 
     for (const path of [
       "/analysis",
-      `/players/${KABEEBLE}`,
+      profilePath(KABEEBLE, "passing"),
       `/compare?players=${KABEEBLE},${TINBS}`,
     ]) {
       await page.goto(path);

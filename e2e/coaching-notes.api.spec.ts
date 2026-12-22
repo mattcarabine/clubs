@@ -128,7 +128,7 @@ test("the request carries the week's Appearances, Recent changes, form, stats pe
     '"jobsThisWeek":[{"job":"Defensive midfield","totals":{"appearances":5,',
     // Recent changes (CLUBS-37), in the profile's own words.
     '"recentChanges":{"improving":[{"change":',
-    `{"change":"${KAB.name}'s average rating is up 1.5 over the last 10 Appearances (7.5 vs 6.0)"`,
+    `{"change":"${KAB.name}'s average rating is up 1.5 over the last 10 matches (7.5 vs 6.0)"`,
     // Hot form (CLUBS-40), in football words (CLUBS-48).
     '"form":"Well above their usual ratings: Last 5: 9.0 avg vs',
     // Stats by Job.
